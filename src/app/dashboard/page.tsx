@@ -28,9 +28,16 @@ import {
 } from '@/lib/gis/rpnEntities';
 import { PROVINSI_INDONESIA } from '@/lib/gis/wilayah';
 import {
+  DAFTAR_PERAN,
   DEFAULT_HAK_AKSES_ADMIN,
   DEFAULT_HAK_AKSES_KARYAWAN,
+  PERAN_LABELS,
+  getDefaultHakAksesByPeran,
+  getPeranBadgeClass,
+  getPeranLabel,
   hasPermission,
+  isAsistenOrAbove,
+  isKepalaKebunOrAdmin,
   normalizeHakAkses,
   type HakAksesFitur,
   type Peran,
@@ -185,12 +192,53 @@ function DashboardContent() {
   const [submittingHakSementara, setSubmittingHakSementara] = useState<boolean>(false);
   const [processingHakId, setProcessingHakId] = useState<number | null>(null);
 
+  const isAdminRole = user?.peran === 'admin';
+  const canSeeHasilAnalisa = useMemo(() => isAsistenOrAbove(user?.peran), [user]);
+  const canSeeDataMakro = useMemo(() => isKepalaKebunOrAdmin(user?.peran), [user]);
+  const canSeeDataKebun = useMemo(() => isKepalaKebunOrAdmin(user?.peran), [user]);
+  const canSeeDataPerusahaan = isAdminRole;
+  const canSeeMasterAktivitas = isAdminRole;
+  const canSeeHakSementara = user?.peran !== 'kepala_kebun';
+
   const canManage = useMemo(() => hasPermission(user, 'kelola_karyawan'), [user]);
   const canViewMap = useMemo(() => hasPermission(user, 'lihat_peta'), [user]);
   const canUploadLayer = useMemo(() => hasPermission(user, 'upload_layer'), [user]);
   const canEditData = useMemo(() => hasPermission(user, 'edit_data'), [user]);
   const canDeleteData = useMemo(() => hasPermission(user, 'hapus_data'), [user]);
   const canAccessBackup = useMemo(() => canManage || canDeleteData, [canManage, canDeleteData]);
+
+  // Pastikan user tidak pernah mendarat di menu yang tidak sesuai perannya (misal Mandor langsung ke Catatan & Kendala)
+  useEffect(() => {
+    if (!user) return;
+    if (activeMenu === 'hasil_analisa' && !canSeeHasilAnalisa) {
+      setActiveMenu('catatan_harian');
+    } else if (activeMenu === 'data_makro' && !canSeeDataMakro) {
+      setActiveMenu('catatan_harian');
+    } else if (activeMenu === 'data_kebun' && !canSeeDataKebun) {
+      setActiveMenu('catatan_harian');
+    } else if (activeMenu === 'data_perusahaan' && !canSeeDataPerusahaan) {
+      setActiveMenu('catatan_harian');
+    } else if (activeMenu === 'master_aktivitas' && !canSeeMasterAktivitas) {
+      setActiveMenu('catatan_harian');
+    } else if (activeMenu === 'hak_sementara' && !canSeeHakSementara) {
+      setActiveMenu('hasil_analisa');
+    } else if (
+      (activeMenu === 'manajemen_pengguna' || activeMenu === 'create_account' || activeMenu === 'log_audit') &&
+      !canManage
+    ) {
+      setActiveMenu('catatan_harian');
+    }
+  }, [
+    user,
+    activeMenu,
+    canSeeHasilAnalisa,
+    canSeeDataMakro,
+    canSeeDataKebun,
+    canSeeDataPerusahaan,
+    canSeeMasterAktivitas,
+    canSeeHakSementara,
+    canManage,
+  ]);
 
   const pendingHakCount = useMemo(
     () => hakSementaraList.filter((item) => item.status === 'pending').length,
@@ -746,9 +794,7 @@ function DashboardContent() {
   // Handlers Manajemen Pengguna & Create Account
   const handleSelectNewRole = (role: Peran) => {
     setNewPeran(role);
-    setNewHakAkses(
-      role === 'admin' ? { ...DEFAULT_HAK_AKSES_ADMIN } : { ...DEFAULT_HAK_AKSES_KARYAWAN }
-    );
+    setNewHakAkses(getDefaultHakAksesByPeran(role));
   };
 
   const handleCreateAccount = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -1085,8 +1131,8 @@ function DashboardContent() {
                   <div className="text-xs font-bold text-white truncate leading-tight">
                     {user?.nama || 'fahri'}
                   </div>
-                  <div className="text-[11px] text-[#00D2FF] font-medium leading-tight mt-0.5">
-                    {user?.peran === 'admin' ? 'Admin' : 'Karyawan'}
+                  <div className="text-[11px] text-[#00D2FF] font-medium leading-tight mt-0.5 truncate">
+                    {getPeranLabel(user?.peran)}
                   </div>
                 </div>
               </div>
@@ -1130,40 +1176,42 @@ function DashboardContent() {
               </div>
             </Link>
 
-            {/* 2. Menu Hasil & Analisa */}
-            <button
-              type="button"
-              onClick={() => setActiveMenu('hasil_analisa')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
-                activeMenu === 'hasil_analisa'
-                  ? 'bg-[#132238] text-[#00D2FF] border-[#00D2FF]/60 shadow-sm'
-                  : 'text-[#8B9BB4] hover:text-white hover:bg-[#12192B] border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center border ${
-                    activeMenu === 'hasil_analisa'
-                      ? 'bg-[#00D2FF]/15 border-[#00D2FF]/40 text-[#00D2FF]'
-                      : 'bg-[#12192B] border-[#1E2942] text-[#8B9BB4]'
-                  }`}
-                >
-                  <IconChartBar className="w-4 h-4" />
-                </div>
-                <div className="text-left">
-                  <div className="text-xs font-bold">Hasil &amp; Analisa</div>
-                  <div className="text-[10px] text-[#8B9BB4] font-normal">
-                    Diagram Blok, Produksi &amp; Tabel
+            {/* 2. Menu Hasil & Analisa (Asisten Kebun, Kepala Kebun, Admin) */}
+            {canSeeHasilAnalisa && (
+              <button
+                type="button"
+                onClick={() => setActiveMenu('hasil_analisa')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                  activeMenu === 'hasil_analisa'
+                    ? 'bg-[#132238] text-[#00D2FF] border-[#00D2FF]/60 shadow-sm'
+                    : 'text-[#8B9BB4] hover:text-white hover:bg-[#12192B] border-transparent'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center border ${
+                      activeMenu === 'hasil_analisa'
+                        ? 'bg-[#00D2FF]/15 border-[#00D2FF]/40 text-[#00D2FF]'
+                        : 'bg-[#12192B] border-[#1E2942] text-[#8B9BB4]'
+                    }`}
+                  >
+                    <IconChartBar className="w-4 h-4" />
+                  </div>
+                  <div className="text-left">
+                    <div className="text-xs font-bold">Hasil &amp; Analisa</div>
+                    <div className="text-[10px] text-[#8B9BB4] font-normal">
+                      Diagram Blok, Produksi &amp; Tabel
+                    </div>
                   </div>
                 </div>
-              </div>
-            </button>
+              </button>
+            )}
 
             <div className="px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#566680]">
-              Master Perkebunan
+              Operasional &amp; Data Kebun
             </div>
 
-            {/* 2B. Menu Catatan Harian & Lapor Kendala Lapangan (Mandor / Asisten / Kepala Kebun) */}
+            {/* 2B. Menu Catatan Harian & Lapor Kendala Lapangan (Semua Peran) */}
             <button
               type="button"
               onClick={() => setActiveMenu('catatan_harian')}
@@ -1195,177 +1243,189 @@ function DashboardContent() {
               </span>
             </button>
 
-            {/* 2C. Menu Input Data Makro & Iklim (Khusus Kepala Kebun / Admin) */}
-            <button
-              type="button"
-              onClick={() => setActiveMenu('data_makro')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
-                activeMenu === 'data_makro'
-                  ? 'bg-[#132238] text-[#00D2FF] border-[#00D2FF]/60 shadow-sm'
-                  : 'text-[#8B9BB4] hover:text-white hover:bg-[#12192B] border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center border ${
-                    activeMenu === 'data_makro'
-                      ? 'bg-[#00D2FF]/15 border-[#00D2FF]/40 text-[#00D2FF]'
-                      : 'bg-[#12192B] border-[#1E2942] text-[#8B9BB4]'
-                  }`}
-                >
-                  <IconSettings className="w-4 h-4" />
-                </div>
-                <div className="text-left">
-                  <div className="text-xs font-bold">Data Makro &amp; Iklim</div>
-                  <div className="text-[10px] text-[#8B9BB4] font-normal">
-                    Hara, Curah Hujan &amp; NDVI
+            {/* 2C. Menu Input Data Makro & Iklim (Khusus Kepala Kebun & Admin) */}
+            {canSeeDataMakro && (
+              <button
+                type="button"
+                onClick={() => setActiveMenu('data_makro')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                  activeMenu === 'data_makro'
+                    ? 'bg-[#132238] text-[#00D2FF] border-[#00D2FF]/60 shadow-sm'
+                    : 'text-[#8B9BB4] hover:text-white hover:bg-[#12192B] border-transparent'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center border ${
+                      activeMenu === 'data_makro'
+                        ? 'bg-[#00D2FF]/15 border-[#00D2FF]/40 text-[#00D2FF]'
+                        : 'bg-[#12192B] border-[#1E2942] text-[#8B9BB4]'
+                    }`}
+                  >
+                    <IconSettings className="w-4 h-4" />
+                  </div>
+                  <div className="text-left">
+                    <div className="text-xs font-bold">Data Makro &amp; Iklim</div>
+                    <div className="text-[10px] text-[#8B9BB4] font-normal">
+                      Hara, Curah Hujan &amp; NDVI
+                    </div>
                   </div>
                 </div>
-              </div>
-              <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-[#00D2FF]/15 border border-[#00D2FF]/30 text-[#00D2FF]">
-                RCA
-              </span>
-            </button>
-
-            {/* 3. Menu Data Perusahaan */}
-            <button
-              type="button"
-              onClick={() => setActiveMenu('data_perusahaan')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
-                activeMenu === 'data_perusahaan'
-                  ? 'bg-[#132238] text-[#00D2FF] border-[#00D2FF]/60 shadow-sm'
-                  : 'text-[#8B9BB4] hover:text-white hover:bg-[#12192B] border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center border ${
-                    activeMenu === 'data_perusahaan'
-                      ? 'bg-[#00D2FF]/15 border-[#00D2FF]/40 text-[#00D2FF]'
-                      : 'bg-[#12192B] border-[#1E2942] text-[#8B9BB4]'
-                  }`}
-                >
-                  <IconBuilding className="w-4 h-4" />
-                </div>
-                <div className="text-left">
-                  <div className="text-xs font-bold">Data Perusahaan</div>
-                  <div className="text-[10px] text-[#8B9BB4] font-normal">
-                    Puslit PT RPN &amp; Komoditas
-                  </div>
-                </div>
-              </div>
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-[#0D1322] border border-[#1E2942] text-[#8B9BB4]">
-                {RPN_ENTITIES.length}
-              </span>
-            </button>
-
-            {/* 4. Menu Data Kebun (Beserta Afdeling) */}
-            <button
-              type="button"
-              onClick={() => setActiveMenu('data_kebun')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
-                activeMenu === 'data_kebun'
-                  ? 'bg-[#132238] text-[#00D2FF] border-[#00D2FF]/60 shadow-sm'
-                  : 'text-[#8B9BB4] hover:text-white hover:bg-[#12192B] border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center border ${
-                    activeMenu === 'data_kebun'
-                      ? 'bg-[#10B981]/15 border-[#10B981]/40 text-[#10B981]'
-                      : 'bg-[#12192B] border-[#1E2942] text-[#8B9BB4]'
-                  }`}
-                >
-                  <IconLayers className="w-4 h-4" />
-                </div>
-                <div className="text-left">
-                  <div className="text-xs font-bold">Data Kebun</div>
-                  <div className="text-[10px] text-[#8B9BB4] font-normal">
-                    Unit Kebun &amp; Data Afdeling
-                  </div>
-                </div>
-              </div>
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-[#0D1322] border border-[#1E2942] text-[#8B9BB4]">
-                {kebunList.length}
-              </span>
-            </button>
-
-            {/* 5. Menu Master Data Aktivitas (Lintas Komoditas) */}
-            <button
-              type="button"
-              onClick={() => setActiveMenu('master_aktivitas')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
-                activeMenu === 'master_aktivitas'
-                  ? 'bg-[#132238] text-[#00D2FF] border-[#00D2FF]/60 shadow-sm'
-                  : 'text-[#8B9BB4] hover:text-white hover:bg-[#12192B] border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center border ${
-                    activeMenu === 'master_aktivitas'
-                      ? 'bg-[#00D2FF]/15 border-[#00D2FF]/40 text-[#00D2FF]'
-                      : 'bg-[#12192B] border-[#1E2942] text-[#8B9BB4]'
-                  }`}
-                >
-                  <IconDatabase className="w-4 h-4" />
-                </div>
-                <div className="text-left">
-                  <div className="text-xs font-bold">Master Aktivitas</div>
-                  <div className="text-[10px] text-[#8B9BB4] font-normal">
-                    Katalog Agronomi Terpadu
-                  </div>
-                </div>
-              </div>
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-[#0D1322] border border-[#1E2942] text-[#00D2FF]">
-                {masterAktivitasList.length}
-              </span>
-            </button>
-
-            <div className="px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#566680]">
-              Akses &amp; Keamanan Sistem
-            </div>
-
-            {/* Menu Hak Sementara (Tersedia untuk Karyawan mengajukan & Admin memvalidasi) */}
-            <button
-              type="button"
-              onClick={() => setActiveMenu('hak_sementara')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
-                activeMenu === 'hak_sementara'
-                  ? 'bg-[#132238] text-[#00D2FF] border-[#00D2FF]/60 shadow-sm'
-                  : 'text-[#8B9BB4] hover:text-white hover:bg-[#12192B] border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center border ${
-                    activeMenu === 'hak_sementara'
-                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-400'
-                      : 'bg-[#12192B] border-[#1E2942] text-amber-400'
-                  }`}
-                >
-                  <IconShieldKey className="w-4 h-4" />
-                </div>
-                <div className="text-left">
-                  <div className="text-xs font-bold">
-                    {canManage ? 'Konfirmasi Hak Sementara' : 'Hak Sementara'}
-                  </div>
-                  <div className="text-[10px] text-[#8B9BB4] font-normal">
-                    {canManage ? 'Validasi Izin Upload & Edit' : 'Minta Izin Upload / Edit'}
-                  </div>
-                </div>
-              </div>
-              {pendingHakCount > 0 ? (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold font-mono bg-amber-500 text-[#0A0E1A]">
-                  {pendingHakCount}
+                <span className="px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-[#00D2FF]/15 border border-[#00D2FF]/30 text-[#00D2FF]">
+                  RCA
                 </span>
-              ) : activeApprovedHakCount > 0 ? (
-                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#10B981]/20 border border-[#10B981]/40 text-[#10B981]">
-                  Aktif
+              </button>
+            )}
+
+            {/* 3. Menu Data Perusahaan (Khusus Admin) */}
+            {canSeeDataPerusahaan && (
+              <button
+                type="button"
+                onClick={() => setActiveMenu('data_perusahaan')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                  activeMenu === 'data_perusahaan'
+                    ? 'bg-[#132238] text-[#00D2FF] border-[#00D2FF]/60 shadow-sm'
+                    : 'text-[#8B9BB4] hover:text-white hover:bg-[#12192B] border-transparent'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center border ${
+                      activeMenu === 'data_perusahaan'
+                        ? 'bg-[#00D2FF]/15 border-[#00D2FF]/40 text-[#00D2FF]'
+                        : 'bg-[#12192B] border-[#1E2942] text-[#8B9BB4]'
+                    }`}
+                  >
+                    <IconBuilding className="w-4 h-4" />
+                  </div>
+                  <div className="text-left">
+                    <div className="text-xs font-bold">Data Perusahaan</div>
+                    <div className="text-[10px] text-[#8B9BB4] font-normal">
+                      Puslit PT RPN &amp; Komoditas
+                    </div>
+                  </div>
+                </div>
+                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-[#0D1322] border border-[#1E2942] text-[#8B9BB4]">
+                  {RPN_ENTITIES.length}
                 </span>
-              ) : null}
-            </button>
+              </button>
+            )}
+
+            {/* 4. Menu Data Kebun (Khusus Kepala Kebun & Admin) */}
+            {canSeeDataKebun && (
+              <button
+                type="button"
+                onClick={() => setActiveMenu('data_kebun')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                  activeMenu === 'data_kebun'
+                    ? 'bg-[#132238] text-[#00D2FF] border-[#00D2FF]/60 shadow-sm'
+                    : 'text-[#8B9BB4] hover:text-white hover:bg-[#12192B] border-transparent'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center border ${
+                      activeMenu === 'data_kebun'
+                        ? 'bg-[#10B981]/15 border-[#10B981]/40 text-[#10B981]'
+                        : 'bg-[#12192B] border-[#1E2942] text-[#8B9BB4]'
+                    }`}
+                  >
+                    <IconLayers className="w-4 h-4" />
+                  </div>
+                  <div className="text-left">
+                    <div className="text-xs font-bold">Data Kebun</div>
+                    <div className="text-[10px] text-[#8B9BB4] font-normal">
+                      Unit Kebun &amp; Data Afdeling
+                    </div>
+                  </div>
+                </div>
+                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-[#0D1322] border border-[#1E2942] text-[#8B9BB4]">
+                  {kebunList.length}
+                </span>
+              </button>
+            )}
+
+            {/* 5. Menu Master Data Aktivitas (Khusus Admin) */}
+            {canSeeMasterAktivitas && (
+              <button
+                type="button"
+                onClick={() => setActiveMenu('master_aktivitas')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                  activeMenu === 'master_aktivitas'
+                    ? 'bg-[#132238] text-[#00D2FF] border-[#00D2FF]/60 shadow-sm'
+                    : 'text-[#8B9BB4] hover:text-white hover:bg-[#12192B] border-transparent'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center border ${
+                      activeMenu === 'master_aktivitas'
+                        ? 'bg-[#00D2FF]/15 border-[#00D2FF]/40 text-[#00D2FF]'
+                        : 'bg-[#12192B] border-[#1E2942] text-[#8B9BB4]'
+                    }`}
+                  >
+                    <IconDatabase className="w-4 h-4" />
+                  </div>
+                  <div className="text-left">
+                    <div className="text-xs font-bold">Master Aktivitas</div>
+                    <div className="text-[10px] text-[#8B9BB4] font-normal">
+                      Katalog Agronomi Terpadu
+                    </div>
+                  </div>
+                </div>
+                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-[#0D1322] border border-[#1E2942] text-[#00D2FF]">
+                  {masterAktivitasList.length}
+                </span>
+              </button>
+            )}
+
+            {(canSeeHakSementara || canManage) && (
+              <div className="px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#566680]">
+                Akses &amp; Keamanan Sistem
+              </div>
+            )}
+
+            {/* Menu Hak Sementara (Mandor, Asisten, Admin) */}
+            {canSeeHakSementara && (
+              <button
+                type="button"
+                onClick={() => setActiveMenu('hak_sementara')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                  activeMenu === 'hak_sementara'
+                    ? 'bg-[#132238] text-[#00D2FF] border-[#00D2FF]/60 shadow-sm'
+                    : 'text-[#8B9BB4] hover:text-white hover:bg-[#12192B] border-transparent'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center border ${
+                      activeMenu === 'hak_sementara'
+                        ? 'bg-amber-500/15 border-amber-500/40 text-amber-400'
+                        : 'bg-[#12192B] border-[#1E2942] text-amber-400'
+                    }`}
+                  >
+                    <IconShieldKey className="w-4 h-4" />
+                  </div>
+                  <div className="text-left">
+                    <div className="text-xs font-bold">
+                      {canManage ? 'Konfirmasi Hak Sementara' : 'Hak Sementara'}
+                    </div>
+                    <div className="text-[10px] text-[#8B9BB4] font-normal">
+                      {canManage ? 'Validasi Izin Upload & Edit' : 'Minta Izin Upload / Edit'}
+                    </div>
+                  </div>
+                </div>
+                {pendingHakCount > 0 ? (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold font-mono bg-amber-500 text-[#0A0E1A]">
+                    {pendingHakCount}
+                  </span>
+                ) : activeApprovedHakCount > 0 ? (
+                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#10B981]/20 border border-[#10B981]/40 text-[#10B981]">
+                    Aktif
+                  </span>
+                ) : null}
+              </button>
+            )}
 
             {/* 5. Menu Manajemen Pengguna (Hanya Admin / Kelola Karyawan) */}
             {canManage && (
@@ -2763,8 +2823,11 @@ function DashboardContent() {
                       className="bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none cursor-pointer"
                     >
                       <option value="all" className="bg-[#0D1322]">Semua Role</option>
-                      <option value="admin" className="bg-[#0D1322]">Admin</option>
-                      <option value="pengguna" className="bg-[#0D1322]">Karyawan / Staff</option>
+                      {DAFTAR_PERAN.map((r) => (
+                        <option key={r} value={r} className="bg-[#0D1322]">
+                          {PERAN_LABELS[r]}
+                        </option>
+                      ))}
                     </select>
 
                     <button
@@ -2848,13 +2911,11 @@ function DashboardContent() {
                               <td className="py-3.5 px-4">
                                 <div className="space-y-1">
                                   <span
-                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide border ${
-                                      item.peran === 'admin'
-                                        ? 'bg-[#00D2FF]/15 text-[#00D2FF] border-[#00D2FF]/40'
-                                        : 'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/40'
-                                    }`}
+                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide border ${getPeranBadgeClass(
+                                      item.peran
+                                    )}`}
                                   >
-                                    {item.peran === 'admin' ? 'Admin' : 'Karyawan'}
+                                    {getPeranLabel(item.peran)}
                                   </span>
                                   {item.afdeling_nama && (
                                     <div className="text-[10px] text-emerald-400 font-medium flex items-center gap-1">
@@ -3087,8 +3148,11 @@ function DashboardContent() {
                       onChange={(e) => handleSelectNewRole(e.target.value as Peran)}
                       className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none cursor-pointer"
                     >
-                      <option value="pengguna" className="bg-[#0D1322]">Karyawan / Staff</option>
-                      <option value="admin" className="bg-[#0D1322]">Admin</option>
+                      {DAFTAR_PERAN.map((r) => (
+                        <option key={r} value={r} className="bg-[#0D1322]">
+                          {PERAN_LABELS[r]}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -3138,7 +3202,7 @@ function DashboardContent() {
                     <div>
                       <h2 className="text-sm font-bold text-white">Pengaturan Hak Akses Fitur GIS</h2>
                       <p className="text-[11px] text-[#8B9BB4] mt-0.5">
-                        Otomatis menyesuaikan pilihan Role ({newPeran === 'admin' ? 'Admin' : 'Karyawan'}), atau atur manual.
+                        Otomatis menyesuaikan pilihan Role ({getPeranLabel(newPeran)}), atau atur manual.
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -3590,16 +3654,15 @@ function DashboardContent() {
                     onChange={(e) => {
                       const nextRole = e.target.value as Peran;
                       setEditPeran(nextRole);
-                      setEditHakAkses(
-                        nextRole === 'admin'
-                          ? { ...DEFAULT_HAK_AKSES_ADMIN }
-                          : { ...DEFAULT_HAK_AKSES_KARYAWAN }
-                      );
+                      setEditHakAkses(getDefaultHakAksesByPeran(nextRole));
                     }}
                     className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                   >
-                    <option value="pengguna" className="bg-[#0D1322]">Karyawan / Staff</option>
-                    <option value="admin" className="bg-[#0D1322]">Admin</option>
+                    {DAFTAR_PERAN.map((r) => (
+                      <option key={r} value={r} className="bg-[#0D1322]">
+                        {PERAN_LABELS[r]}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>

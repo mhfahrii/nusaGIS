@@ -1,6 +1,45 @@
-export const DAFTAR_PERAN = ['admin', 'pengguna'] as const;
+export const DAFTAR_PERAN = ['admin', 'kepala_kebun', 'asisten', 'pengguna'] as const;
 
 export type Peran = (typeof DAFTAR_PERAN)[number];
+
+export const PERAN_LABELS: Record<Peran, string> = {
+  admin: 'Admin / Manajemen Pusat',
+  kepala_kebun: 'Kepala Kebun',
+  asisten: 'Asisten Kebun',
+  pengguna: 'Mandor / Karyawan',
+};
+
+export function getPeranLabel(peran?: string | null): string {
+  if (!peran) return 'Mandor / Karyawan';
+  if (peran === 'admin') return PERAN_LABELS.admin;
+  if (peran === 'kepala_kebun' || peran === 'pimpinan') return PERAN_LABELS.kepala_kebun;
+  if (peran === 'asisten') return PERAN_LABELS.asisten;
+  return PERAN_LABELS.pengguna;
+}
+
+export function getPeranBadgeClass(peran?: string | null): string {
+  if (peran === 'admin') return 'bg-[#00D2FF]/15 text-[#00D2FF] border-[#00D2FF]/40';
+  if (peran === 'kepala_kebun' || peran === 'pimpinan')
+    return 'bg-purple-500/15 text-purple-300 border-purple-500/40';
+  if (peran === 'asisten') return 'bg-amber-500/15 text-amber-300 border-amber-500/40';
+  return 'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/40';
+}
+
+export function canVerifyAsisten(peran?: string | null): boolean {
+  return peran === 'asisten' || peran === 'admin';
+}
+
+export function canApproveKepalaKebun(peran?: string | null): boolean {
+  return peran === 'kepala_kebun' || peran === 'pimpinan' || peran === 'admin';
+}
+
+export function isKepalaKebunOrAdmin(peran?: string | null): boolean {
+  return peran === 'kepala_kebun' || peran === 'pimpinan' || peran === 'admin';
+}
+
+export function isAsistenOrAbove(peran?: string | null): boolean {
+  return peran === 'asisten' || peran === 'kepala_kebun' || peran === 'pimpinan' || peran === 'admin';
+}
 
 export interface HakAksesFitur {
   lihat_peta: boolean;
@@ -18,6 +57,22 @@ export const DEFAULT_HAK_AKSES_ADMIN: HakAksesFitur = {
   kelola_karyawan: true,
 };
 
+export const DEFAULT_HAK_AKSES_KEPALA_KEBUN: HakAksesFitur = {
+  lihat_peta: true,
+  upload_layer: false,
+  edit_data: true,
+  hapus_data: false,
+  kelola_karyawan: false,
+};
+
+export const DEFAULT_HAK_AKSES_ASISTEN: HakAksesFitur = {
+  lihat_peta: true,
+  upload_layer: false,
+  edit_data: true,
+  hapus_data: false,
+  kelola_karyawan: false,
+};
+
 export const DEFAULT_HAK_AKSES_KARYAWAN: HakAksesFitur = {
   lihat_peta: true,
   upload_layer: false,
@@ -26,11 +81,18 @@ export const DEFAULT_HAK_AKSES_KARYAWAN: HakAksesFitur = {
   kelola_karyawan: false,
 };
 
+export function getDefaultHakAksesByPeran(peran: Peran = 'pengguna'): HakAksesFitur {
+  if (peran === 'admin') return { ...DEFAULT_HAK_AKSES_ADMIN };
+  if (peran === 'kepala_kebun') return { ...DEFAULT_HAK_AKSES_KEPALA_KEBUN };
+  if (peran === 'asisten') return { ...DEFAULT_HAK_AKSES_ASISTEN };
+  return { ...DEFAULT_HAK_AKSES_KARYAWAN };
+}
+
 export function normalizeHakAkses(
   raw: unknown,
   peran: Peran = 'pengguna'
 ): HakAksesFitur {
-  const fallback = peran === 'admin' ? DEFAULT_HAK_AKSES_ADMIN : DEFAULT_HAK_AKSES_KARYAWAN;
+  const fallback = getDefaultHakAksesByPeran(peran);
   if (!raw || typeof raw !== 'object') return { ...fallback };
   const obj = raw as Record<string, unknown>;
   return {

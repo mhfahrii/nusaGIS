@@ -5,6 +5,12 @@
  */
 
 import { extractFeatureIntel, parseNumericHa } from './attributeExtractor';
+import {
+  buildChecklistForTier,
+  getNextTier,
+  type RecoveryChecklistItem,
+  type RecoveryProgressState,
+} from './recoveryEngine';
 
 export type RiskTier = 'normal' | 'moderate' | 'high' | 'critical';
 
@@ -46,6 +52,7 @@ export interface BlockRiskDiagnosis {
   problemBullets: string[];
   rcaFactors: RcaFactor[];
   recommendations: string[];
+  recoveryProgress?: RecoveryProgressState;
 }
 
 export const RISK_TIER_META: Record<
@@ -60,36 +67,36 @@ export const RISK_TIER_META: Record<
   }
 > = {
   normal: {
-    label: 'Normal (Optimal)',
-    shortLabel: 'Normal',
-    badge: 'Normal',
+    label: 'Aman (Optimal)',
+    shortLabel: 'Aman',
+    badge: 'Aman',
     color: '#10B981',
     bgHex: '#064E3B',
-    rangeText: 'Normal (≥ 0.75 / ≥ 85%)',
+    rangeText: 'Aman (≥ 0.75 / ≥ 85%)',
   },
   moderate: {
-    label: 'Moderate (Waspada)',
-    shortLabel: 'Moderate',
-    badge: 'Moderate',
+    label: 'Waspada (Risiko Ringan)',
+    shortLabel: 'Waspada',
+    badge: 'Waspada',
     color: '#EAB308',
     bgHex: '#713F12',
-    rangeText: 'Moderate (0.65 – 0.74 / 70–84%)',
+    rangeText: 'Waspada (0.65 - 0.74 / 70 - 84%)',
   },
   high: {
-    label: 'High Risk (Perhatian)',
-    shortLabel: 'High',
-    badge: 'High Risk',
+    label: 'Rawan (Perlu Perhatian)',
+    shortLabel: 'Rawan',
+    badge: 'Rawan',
     color: '#F97316',
     bgHex: '#7C2D12',
-    rangeText: 'High (0.55 – 0.64 / 55–69%)',
+    rangeText: 'Rawan (0.55 - 0.64 / 55 - 69%)',
   },
   critical: {
-    label: 'Critical (Kritis)',
-    shortLabel: 'Critical',
-    badge: 'Critical',
+    label: 'Kritis (Tindakan Cepat)',
+    shortLabel: 'Kritis',
+    badge: 'Kritis',
     color: '#EF4444',
     bgHex: '#7F1D1D',
-    rangeText: 'Critical (< 0.55 / < 55%)',
+    rangeText: 'Kritis (< 0.55 / < 55%)',
   },
 };
 
@@ -136,9 +143,20 @@ export function analyzeBlockRiskAndRca(
   const tahunTanam = rawTt && rawTt >= 1970 && rawTt <= 2026 ? Math.round(rawTt) : 2017;
   const umurTanamanTahun = Math.max(1, 2026 - tahunTanam);
 
-  // Interval Hari Sejak Aktivitas / Petik Terakhir
-  let hariSejakRawat = parseNumericHa(props.hari_sejak_rawat) ?? null;
+  // Interval Hari Sejak Aktivitas / Petik Terakhir (prioritaskan tanggal terverifikasi)
   const tglAktStr = String(props.tanggal_aktivitas_terakhir || '').trim();
+  const verifAktStr = String(props.status_verifikasi_aktivitas || '').toLowerCase();
+  const isVerifiedAkt = verifAktStr === 'diverifikasi_asisten' || verifAktStr === 'disetujui_kepala_kebun';
+  let hariSejakRawat: number | null = null;
+  if (isVerifiedAkt && tglAktStr) {
+    const parsedDate = Date.parse(tglAktStr);
+    if (!Number.isNaN(parsedDate)) {
+      hariSejakRawat = Math.max(0, Math.round((Date.now() - parsedDate) / 86400000));
+    }
+  }
+  if (hariSejakRawat === null) {
+    hariSejakRawat = parseNumericHa(props.hari_sejak_rawat) ?? null;
+  }
   if (hariSejakRawat === null && tglAktStr) {
     const parsedDate = Date.parse(tglAktStr);
     if (!Number.isNaN(parsedDate)) {
@@ -199,7 +217,7 @@ export function analyzeBlockRiskAndRca(
       ? explicitCapaian
       : risikoManual === 'kritis'
       ? 52
-      : risikoManual === 'tinggi'
+      : risikoManual === 'tinggi' || risikoManual === 'rawan'
       ? 64
       : risikoManual === 'waspada'
       ? 78
@@ -209,9 +227,27 @@ export function analyzeBlockRiskAndRca(
   const yieldTonPerHa = Number((produksiAktualTon / luasHa).toFixed(1));
   const perubahanProduksiPct = Number((capaianPct - 100).toFixed(1));
 
-  // Penentuan Tingkat Risiko 4 Warna (Normal / Moderate / High / Critical)
+  // Penentuan Tingkat Risiko 4 Warna (Aman / Waspada / Rawan / Kritis)
+  // Menghormati status pemulihan bertahap (`recovery_tier`) + aturan penurunan alami (decay) jika tidak dirawat
+  const explicitRecoveryTier = String(props.recovery_tier || '').toLowerCase();
+  const hasRecoveryTier =
+    explicitRecoveryTier === 'critical' ||
+    explicitRecoveryTier === 'high' ||
+    explicitRecoveryTier === 'moderate' ||
+    explicitRecoveryTier === 'normal';
+
   let tier: RiskTier = 'normal';
-  if (
+  if (hasRecoveryTier) {
+    tier = explicitRecoveryTier as RiskTier;
+    // Penurunan alami (decay) jika blok tidak mendapat perawatan terverifikasi melebihi batas hari
+    if (hariSejakRawat >= 18 || Boolean(kendalaAktif && /darurat|kritis/i.test(kendalaAktif))) {
+      tier = 'critical';
+    } else if (hariSejakRawat > 14 && (tier === 'normal' || tier === 'moderate')) {
+      tier = 'high';
+    } else if (hariSejakRawat >= 10 && tier === 'normal') {
+      tier = 'moderate';
+    }
+  } else if (
     risikoManual === 'kritis' ||
     kondisiTanaman === 'hama_berat' ||
     capaianPct < 55 ||
@@ -222,6 +258,7 @@ export function analyzeBlockRiskAndRca(
     tier = 'critical';
   } else if (
     risikoManual === 'tinggi' ||
+    risikoManual === 'rawan' ||
     kondisiTanaman === 'kekeringan' ||
     kondisiTanaman === 'tergenang' ||
     capaianPct < 70 ||
@@ -389,6 +426,36 @@ export function analyzeBlockRiskAndRca(
 
   const tierMeta = RISK_TIER_META[tier];
 
+  // Bangun status progres pemulihan bertahap untuk blok non-Aman (Kritis / Rawan / Waspada)
+  let recoveryProgress: RecoveryProgressState | undefined;
+  if (tier !== 'normal') {
+    const storedChecklist = Array.isArray(props.recovery_checklist)
+      ? (props.recovery_checklist as RecoveryChecklistItem[])
+      : [];
+    const activeChecklist =
+      storedChecklist.length > 0 && hasRecoveryTier && explicitRecoveryTier === tier
+        ? storedChecklist
+        : buildChecklistForTier(tier, {
+            ...props,
+            curah_hujan_mm: curahHujanMm,
+            soil_moisture: soilMoisture,
+            status_hara: statusHara,
+            kondisi_tanaman: kondisiTanaman,
+          });
+    const solvedCount = activeChecklist.filter((c) => c.solved).length;
+    recoveryProgress = {
+      currentTier: tier,
+      nextTier: getNextTier(tier),
+      checklist: activeChecklist,
+      solvedCount,
+      totalRequired: activeChecklist.length,
+      lastPromotedAt:
+        typeof props.recovery_last_promoted_at === 'string' ? props.recovery_last_promoted_at : undefined,
+      lastPromotionNote:
+        typeof props.recovery_last_note === 'string' ? props.recovery_last_note : undefined,
+    };
+  }
+
   return {
     featId,
     blokName: intel.blokName,
@@ -419,5 +486,6 @@ export function analyzeBlockRiskAndRca(
     problemBullets,
     rcaFactors,
     recommendations: recommendations.slice(0, 4),
+    recoveryProgress,
   };
 }

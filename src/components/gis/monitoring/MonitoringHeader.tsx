@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
-import { hasPermission } from '@/types/auth';
+import { getPeranLabel, hasPermission } from '@/types/auth';
 import { IconTree } from '@/components/icons';
 import { IconAddData } from '../GisIcons';
 
@@ -143,7 +143,7 @@ export function MonitoringHeader({
               {user?.nama || 'fahri'}
             </div>
             <div className="text-[10px] text-[#8B9BB4] group-hover:text-[#00D2FF]/85 font-medium leading-tight">
-              {user?.peran === 'admin' ? 'Admin' : 'Karyawan'}
+              {getPeranLabel(user?.peran)}
             </div>
           </div>
         </Link>

@@ -7,7 +7,7 @@ import type {
   LaporanKendalaLapangan,
   StatusVerifikasiLaporan,
 } from '@/types/perkebunan';
-import type { PenggunaPublik } from '@/types/auth';
+import { canApproveKepalaKebun, canVerifyAsisten, type PenggunaPublik } from '@/types/auth';
 import type { AfdelingRecord, KebunRecord } from './dashboardHelpers';
 import { KATEGORI_KENDALA_OPTIONS } from '@/components/gis/monitoring/CreateParcelModal';
 
@@ -44,6 +44,9 @@ export default function CatatanHarianSection({
   const [subTab, setSubTab] = useState<'catatan_harian' | 'laporan_kendala'>('catatan_harian');
 
   // Apakah akun mandor dikunci ke 1 afdeling tertentu
+  const isAdmin = user?.peran === 'admin';
+  const userCanVerifyAsisten = canVerifyAsisten(user?.peran);
+  const userCanApproveKepala = canApproveKepalaKebun(user?.peran);
   const isMandorLocked = Boolean(user && user.peran !== 'admin' && user.afdeling_id);
   const lockedAfdelingId = isMandorLocked && user?.afdeling_id ? Number(user.afdeling_id) : null;
   const lockedKebunId = useMemo(() => {
@@ -85,6 +88,21 @@ export default function CatatanHarianSection({
   // Filter Riwayat
   const [filterStatusVerif, setFilterStatusVerif] = useState<string>('all');
   const [processingId, setProcessingId] = useState<number | null>(null);
+
+  // Modal Penolakan (Asisten / Kepala Kebun) & Revisi (Mandor / Asisten)
+  const [rejectModal, setRejectModal] = useState<{
+    type: 'catatan' | 'kendala';
+    id: number;
+    title: string;
+  } | null>(null);
+  const [rejectReason, setRejectReason] = useState<string>('');
+  const [reviseModal, setReviseModal] = useState<{
+    type: 'catatan' | 'kendala';
+    id: number;
+    title: string;
+    reason: string;
+  } | null>(null);
+  const [reviseText, setReviseText] = useState<string>('');
 
   // Sinkronisasi default kebun & afdeling saat daftar selesai dimuat
   useEffect(() => {
@@ -221,18 +239,20 @@ export default function CatatanHarianSection({
           blok_id: selectedBlokId,
           aktivitas_id: selectedAktivitasId,
           tanggal_aktivitas: tanggalAktivitas,
-          volume_hasil: volumeHasil ? Number(volumeHasil) : 0,
+          volume_hasil: volumeHasil && !isNaN(Number(volumeHasil)) ? Number(volumeHasil) : 0,
           satuan: currentAktivitasObj?.satuan_hasil || 'Kg',
-          tenaga_kerja_hk: tenagaKerjaHk ? parseInt(tenagaKerjaHk, 10) : 0,
-          pusingan_petik: pusinganPetik ? parseInt(pusinganPetik, 10) : null,
-          persen_peko: persenPeko ? Number(persenPeko) : null,
+          tenaga_kerja_hk: tenagaKerjaHk && !isNaN(parseInt(tenagaKerjaHk, 10)) ? parseInt(tenagaKerjaHk, 10) : 0,
+          pusingan_petik: pusinganPetik && !isNaN(parseInt(pusinganPetik, 10)) ? parseInt(pusinganPetik, 10) : null,
+          persen_peko: persenPeko && !isNaN(Number(persenPeko)) ? Number(persenPeko) : null,
           kondisi_tanaman: kondisiTanaman,
           status_risiko_manual: statusRisikoManual,
           catatan: catatanText.trim() || null,
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.message || 'Gagal menyimpan catatan harian.');
+      if (!res.ok) {
+        throw new Error(json.message || json.detail || 'Gagal menyimpan catatan harian.');
+      }
 
       setBanner({
         type: 'success',
@@ -297,14 +317,23 @@ export default function CatatanHarianSection({
     }
   };
 
-  // Handler Verifikasi Berjenjang (Asisten Kebun -> Kepala Kebun)
-  const handleVerifyCatatan = async (id: number, nextStatus: StatusVerifikasiLaporan) => {
+  // Handler Verifikasi Berjenjang (Asisten Kebun -> Kepala Kebun), Tolak, & Revisi
+  const handleVerifyCatatan = async (
+    id: number,
+    nextStatus: StatusVerifikasiLaporan,
+    options?: { catatan_verifikasi?: string; catatan?: string }
+  ) => {
     setProcessingId(id);
     try {
       const res = await fetch('/api/catatan-aktivitas', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, status_verifikasi: nextStatus }),
+        body: JSON.stringify({
+          id,
+          status_verifikasi: nextStatus,
+          ...(options?.catatan_verifikasi ? { catatan_verifikasi: options.catatan_verifikasi } : {}),
+          ...(options?.catatan ? { catatan: options.catatan } : {}),
+        }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message || 'Gagal memverifikasi catatan.');
@@ -320,13 +349,22 @@ export default function CatatanHarianSection({
     }
   };
 
-  const handleVerifyKendala = async (id: number, nextStatus: StatusVerifikasiLaporan) => {
+  const handleVerifyKendala = async (
+    id: number,
+    nextStatus: StatusVerifikasiLaporan,
+    options?: { catatan_tindak_lanjut?: string; deskripsi?: string }
+  ) => {
     setProcessingId(id);
     try {
       const res = await fetch('/api/laporan-kendala', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, status_verifikasi: nextStatus }),
+        body: JSON.stringify({
+          id,
+          status_verifikasi: nextStatus,
+          ...(options?.catatan_tindak_lanjut ? { catatan_tindak_lanjut: options.catatan_tindak_lanjut } : {}),
+          ...(options?.deskripsi ? { deskripsi: options.deskripsi } : {}),
+        }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message || 'Gagal memperbarui status kendala.');
@@ -339,6 +377,42 @@ export default function CatatanHarianSection({
       });
     } finally {
       setProcessingId(null);
+    }
+  };
+
+  const handleConfirmReject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectModal) return;
+    const reason = rejectReason.trim();
+    if (!reason) {
+      setBanner({ type: 'error', text: 'Alasan penolakan wajib diisi agar bisa direvisi.' });
+      return;
+    }
+    const target = rejectModal;
+    setRejectModal(null);
+    setRejectReason('');
+    if (target.type === 'catatan') {
+      await handleVerifyCatatan(target.id, 'ditolak', { catatan_verifikasi: reason });
+    } else {
+      await handleVerifyKendala(target.id, 'ditolak', { catatan_tindak_lanjut: reason });
+    }
+  };
+
+  const handleConfirmRevise = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviseModal) return;
+    const target = reviseModal;
+    const updatedNote = reviseText.trim();
+    setReviseModal(null);
+    setReviseText('');
+    if (target.type === 'catatan') {
+      await handleVerifyCatatan(target.id, 'menunggu_asisten', {
+        catatan: updatedNote || undefined,
+      });
+    } else {
+      await handleVerifyKendala(target.id, 'menunggu_asisten', {
+        deskripsi: updatedNote || undefined,
+      });
     }
   };
 
@@ -691,9 +765,10 @@ export default function CatatanHarianSection({
                     onChange={(e) => setStatusRisikoManual(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-semibold"
                   >
-                    <option value="normal">🟢 Hijau (Normal / Aman)</option>
-                    <option value="waspada">🟡 Kuning (Waspada / Perhatian)</option>
-                    <option value="kritis">🔴 Merah (Kritis / Prioritas)</option>
+                    <option value="normal">🟢 Hijau (Aman / Optimal)</option>
+                    <option value="waspada">🟡 Kuning (Waspada / Perlu Perhatian)</option>
+                    <option value="rawan">🟠 Oranye (Rawan / Perlu Inspeksi)</option>
+                    <option value="kritis">🔴 Merah (Kritis / Tindakan Cepat)</option>
                   </select>
                 </div>
               </div>
@@ -770,6 +845,24 @@ export default function CatatanHarianSection({
                     filteredCatatanList.map((item) => {
                       const numId = Number(item.id);
                       const st = item.status_verifikasi || 'menunggu_asisten';
+                      const isOwnRecord = Boolean(
+                        user && item.pengguna_id !== null && Number(item.pengguna_id) === Number(user.id)
+                      );
+                      const canActOnRow = !isOwnRecord || isAdmin;
+                      const showVerifAsisten =
+                        userCanVerifyAsisten && canActOnRow && st === 'menunggu_asisten';
+                      const showApproveKepala =
+                        userCanApproveKepala &&
+                        canActOnRow &&
+                        (st === 'diverifikasi_asisten' || (isAdmin && st === 'menunggu_asisten'));
+                      const showReject =
+                        canActOnRow &&
+                        ((userCanVerifyAsisten && st === 'menunggu_asisten') ||
+                          (userCanApproveKepala && st === 'diverifikasi_asisten') ||
+                          (isAdmin && (st === 'menunggu_asisten' || st === 'diverifikasi_asisten')));
+                      const showRevise =
+                        st === 'ditolak' && (isOwnRecord || userCanVerifyAsisten || isAdmin);
+
                       return (
                         <tr key={numId} className="hover:bg-[#131E33] transition-colors">
                           <td className="py-3 px-3.5">
@@ -797,7 +890,7 @@ export default function CatatanHarianSection({
                             <div className="text-[10.5px] text-[#E2E8F0] capitalize">
                               Kondisi: <strong className="text-white">{(item.kondisi_tanaman || 'sehat').replace('_', ' ')}</strong>
                             </div>
-                            {(item.pusingan_petik || item.persen_peko) && (
+                            {Boolean(item.pusingan_petik || item.persen_peko) && (
                               <div className="text-[10px] font-mono text-[#8B9BB4]">
                                 {item.pusingan_petik ? `Pusingan H-${item.pusingan_petik}` : ''}
                                 {item.pusingan_petik && item.persen_peko ? ' · ' : ''}
@@ -805,12 +898,17 @@ export default function CatatanHarianSection({
                               </div>
                             )}
                           </td>
-                          <td className="py-3 px-3.5">
-                            {renderVerificationBadge(st)}
+                          <td className="py-3 px-3.5 space-y-1">
+                            <div>{renderVerificationBadge(st)}</div>
+                            {st === 'ditolak' && item.catatan_verifikasi && (
+                              <div className="text-[10px] text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded px-2 py-1 max-w-[180px]">
+                                Alasan: {item.catatan_verifikasi}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-3.5 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              {st === 'menunggu_asisten' && (
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              {showVerifAsisten && (
                                 <button
                                   type="button"
                                   disabled={processingId === numId}
@@ -821,7 +919,7 @@ export default function CatatanHarianSection({
                                   Verifikasi Asisten
                                 </button>
                               )}
-                              {(st === 'menunggu_asisten' || st === 'diverifikasi_asisten') && (
+                              {showApproveKepala && (
                                 <button
                                   type="button"
                                   disabled={processingId === numId}
@@ -831,6 +929,54 @@ export default function CatatanHarianSection({
                                 >
                                   Approve Kebun
                                 </button>
+                              )}
+                              {showReject && (
+                                <button
+                                  type="button"
+                                  disabled={processingId === numId}
+                                  onClick={() => {
+                                    setRejectReason('');
+                                    setRejectModal({
+                                      type: 'catatan',
+                                      id: numId,
+                                      title: `${item.nama_blok} - ${item.nama_aktivitas}`,
+                                    });
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/40 text-[10px] font-bold cursor-pointer"
+                                  title="Tolak laporan ini untuk direvisi"
+                                >
+                                  Tolak
+                                </button>
+                              )}
+                              {showRevise && (
+                                <button
+                                  type="button"
+                                  disabled={processingId === numId}
+                                  onClick={() => {
+                                    setReviseText(item.catatan || '');
+                                    setReviseModal({
+                                      type: 'catatan',
+                                      id: numId,
+                                      title: `${item.nama_blok} - ${item.nama_aktivitas}`,
+                                      reason: item.catatan_verifikasi || 'Perlu perbaikan data',
+                                    });
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-[10px] font-bold cursor-pointer"
+                                  title="Perbaiki catatan dan kirim ulang ke Asisten Kebun"
+                                >
+                                  Revisi &amp; Kirim Ulang
+                                </button>
+                              )}
+                              {!showVerifAsisten && !showApproveKepala && !showReject && !showRevise && (
+                                <span className="text-[10px] text-[#566680] italic">
+                                  {st === 'disetujui_kepala_kebun'
+                                    ? 'Final'
+                                    : st === 'menunggu_asisten'
+                                    ? 'Menunggu Asisten'
+                                    : st === 'diverifikasi_asisten'
+                                    ? 'Menunggu Kepala Kebun'
+                                    : '-'}
+                                </span>
                               )}
                             </div>
                           </td>
@@ -1020,6 +1166,26 @@ export default function CatatanHarianSection({
                     filteredKendalaList.map((item) => {
                       const numId = Number(item.id);
                       const st = item.status_verifikasi;
+                      const isOwnRecord = Boolean(
+                        user && item.pelapor_id !== null && Number(item.pelapor_id) === Number(user.id)
+                      );
+                      const canActOnRow = !isOwnRecord || isAdmin;
+                      const showVerifAsisten =
+                        userCanVerifyAsisten && canActOnRow && st === 'menunggu_asisten';
+                      const showApproveKepala =
+                        userCanApproveKepala &&
+                        canActOnRow &&
+                        (st === 'diverifikasi_asisten' || (isAdmin && st === 'menunggu_asisten'));
+                      const showMarkDone =
+                        userCanApproveKepala && canActOnRow && st === 'disetujui_kepala_kebun';
+                      const showReject =
+                        canActOnRow &&
+                        ((userCanVerifyAsisten && st === 'menunggu_asisten') ||
+                          (userCanApproveKepala && st === 'diverifikasi_asisten') ||
+                          (isAdmin && (st === 'menunggu_asisten' || st === 'diverifikasi_asisten')));
+                      const showRevise =
+                        st === 'ditolak' && (isOwnRecord || userCanVerifyAsisten || isAdmin);
+
                       return (
                         <tr key={numId} className="hover:bg-[#131E33] transition-colors">
                           <td className="py-3 px-3.5">
@@ -1062,12 +1228,17 @@ export default function CatatanHarianSection({
                               {item.tingkat_urgensi}
                             </span>
                           </td>
-                          <td className="py-3 px-3.5">
-                            {renderVerificationBadge(st)}
+                          <td className="py-3 px-3.5 space-y-1">
+                            <div>{renderVerificationBadge(st)}</div>
+                            {st === 'ditolak' && item.catatan_tindak_lanjut && (
+                              <div className="text-[10px] text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded px-2 py-1 max-w-[180px]">
+                                Alasan: {item.catatan_tindak_lanjut}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-3.5 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              {st === 'menunggu_asisten' && (
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              {showVerifAsisten && (
                                 <button
                                   type="button"
                                   disabled={processingId === numId}
@@ -1077,7 +1248,7 @@ export default function CatatanHarianSection({
                                   Konfirmasi Asisten
                                 </button>
                               )}
-                              {(st === 'menunggu_asisten' || st === 'diverifikasi_asisten') && (
+                              {showApproveKepala && (
                                 <button
                                   type="button"
                                   disabled={processingId === numId}
@@ -1087,7 +1258,7 @@ export default function CatatanHarianSection({
                                   Approve Kepala Kebun
                                 </button>
                               )}
-                              {st === 'disetujui_kepala_kebun' && (
+                              {showMarkDone && (
                                 <button
                                   type="button"
                                   disabled={processingId === numId}
@@ -1097,6 +1268,58 @@ export default function CatatanHarianSection({
                                   Tandai Selesai
                                 </button>
                               )}
+                              {showReject && (
+                                <button
+                                  type="button"
+                                  disabled={processingId === numId}
+                                  onClick={() => {
+                                    setRejectReason('');
+                                    setRejectModal({
+                                      type: 'kendala',
+                                      id: numId,
+                                      title: item.judul_kendala,
+                                    });
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/40 text-[10px] font-bold cursor-pointer"
+                                >
+                                  Tolak
+                                </button>
+                              )}
+                              {showRevise && (
+                                <button
+                                  type="button"
+                                  disabled={processingId === numId}
+                                  onClick={() => {
+                                    setReviseText(item.deskripsi || '');
+                                    setReviseModal({
+                                      type: 'kendala',
+                                      id: numId,
+                                      title: item.judul_kendala,
+                                      reason: item.catatan_tindak_lanjut || 'Perlu perbaikan data',
+                                    });
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-[10px] font-bold cursor-pointer"
+                                >
+                                  Revisi &amp; Kirim Ulang
+                                </button>
+                              )}
+                              {!showVerifAsisten &&
+                                !showApproveKepala &&
+                                !showMarkDone &&
+                                !showReject &&
+                                !showRevise && (
+                                  <span className="text-[10px] text-[#566680] italic">
+                                    {st === 'selesai'
+                                      ? 'Selesai'
+                                      : st === 'disetujui_kepala_kebun'
+                                      ? 'Disetujui'
+                                      : st === 'menunggu_asisten'
+                                      ? 'Menunggu Asisten'
+                                      : st === 'diverifikasi_asisten'
+                                      ? 'Menunggu Kepala Kebun'
+                                      : '-'}
+                                  </span>
+                                )}
                             </div>
                           </td>
                         </tr>
@@ -1107,6 +1330,94 @@ export default function CatatanHarianSection({
               </table>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Modal Tolak Laporan (Asisten Kebun / Kepala Kebun / Admin) */}
+      {rejectModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleConfirmReject}
+            className="w-full max-w-md bg-[#0D1322] border border-rose-500/40 rounded-2xl p-5 space-y-4 shadow-2xl"
+          >
+            <div className="border-b border-[#1E2942] pb-3">
+              <h4 className="text-sm font-bold text-rose-400">Tolak Laporan untuk Revisi</h4>
+              <p className="text-[11px] text-[#8B9BB4] mt-0.5 truncate">{rejectModal.title}</p>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#E2E8F0] mb-1.5">
+                Alasan Penolakan / Catatan Perbaikan <span className="text-rose-400">*</span>
+              </label>
+              <textarea
+                rows={3}
+                required
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Contoh: Volume hasil tidak sesuai dengan luas blok, mohon dicek kembali..."
+                className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] focus:border-rose-400 text-xs text-white resize-none focus:outline-none"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setRejectModal(null)}
+                className="px-3.5 py-2 rounded-xl bg-[#131D31] hover:bg-[#1E2942] text-xs font-semibold text-[#8B9BB4] cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-xs font-bold text-white cursor-pointer"
+              >
+                Tolak Laporan
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal Revisi & Kirim Ulang (Mandor / Asisten) */}
+      {reviseModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleConfirmRevise}
+            className="w-full max-w-md bg-[#0D1322] border border-amber-500/40 rounded-2xl p-5 space-y-4 shadow-2xl"
+          >
+            <div className="border-b border-[#1E2942] pb-3">
+              <h4 className="text-sm font-bold text-amber-300">Revisi &amp; Kirim Ulang Laporan</h4>
+              <p className="text-[11px] text-[#8B9BB4] mt-0.5 truncate">{reviseModal.title}</p>
+            </div>
+            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-[11px] text-rose-300">
+              <span className="font-bold">Catatan Penolakan:</span> {reviseModal.reason}
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#E2E8F0] mb-1.5">
+                Perbaikan Catatan / Keterangan Lapangan
+              </label>
+              <textarea
+                rows={3}
+                value={reviseText}
+                onChange={(e) => setReviseText(e.target.value)}
+                placeholder="Tuliskan perbaikan keterangan laporan Anda..."
+                className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] focus:border-amber-400 text-xs text-white resize-none focus:outline-none"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setReviseModal(null)}
+                className="px-3.5 py-2 rounded-xl bg-[#131D31] hover:bg-[#1E2942] text-xs font-semibold text-[#8B9BB4] cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-bold text-[#0A0E1A] cursor-pointer"
+              >
+                Kirim Ulang ke Asisten
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
