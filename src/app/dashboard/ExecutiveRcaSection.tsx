@@ -277,7 +277,7 @@ export default function ExecutiveRcaSection({
             {kpiSummary.problemCount} <span className="text-xs font-bold">blok</span>
           </div>
           <div className="text-[10px] text-slate-500 mt-1 font-mono">
-            (Tinggi: <strong className="text-orange-600">{kpiSummary.tierCounts.high}</strong>, Kritis:{' '}
+            (Rawan: <strong className="text-orange-600">{kpiSummary.tierCounts.high}</strong> | Kritis:{' '}
             <strong className="text-rose-700">{kpiSummary.tierCounts.critical}</strong>)
           </div>
         </div>
@@ -296,7 +296,7 @@ export default function ExecutiveRcaSection({
                   : 'bg-amber-50 text-amber-800 border-amber-200'
               }`}
             >
-              {kpiSummary.avgNdvi >= 0.7 ? 'Normal' : 'Waspada'}
+              {kpiSummary.avgNdvi >= 0.7 ? 'Aman' : 'Waspada'}
             </span>
           </div>
         </div>

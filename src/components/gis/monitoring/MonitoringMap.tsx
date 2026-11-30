@@ -222,7 +222,6 @@ export function MonitoringMap({
     currentBasemapRef.current = currentBasemap;
   }, [currentBasemap]);
   const [isBasemapMenuOpen, setIsBasemapMenuOpen] = useState(false);
-  const [isLayersPanelOpen, setIsLayersPanelOpen] = useState(false);
   // Default Labels OFF agar peta bersih dan tidak penuh sesak bagi pemula
   const [showLabels, setShowLabels] = useState(true);
   const [isOutlineOnly, setIsOutlineOnly] = useState(false);
@@ -543,25 +542,46 @@ export function MonitoringMap({
       const rawAktTerakhir = String(properties.aktivitas_terakhir || '').trim();
       const rawTglAkt = String(properties.tanggal_aktivitas_terakhir || '').trim();
       const rawVerifAkt = String(properties.status_verifikasi_aktivitas || '').trim();
+      const rawCatatanAkt = String(properties.catatan_terakhir || '').trim();
+      const rawPetugasAkt = String(properties.petugas_terakhir || '').trim();
       if (rawAktTerakhir) {
         const verifLabel =
           rawVerifAkt === 'disetujui_kepala_kebun'
-            ? ' · Approved'
+            ? ' · Disetujui Kepala Kebun'
             : rawVerifAkt === 'diverifikasi_asisten'
-            ? ' · Verified Asisten'
+            ? ' · Terverifikasi Asisten'
+            : rawVerifAkt === 'ditolak'
+            ? ' · Ditolak (Perlu Revisi)'
             : rawVerifAkt === 'menunggu_asisten'
             ? ' · Menunggu Verifikasi'
             : '';
         extraAttributes.push({
           label: 'Aktivitas Terakhir',
           value: `${rawAktTerakhir}${rawTglAkt ? ` (${rawTglAkt})` : ''}${verifLabel}`,
-          highlight: '#10b981',
+          highlight: rawVerifAkt === 'ditolak' ? '#f87171' : '#10b981',
         });
+        extraAttributes.push({
+          label: 'Catatan Harian',
+          value: rawCatatanAkt || '-',
+          highlight: rawCatatanAkt ? '#e2e8f0' : '#8b9bb4',
+        });
+        if (rawPetugasAkt) {
+          extraAttributes.push({
+            label: 'Petugas Lapangan',
+            value: rawPetugasAkt,
+            highlight: '#f0f6fc',
+          });
+        }
       } else {
         extraAttributes.push({
           label: 'Aktivitas Terakhir',
           value: 'Belum ada catatan harian',
           highlight: '#94a3b8',
+        });
+        extraAttributes.push({
+          label: 'Catatan Harian',
+          value: '-',
+          highlight: '#8b9bb4',
         });
       }
 
@@ -574,9 +594,26 @@ export function MonitoringMap({
         });
       }
 
+      if (diag.recoveryProgress && diag.recoveryProgress.totalRequired > 0) {
+        const nextLabel = diag.recoveryProgress.nextTier
+          ? RISK_TIER_META[diag.recoveryProgress.nextTier].shortLabel
+          : 'Aman';
+        extraAttributes.push({
+          label: 'Progres Pemulihan',
+          value: `${diag.recoveryProgress.solvedCount}/${diag.recoveryProgress.totalRequired} masalah selesai (Target: ${nextLabel})`,
+          highlight: '#38bdf8',
+        });
+      }
+
       // Masukkan atribut kustom lain jika ada (yang bukan sampah dan punya nilai nyata)
       for (const [k, v] of Object.entries(properties)) {
-        if (!k.startsWith('_') && !GARBAGE_KEYS.has(k.toLowerCase()) && isValidValue(v)) {
+        if (
+          !k.startsWith('_') &&
+          !k.toLowerCase().startsWith('recovery_') &&
+          typeof v !== 'object' &&
+          !GARBAGE_KEYS.has(k.toLowerCase()) &&
+          isValidValue(v)
+        ) {
           const keyLower = k.toLowerCase();
           if (
             keyLower !== 'status' &&
@@ -588,18 +625,24 @@ export function MonitoringMap({
             keyLower !== 'afdeling' &&
             keyLower !== 'perusahaan' &&
             keyLower !== 'nama_kebun' &&
-            keyLower !== 'komoditas'
+            keyLower !== 'komoditas' &&
+            keyLower !== 'aktivitas_terakhir' &&
+            keyLower !== 'tanggal_aktivitas_terakhir' &&
+            keyLower !== 'status_verifikasi_aktivitas' &&
+            keyLower !== 'catatan_terakhir' &&
+            keyLower !== 'petugas_terakhir' &&
+            keyLower !== 'kendala_aktif'
           ) {
             extraAttributes.push({ label: k, value: String(v) });
           }
         }
       }
 
-      // Header Badge: Status Risiko 4 Tingkat (Normal Hijau, Moderate Kuning, High Risk Oranye, Critical Merah Pekat)
+      // Header Badge: Status Risiko 4 Tingkat (Aman Hijau, Waspada Kuning, Rawan Oranye, Kritis Merah Pekat)
       const headerBadgeText = `${diag.tierBadge}${statusLahan ? ` · ${statusLahan}` : ''}`;
       const statusBadgeColor = diag.color;
 
-      // Kotak Informasi Tambahan Diagnosis Masalah Khusus Blok Berwarna Oranye (High Risk) & Merah Pekat (Critical)
+      // Kotak Informasi Tambahan Diagnosis Masalah Khusus Blok Berwarna Oranye (Rawan) & Merah Pekat (Kritis)
       const isProblemBlock = diag.tier === 'high' || diag.tier === 'critical';
       const problemDiagnosisHtml = isProblemBlock
         ? `
@@ -610,7 +653,7 @@ export function MonitoringMap({
             <span style="font-size: 10px; font-weight: 900; color: ${
               diag.tier === 'critical' ? '#fca5a5' : '#fdba74'
             }; text-transform: uppercase; letter-spacing: 0.04em;">
-              Diagnosis masalah blok (${diag.tier === 'critical' ? 'kritis' : 'tinggi'})
+              ⚠️ Diagnosis Masalah Blok (${diag.tier === 'critical' ? 'KRITIS' : 'RAWAN'})
             </span>
             <span style="font-size: 9.5px; font-weight: 800; color: #ffffff; background: ${diag.color}; padding: 1px 6px; border-radius: 4px; font-family: ui-monospace, monospace;">
               ${diag.perubahanProduksiPct}% vs Target
@@ -1873,7 +1916,7 @@ export function MonitoringMap({
 
         if (!geojsonData) {
           try {
-            const res = await fetch(`/api/gis/geojson?layer_id=${layer.id}`);
+            const res = await fetch(`/api/gis/geojson?layer_id=${layer.id}`, { cache: 'no-store' });
             if (res.ok) {
               const json = await res.json();
               if (json.data && !ignore) {
@@ -3100,20 +3143,6 @@ export function MonitoringMap({
             </button>
           )}
 
-          {/* Panel Manajemen Layer & Konten (Vektor & Raster) */}
-          <button
-            type="button"
-            onClick={() => setIsLayersPanelOpen((prev) => !prev)}
-            className={`p-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1 ${
-              isLayersPanelOpen
-                ? 'bg-slate-100 border border-emerald-500/50 text-emerald-400'
-                : 'hover:bg-(--map-chrome-elevated) text-(--map-text-muted) hover:text-emerald-400'
-            }`}
-            title="Buka Panel Layer & Konten"
-          >
-            <IconLayers className="w-4 h-4" />
-          </button>
-
           {/* ArcGIS Thematic Symbology Switch: Warna Layer Normal vs Kelas Status & Luas Shapefile */}
           <button
             type="button"
@@ -3234,177 +3263,6 @@ export function MonitoringMap({
           </button>
         </div>
       ) : null}
-
-      {/* Floating Layer & Contents Panel */}
-      {isLayersPanelOpen && (
-        <div className="absolute top-14 left-2.5 right-2.5 sm:left-auto sm:right-3 z-1000 sm:w-84 bg-(--map-chrome)/95 border border-(--map-chrome-border) rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[60dvh] sm:max-h-[75vh] animate-in fade-in slide-in-from-top-2 duration-150">
-          <div className="h-10 px-3.5 bg-(--map-chrome) border-b border-(--map-chrome-border) flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <IconLayers className="w-4 h-4 text-emerald-400" />
-              <span className="text-xs font-bold text-(--map-text)">
-                Manajemen Layer GIS
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsLayersPanelOpen(false)}
-              className="p-1 rounded text-(--map-text-muted) hover:text-(--map-text) hover:bg-(--map-chrome-elevated) cursor-pointer"
-            >
-              <IconClose className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-3 space-y-4">
-            {/* Seksi Layer Vektor */}
-            <div>
-              <div className="text-[10px] font-bold text-(--map-text-muted) mb-2 flex items-center justify-between">
-                <span>Daftar Peta ({layers.length})</span>
-              </div>
-              {layers.length === 0 ? (
-                <div className="text-[11px] text-(--map-text-muted) py-2 text-center">Belum ada layer vektor</div>
-              ) : (
-                <div className="space-y-2">
-                  {layers.map((l) => (
-                    <div
-                      key={l.id}
-                      className="bg-(--map-chrome-elevated) border border-(--map-chrome-border) rounded-lg p-2.5 space-y-1.5 text-xs shadow-xs"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 min-w-0 pr-2">
-                          <input
-                            type="checkbox"
-                            checked={l.terlihat}
-                            onChange={(e) => onToggleLayerVisibility?.(l.id, e.target.checked)}
-                            className="rounded text-emerald-400 focus:ring-emerald-500 bg-(--map-canvas) border-(--map-chrome-border) cursor-pointer accent-emerald-500"
-                          />
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: l.warna || '#00D2FF' }}
-                          />
-                          <span className="truncate text-(--map-text) font-semibold" title={l.nama_layer}>
-                            {l.nama_layer}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <span className="text-[10px] font-mono text-(--map-text-muted) bg-(--map-canvas) border border-(--map-chrome-border) px-1.5 py-0.5 rounded tabular-nums">
-                            {l.jumlah_fitur} fitur
-                          </span>
-                          {l.bbox && (
-                            <button
-                              type="button"
-                              onClick={() => zoomToBounds(l.bbox!)}
-                              className="p-1 text-(--map-text-muted) hover:text-emerald-400 hover:bg-white/10 rounded cursor-pointer nusa-focus"
-                              title="Zoom ke Layer"
-                            >
-                              <IconFullExtent className="w-3 h-3" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Export Baris Layer */}
-                      <div className="flex items-center justify-between pt-1 border-t border-(--map-chrome-border) text-[10px]">
-                        <span className="text-(--map-text-muted)">Ekspor Layer:</span>
-                        <div className="flex items-center gap-1.5">
-                          <a
-                            href={`/api/gis/export?layer_id=${l.id}&format=geojson`}
-                            target="_blank"
-                            download={`${l.nama_layer}.geojson`}
-                            className="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 font-semibold transition-colors flex items-center gap-1"
-                          >
-                            <IconDownload className="w-3 h-3" />
-                            <span>GeoJSON</span>
-                          </a>
-                          <a
-                            href={`/api/gis/export?layer_id=${l.id}&format=kml`}
-                            target="_blank"
-                            download={`${l.nama_layer}.kml`}
-                            className="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 font-semibold transition-colors flex items-center gap-1"
-                          >
-                            <IconDownload className="w-3 h-3" />
-                            <span>KML</span>
-                          </a>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Seksi Layer Raster */}
-            <div>
-              <div className="text-[10px] font-bold text-status-warning mb-2 flex items-center justify-between">
-                <span>Layer Raster ({rasterLayers.length})</span>
-                <span className="text-[9px] bg-amber-950/80 text-amber-300 border border-amber-800/60 px-1.5 py-0.5 rounded font-mono">
-                  GeoTIFF
-                </span>
-              </div>
-              {rasterLayers.length === 0 ? (
-                <div className="text-[11px] text-(--map-text-muted) py-2 text-center">
-                  Belum ada layer raster GeoTIFF
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {rasterLayers.map((r) => (
-                    <div
-                      key={r.id}
-                      className="bg-(--map-chrome-elevated) border border-(--map-chrome-border) rounded-lg p-2.5 space-y-2 shadow-xs"
-                    >
-                      <div className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2 min-w-0 pr-2">
-                          <input
-                            type="checkbox"
-                            checked={r.terlihat}
-                            onChange={(e) => onToggleRasterVisibility?.(r.id, e.target.checked)}
-                            className="rounded text-amber-500 focus:ring-amber-500 bg-(--map-canvas) border-(--map-chrome-border) cursor-pointer"
-                          />
-                          <span className="truncate text-(--map-text) font-semibold" title={r.nama_layer}>
-                            {r.nama_layer}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <span className="text-[9px] font-mono bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.5 rounded">
-                            {r.tipe_raster}
-                          </span>
-                          {r.bbox && (
-                            <button
-                              type="button"
-                              onClick={() => zoomToBounds(r.bbox!)}
-                              className="p-1 text-(--map-text-muted) hover:text-emerald-400 hover:bg-slate-100 rounded cursor-pointer"
-                              title="Zoom ke Citra Raster"
-                            >
-                              <IconFullExtent className="w-3 h-3" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Slider Opasitas Transparansi */}
-                      <div className="flex items-center gap-2 text-[10px] text-(--map-text-muted) pt-1">
-                        <span className="shrink-0">Opasitas:</span>
-                        <input
-                          type="range"
-                          min="0"
-                          max="1"
-                          step="0.05"
-                          value={r.transparansi ?? 0.85}
-                          onChange={(e) => onChangeRasterOpacity?.(r.id, parseFloat(e.target.value))}
-                          className="flex-1 accent-emerald-500 h-1 bg-(--map-canvas) rounded-lg cursor-pointer"
-                        />
-                        <span className="font-mono w-7 text-right tabular-nums text-(--map-text)">
-                          {Math.round((r.transparansi ?? 0.85) * 100)}%
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Kartu Ringkasan Sebaran Lokasi / Wilayah Perusahaan Terpilih */}
       {selectedPerusahaan && !isDrawingMode && (
         <div className="absolute bottom-9 left-2.5 sm:bottom-10 sm:left-3 z-990 w-[calc(100%-20px)] max-w-77.5 bg-(--map-chrome)/95 border border-(--map-chrome-border) rounded-xl shadow-2xl overflow-hidden text-xs">

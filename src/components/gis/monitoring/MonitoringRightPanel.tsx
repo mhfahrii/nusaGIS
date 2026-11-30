@@ -215,20 +215,49 @@ export function MonitoringRightPanel({
       rows.push({ label: 'Wilayah', value: String(layer?.wilayah) });
     }
 
-    // Kolom Aktivitas Terakhir (hasil input dari Dashboard)
+    // Kolom Aktivitas Terakhir (hasil input dari Dashboard Catatan Harian Mandor)
     const rawAkt = String(props.aktivitas_terakhir || '').trim();
     const rawTgl = String(props.tanggal_aktivitas_terakhir || '').trim();
+    const rawVerif = String(props.status_verifikasi_aktivitas || '').trim();
+    const rawPetugas = String(props.petugas_terakhir || '').trim();
+    const rawCatatan = String(props.catatan_terakhir || '').trim();
     if (rawAkt) {
+      const verifText =
+        rawVerif === 'disetujui_kepala_kebun'
+          ? ' · Disetujui Kepala Kebun'
+          : rawVerif === 'diverifikasi_asisten'
+          ? ' · Terverifikasi Asisten'
+          : rawVerif === 'ditolak'
+          ? ' · Ditolak (Perlu Revisi)'
+          : rawVerif === 'menunggu_asisten'
+          ? ' · Menunggu Asisten'
+          : '';
       rows.push({
         label: 'Aktivitas Terakhir',
-        value: `${rawAkt}${rawTgl ? ` (${rawTgl})` : ''}`,
-        accent: '#10B981',
+        value: `${rawAkt}${rawTgl ? ` (${rawTgl})` : ''}${verifText}`,
+        accent: rawVerif === 'ditolak' ? '#F87171' : '#10B981',
       });
+      rows.push({
+        label: 'Catatan Harian',
+        value: rawCatatan || '-',
+        accent: rawCatatan ? '#E2E8F0' : '#8B9BB4',
+      });
+      if (rawPetugas) {
+        rows.push({
+          label: 'Petugas Lapangan',
+          value: rawPetugas,
+        });
+      }
     } else {
       rows.push({
         label: 'Aktivitas Terakhir',
         value: 'Belum ada catatan harian',
         accent: '#94A3B8',
+      });
+      rows.push({
+        label: 'Catatan Harian',
+        value: '-',
+        accent: '#8B9BB4',
       });
     }
 
@@ -410,8 +439,8 @@ export function MonitoringRightPanel({
               }}
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-semibold text-(--map-text)">
-                  Masalah blok ({diag.tier === 'critical' ? 'kritis' : 'perlu perhatian'})
+                <span className="text-[10px] font-extrabold text-white uppercase">
+                  ⚠️ Masalah Blok ({diag.tier === 'critical' ? 'Kritis' : 'Rawan'})
                 </span>
                 <span
                   className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold text-(--map-text)"
@@ -432,6 +461,57 @@ export function MonitoringRightPanel({
                     ✓ {rec}
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Progres Pemulihan Bertahap (Kritis -> Rawan -> Waspada -> Aman) */}
+          {diag?.recoveryProgress && diag.recoveryProgress.totalRequired > 0 && (
+            <div className="p-2.5 rounded-lg bg-white border border-sky-200 space-y-2 shadow-xs">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] font-extrabold text-sky-700 uppercase">
+                  Tahap Pemulihan ({diag.recoveryProgress.solvedCount}/{diag.recoveryProgress.totalRequired})
+                </span>
+                {diag.recoveryProgress.nextTier && (
+                  <span
+                    className="px-1.5 py-0.5 rounded text-[9px] font-bold text-white"
+                    style={{ backgroundColor: RISK_TIER_META[diag.recoveryProgress.nextTier].color }}
+                  >
+                    Target: {RISK_TIER_META[diag.recoveryProgress.nextTier].shortLabel}
+                  </span>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                {diag.recoveryProgress.checklist.map((item) => (
+                  <div
+                    key={item.key}
+                    className={`p-1.5 rounded-md border text-[10px] leading-snug ${
+                      item.solved
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-slate-50 border-slate-200 text-slate-800'
+                    }`}
+                  >
+                    <div className="font-bold flex items-center gap-1.5">
+                      <span>{item.solved ? '✓' : '○'}</span>
+                      <span className={item.solved ? 'line-through opacity-80' : ''}>{item.label}</span>
+                    </div>
+                    <div className="text-[9.5px] text-slate-500 pl-4 mt-0.5">
+                      {item.solved
+                        ? `Teratasi: ${item.solvedByActivity || 'Terverifikasi'}`
+                        : `Tindakan wajib: ${item.requiredAction}`}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {diag.recoveryProgress.lastPromotionNote && (
+                <div className="text-[9.5px] text-sky-800 bg-sky-50 border border-sky-200 rounded px-2 py-1 leading-snug">
+                  {diag.recoveryProgress.lastPromotionNote}
+                </div>
+              )}
+              <div className="text-[9px] text-slate-500 leading-snug">
+                Status warna naik 1 tingkat setelah seluruh tindakan di atas dicatat &amp; diverifikasi Asisten/Kepala Kebun.
               </div>
             </div>
           )}
@@ -787,12 +867,18 @@ export function MonitoringRightPanel({
                       <span className="text-sm font-semibold">Status kesehatan blok</span>
                       <span
                         className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                          perluPantau > 0
+                          riskSummary.high + riskSummary.critical > 0
+                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                            : perluPantau > 0
                             ? 'bg-amber-50 text-amber-800 border border-amber-200'
                             : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                         }`}
                       >
-                        {perluPantau > 0 ? `${perluPantau} perlu dipantau` : 'Semua normal'}
+                        {riskSummary.high + riskSummary.critical > 0
+                          ? `${riskSummary.high + riskSummary.critical} Rawan & Kritis`
+                          : perluPantau > 0
+                          ? `${perluPantau} Waspada`
+                          : 'Semua Aman'}
                       </span>
                     </button>
                     {openSections.kesehatan && (

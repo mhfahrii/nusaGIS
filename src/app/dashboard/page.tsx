@@ -23,9 +23,16 @@ import {
 } from '@/lib/gis/rpnEntities';
 import { PROVINSI_INDONESIA } from '@/lib/gis/wilayah';
 import {
+  DAFTAR_PERAN,
   DEFAULT_HAK_AKSES_ADMIN,
   DEFAULT_HAK_AKSES_KARYAWAN,
+  PERAN_LABELS,
+  getDefaultHakAksesByPeran,
+  getPeranBadgeClass,
+  getPeranLabel,
   hasPermission,
+  isAsistenOrAbove,
+  isKepalaKebunOrAdmin,
   normalizeHakAkses,
   type HakAksesFitur,
   type Peran,
@@ -184,6 +191,14 @@ function DashboardContent() {
   const [processingHakId, setProcessingHakId] = useState<number | null>(null);
   const [isGisUploadOpen, setIsGisUploadOpen] = useState<boolean>(false);
 
+  const isAdminRole = user?.peran === 'admin';
+  const canSeeHasilAnalisa = useMemo(() => isAsistenOrAbove(user?.peran), [user]);
+  const canSeeDataMakro = useMemo(() => isKepalaKebunOrAdmin(user?.peran), [user]);
+  const canSeeDataKebun = useMemo(() => isKepalaKebunOrAdmin(user?.peran), [user]);
+  const canSeeDataPerusahaan = isAdminRole;
+  const canSeeMasterAktivitas = isAdminRole;
+  const canSeeHakSementara = user?.peran !== 'kepala_kebun';
+
   const canManage = useMemo(() => hasPermission(user, 'kelola_karyawan'), [user]);
   const canViewMap = useMemo(() => hasPermission(user, 'lihat_peta'), [user]);
   const canUploadLayer = useMemo(() => hasPermission(user, 'upload_layer'), [user]);
@@ -219,6 +234,39 @@ function DashboardContent() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [mobileNavOpen]);
+
+  // Pastikan user tidak pernah mendarat di menu yang tidak sesuai perannya (misal Mandor langsung ke Catatan & Kendala)
+  useEffect(() => {
+    if (!user) return;
+    if (activeMenu === 'hasil_analisa' && !canSeeHasilAnalisa) {
+      setActiveMenu('catatan_harian');
+    } else if (activeMenu === 'data_makro' && !canSeeDataMakro) {
+      setActiveMenu('catatan_harian');
+    } else if (activeMenu === 'data_kebun' && !canSeeDataKebun) {
+      setActiveMenu('catatan_harian');
+    } else if (activeMenu === 'data_perusahaan' && !canSeeDataPerusahaan) {
+      setActiveMenu('catatan_harian');
+    } else if (activeMenu === 'master_aktivitas' && !canSeeMasterAktivitas) {
+      setActiveMenu('catatan_harian');
+    } else if (activeMenu === 'hak_sementara' && !canSeeHakSementara) {
+      setActiveMenu('hasil_analisa');
+    } else if (
+      (activeMenu === 'manajemen_pengguna' || activeMenu === 'create_account' || activeMenu === 'log_audit') &&
+      !canManage
+    ) {
+      setActiveMenu('catatan_harian');
+    }
+  }, [
+    user,
+    activeMenu,
+    canSeeHasilAnalisa,
+    canSeeDataMakro,
+    canSeeDataKebun,
+    canSeeDataPerusahaan,
+    canSeeMasterAktivitas,
+    canSeeHakSementara,
+    canManage,
+  ]);
 
   const pendingHakCount = useMemo(
     () => hakSementaraList.filter((item) => item.status === 'pending').length,
@@ -769,9 +817,7 @@ function DashboardContent() {
   // Handlers Manajemen Pengguna & Create Account
   const handleSelectNewRole = (role: Peran) => {
     setNewPeran(role);
-    setNewHakAkses(
-      role === 'admin' ? { ...DEFAULT_HAK_AKSES_ADMIN } : { ...DEFAULT_HAK_AKSES_KARYAWAN }
-    );
+    setNewHakAkses(getDefaultHakAksesByPeran(role));
   };
 
   const handleCreateAccount = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -1079,6 +1125,12 @@ function DashboardContent() {
             setDataMenuOpen={setDataMenuOpen}
             adminNavOpen={adminNavOpen}
             setAdminNavOpen={setAdminNavOpen}
+            canSeeHasilAnalisa={canSeeHasilAnalisa}
+            canSeeDataMakro={canSeeDataMakro}
+            canSeeDataKebun={canSeeDataKebun}
+            canSeeDataPerusahaan={canSeeDataPerusahaan}
+            canSeeMasterAktivitas={canSeeMasterAktivitas}
+            canSeeHakSementara={canSeeHakSementara}
           />
         </div>
 
@@ -1141,6 +1193,12 @@ function DashboardContent() {
             adminNavOpen={adminNavOpen}
             setAdminNavOpen={setAdminNavOpen}
             onNavigate={() => setMobileNavOpen(false)}
+            canSeeHasilAnalisa={canSeeHasilAnalisa}
+            canSeeDataMakro={canSeeDataMakro}
+            canSeeDataKebun={canSeeDataKebun}
+            canSeeDataPerusahaan={canSeeDataPerusahaan}
+            canSeeMasterAktivitas={canSeeMasterAktivitas}
+            canSeeHakSementara={canSeeHakSementara}
           />
         </div>
 
@@ -2372,9 +2430,12 @@ function DashboardContent() {
                       onChange={(e) => setRoleFilter(e.target.value as 'all' | Peran)}
                       className="bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none cursor-pointer"
                     >
-                      <option value="all" className="bg-white">Semua peran</option>
-                      <option value="admin" className="bg-white">Admin</option>
-                      <option value="pengguna" className="bg-white">Karyawan / Staff</option>
+                      <option value="all" className="bg-white">Semua Peran</option>
+                      {DAFTAR_PERAN.map((r) => (
+                        <option key={r} value={r} className="bg-white">
+                          {PERAN_LABELS[r]}
+                        </option>
+                      ))}
                     </select>
 
                     <button
@@ -2458,13 +2519,11 @@ function DashboardContent() {
                               <td className="py-3.5 px-4">
                                 <div className="space-y-1">
                                   <span
-                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide border ${
-                                      item.peran === 'admin'
-                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                        : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                    }`}
+                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide border ${getPeranBadgeClass(
+                                      item.peran
+                                    )}`}
                                   >
-                                    {item.peran === 'admin' ? 'Admin' : 'Karyawan'}
+                                    {getPeranLabel(item.peran)}
                                   </span>
                                   {item.afdeling_nama && (
                                     <div className="text-[10px] text-emerald-700 font-medium flex items-center gap-1">
@@ -2697,8 +2756,11 @@ function DashboardContent() {
                       onChange={(e) => handleSelectNewRole(e.target.value as Peran)}
                       className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none cursor-pointer"
                     >
-                      <option value="pengguna" className="bg-white">Karyawan / Staff</option>
-                      <option value="admin" className="bg-white">Admin</option>
+                      {DAFTAR_PERAN.map((r) => (
+                        <option key={r} value={r} className="bg-white">
+                          {PERAN_LABELS[r]}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -2748,7 +2810,7 @@ function DashboardContent() {
                     <div>
                       <h2 className="text-sm font-bold text-slate-900">Pengaturan Hak Akses Fitur GIS</h2>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        Otomatis menyesuaikan pilihan Role ({newPeran === 'admin' ? 'Admin' : 'Karyawan'}), atau atur manual.
+                        Otomatis menyesuaikan pilihan Role ({getPeranLabel(newPeran)}), atau atur manual.
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -3202,16 +3264,15 @@ function DashboardContent() {
                     onChange={(e) => {
                       const nextRole = e.target.value as Peran;
                       setEditPeran(nextRole);
-                      setEditHakAkses(
-                        nextRole === 'admin'
-                          ? { ...DEFAULT_HAK_AKSES_ADMIN }
-                          : { ...DEFAULT_HAK_AKSES_KARYAWAN }
-                      );
+                      setEditHakAkses(getDefaultHakAksesByPeran(nextRole));
                     }}
                     className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
                   >
-                    <option value="pengguna" className="bg-white">Karyawan / Staff</option>
-                    <option value="admin" className="bg-white">Admin</option>
+                    {DAFTAR_PERAN.map((r) => (
+                      <option key={r} value={r} className="bg-white">
+                        {PERAN_LABELS[r]}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>

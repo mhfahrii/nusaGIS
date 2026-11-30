@@ -31,6 +31,12 @@ interface PortalNavProps {
   adminNavOpen: boolean;
   setAdminNavOpen: (open: boolean) => void;
   onNavigate?: () => void;
+  canSeeHasilAnalisa?: boolean;
+  canSeeDataMakro?: boolean;
+  canSeeDataKebun?: boolean;
+  canSeeDataPerusahaan?: boolean;
+  canSeeMasterAktivitas?: boolean;
+  canSeeHakSementara?: boolean;
 }
 
 function SectionToggle({
@@ -66,8 +72,16 @@ export function PortalNav({
   adminNavOpen,
   setAdminNavOpen,
   onNavigate,
+  canSeeHasilAnalisa = true,
+  canSeeDataMakro = true,
+  canSeeDataKebun = true,
+  canSeeDataPerusahaan = true,
+  canSeeMasterAktivitas = true,
+  canSeeHakSementara = true,
 }: PortalNavProps) {
   const showAdminSection = canManage || canAccessBackup;
+  const showDataSection =
+    canSeeDataKebun || canSeeDataPerusahaan || canSeeMasterAktivitas || canSeeHakSementara;
 
   const handleSelect = (key: MenuKey) => {
     setActiveMenu(key);
@@ -76,24 +90,28 @@ export function PortalNav({
 
   return (
     <nav className="p-2 space-y-0.5 overflow-y-auto" aria-label="Menu utama">
-      <SimpleNavButton
-        active={activeMenu === 'hasil_analisa'}
-        onClick={() => handleSelect('hasil_analisa')}
-        icon={<IconChartBar className="w-4 h-4" />}
-        label="Dashboard"
-      />
+      {canSeeHasilAnalisa && (
+        <SimpleNavButton
+          active={activeMenu === 'hasil_analisa'}
+          onClick={() => handleSelect('hasil_analisa')}
+          icon={<IconChartBar className="w-4 h-4" />}
+          label="Dashboard"
+        />
+      )}
       <SimpleNavButton
         active={activeMenu === 'peta_monitoring'}
         onClick={() => handleSelect('peta_monitoring')}
         icon={<IconGlobeMap className="w-4 h-4" />}
         label="Monitoring"
       />
-      <SimpleNavButton
-        active={activeMenu === 'data_makro'}
-        onClick={() => handleSelect('data_makro')}
-        icon={<IconSettings className="w-4 h-4" />}
-        label="Cuaca dan tanah"
-      />
+      {canSeeDataMakro && (
+        <SimpleNavButton
+          active={activeMenu === 'data_makro'}
+          onClick={() => handleSelect('data_makro')}
+          icon={<IconSettings className="w-4 h-4" />}
+          label="Cuaca dan tanah"
+        />
+      )}
       <SimpleNavButton
         active={activeMenu === 'catatan_harian'}
         onClick={() => handleSelect('catatan_harian')}
@@ -101,46 +119,58 @@ export function PortalNav({
         label="Catatan lapangan"
       />
 
-      <SectionToggle
-        label="Pengelolaan data"
-        open={dataMenuOpen}
-        onToggle={() => setDataMenuOpen(!dataMenuOpen)}
-      />
+      {showDataSection && (
+        <>
+          <SectionToggle
+            label="Pengelolaan data"
+            open={dataMenuOpen}
+            onToggle={() => setDataMenuOpen(!dataMenuOpen)}
+          />
 
-      {dataMenuOpen && (
-        <div className="space-y-0.5 pb-1">
-          <SimpleNavButton
-            active={activeMenu === 'data_kebun'}
-            onClick={() => handleSelect('data_kebun')}
-            icon={<IconLayers className="w-4 h-4" />}
-            label="Data kebun"
-          />
-          <SimpleNavButton
-            active={activeMenu === 'data_perusahaan'}
-            onClick={() => handleSelect('data_perusahaan')}
-            icon={<IconBuilding className="w-4 h-4" />}
-            label="Daftar perusahaan"
-          />
-          <SimpleNavButton
-            active={activeMenu === 'master_aktivitas'}
-            onClick={() => handleSelect('master_aktivitas')}
-            icon={<IconDatabase className="w-4 h-4" />}
-            label="Jenis pekerjaan"
-          />
-          <SimpleNavButton
-            active={activeMenu === 'hak_sementara'}
-            onClick={() => handleSelect('hak_sementara')}
-            icon={<IconShieldKey className="w-4 h-4" />}
-            label="Izin sementara"
-            trailing={
-              pendingHakCount > 0 ? (
-                <span className="min-w-5 h-5 px-1 rounded-full bg-amber-500 text-bg-ground text-[10px] font-bold flex items-center justify-center">
-                  {pendingHakCount}
-                </span>
-              ) : undefined
-            }
-          />
-        </div>
+          {dataMenuOpen && (
+            <div className="space-y-0.5 pb-1">
+              {canSeeDataKebun && (
+                <SimpleNavButton
+                  active={activeMenu === 'data_kebun'}
+                  onClick={() => handleSelect('data_kebun')}
+                  icon={<IconLayers className="w-4 h-4" />}
+                  label="Data kebun"
+                />
+              )}
+              {canSeeDataPerusahaan && (
+                <SimpleNavButton
+                  active={activeMenu === 'data_perusahaan'}
+                  onClick={() => handleSelect('data_perusahaan')}
+                  icon={<IconBuilding className="w-4 h-4" />}
+                  label="Daftar perusahaan"
+                />
+              )}
+              {canSeeMasterAktivitas && (
+                <SimpleNavButton
+                  active={activeMenu === 'master_aktivitas'}
+                  onClick={() => handleSelect('master_aktivitas')}
+                  icon={<IconDatabase className="w-4 h-4" />}
+                  label="Jenis pekerjaan"
+                />
+              )}
+              {canSeeHakSementara && (
+                <SimpleNavButton
+                  active={activeMenu === 'hak_sementara'}
+                  onClick={() => handleSelect('hak_sementara')}
+                  icon={<IconShieldKey className="w-4 h-4" />}
+                  label="Izin sementara"
+                  trailing={
+                    pendingHakCount > 0 ? (
+                      <span className="min-w-5 h-5 px-1 rounded-full bg-amber-500 text-bg-ground text-[10px] font-bold flex items-center justify-center">
+                        {pendingHakCount}
+                      </span>
+                    ) : undefined
+                  }
+                />
+              )}
+            </div>
+          )}
+        </>
       )}
 
       {showAdminSection && (

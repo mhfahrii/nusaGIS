@@ -63,9 +63,9 @@ export async function POST(req: NextRequest) {
   const auth = await requireUser(req);
   if (auth.response) return auth.response;
 
-  if (auth.user.peran !== 'admin' && !auth.user.hak_akses?.edit_data) {
+  if (auth.user.peran !== 'admin') {
     return NextResponse.json(
-      { status: 'error', message: 'Anda tidak memiliki hak akses untuk menambah master aktivitas.' },
+      { status: 'error', message: 'Akses ditolak: Hanya Admin / Manajemen Pusat yang dapat mengelola Master Aktivitas.' },
       { status: 403 }
     );
   }

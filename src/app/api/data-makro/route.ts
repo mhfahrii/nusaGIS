@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { query } from '@/lib/db';
 import { catatAktivitas, requireUser, safeErrorDetail } from '@/lib/auth/guard';
+import { isKepalaKebunOrAdmin } from '@/types/auth';
 import type { DataMakroKebun, StatusHaraTanah } from '@/types/perkebunan';
 
 const VALID_STATUS_HARA: StatusHaraTanah[] = ['optimal', 'normal', 'rendah', 'kritis'];
@@ -85,6 +86,13 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await requireUser(req);
   if (auth.response) return auth.response;
+
+  if (!isKepalaKebunOrAdmin(auth.user.peran)) {
+    return NextResponse.json(
+      { status: 'error', message: 'Akses ditolak: Hanya Kepala Kebun atau Admin yang dapat menginput Data Makro & Iklim.' },
+      { status: 403 }
+    );
+  }
 
   try {
     const body = await req.json().catch(() => null);

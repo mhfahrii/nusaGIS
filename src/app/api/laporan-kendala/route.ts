@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { query } from '@/lib/db';
 import { catatAktivitas, requireUser, safeErrorDetail } from '@/lib/auth/guard';
+import { canApproveKepalaKebun, canVerifyAsisten } from '@/types/auth';
 import type { LaporanKendalaLapangan, StatusVerifikasiLaporan } from '@/types/perkebunan';
 
 const VALID_STATUSES: StatusVerifikasiLaporan[] = [
@@ -293,23 +294,155 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ status: 'error', message: 'Status verifikasi tidak valid.' }, { status: 400 });
     }
 
+    const existingRes = await query<{
+      id: number;
+      pelapor_id: number | null;
+      status_verifikasi: StatusVerifikasiLaporan;
+    }>(
+      'SELECT id, pelapor_id, COALESCE(status_verifikasi, \'menunggu_asisten\') AS status_verifikasi FROM public.laporan_kendala_lapangan WHERE id = $1;',
+      [id]
+    );
+    if (existingRes.rows.length === 0) {
+      return NextResponse.json({ status: 'error', message: 'Laporan kendala tidak ditemukan.' }, { status: 404 });
+    }
+
+    const existing = existingRes.rows[0];
+    const userPeran = auth.user.peran;
+    const isAdmin = userPeran === 'admin';
+    const isAuthor = existing.pelapor_id !== null && Number(existing.pelapor_id) === Number(auth.user.id);
+
+    // 1. Alur Revisi / Kirim Ulang (hanya jika status sebelumnya DITOLAK)
+    if (nextStatus === 'menunggu_asisten') {
+      if (existing.status_verifikasi !== 'ditolak') {
+        return NextResponse.json(
+          { status: 'error', message: 'Hanya laporan berstatus Ditolak yang dapat diajukan revisi ulang.' },
+          { status: 400 }
+        );
+      }
+      if (!isAdmin && !isAuthor && userPeran !== 'asisten') {
+        return NextResponse.json(
+          { status: 'error', message: 'Anda tidak memiliki izin untuk merevisi laporan milik petugas lain.' },
+          { status: 403 }
+        );
+      }
+
+      const revisedDeskripsi =
+        typeof body.deskripsi === 'string' && body.deskripsi.trim() ? body.deskripsi.trim() : null;
+      const revRes = await query<LaporanKendalaLapangan>(
+        `UPDATE public.laporan_kendala_lapangan
+         SET status_verifikasi = 'menunggu_asisten',
+             diverifikasi_oleh = NULL,
+             disetujui_oleh = NULL,
+             deskripsi = COALESCE($1, deskripsi),
+             catatan_tindak_lanjut = NULL
+         WHERE id = $2
+         RETURNING *;`,
+        [revisedDeskripsi, id]
+      );
+
+      await catatAktivitas(
+        auth.user.id,
+        'revisi_laporan_kendala',
+        `Mengajukan revisi ulang laporan kendala #${id} ("${revRes.rows[0].judul_kendala}").`
+      );
+
+      return NextResponse.json({
+        status: 'success',
+        message: 'Revisi laporan kendala berhasil dikirim ulang ke antrean Asisten Kebun.',
+        data: revRes.rows[0],
+      });
+    }
+
+    // 2. Blokir Self-Approval untuk semua peran selain Admin
+    if (!isAdmin && isAuthor) {
+      return NextResponse.json(
+        { status: 'error', message: 'Akses ditolak: Anda tidak dapat memverifikasi atau menyetujui laporan milik Anda sendiri.' },
+        { status: 403 }
+      );
+    }
+
+    // 3. Validasi Peran & Hierarki Berjenjang Ketat (Asisten -> Kepala Kebun -> Selesai)
+    if (nextStatus === 'diverifikasi_asisten') {
+      if (!canVerifyAsisten(userPeran)) {
+        return NextResponse.json(
+          { status: 'error', message: 'Akses ditolak: Hanya Asisten Kebun atau Admin yang dapat mengonfirmasi tahap 1.' },
+          { status: 403 }
+        );
+      }
+      if (!isAdmin && existing.status_verifikasi !== 'menunggu_asisten') {
+        return NextResponse.json(
+          { status: 'error', message: 'Hanya laporan berstatus Menunggu Asisten yang dapat dikonfirmasi.' },
+          { status: 400 }
+        );
+      }
+    } else if (nextStatus === 'disetujui_kepala_kebun') {
+      if (!canApproveKepalaKebun(userPeran)) {
+        return NextResponse.json(
+          { status: 'error', message: 'Akses ditolak: Hanya Kepala Kebun atau Admin yang dapat menyetujui (Approve) laporan kendala.' },
+          { status: 403 }
+        );
+      }
+      if (!isAdmin && existing.status_verifikasi !== 'diverifikasi_asisten') {
+        return NextResponse.json(
+          { status: 'error', message: 'Alur berjenjang: Laporan kendala harus dikonfirmasi Asisten Kebun terlebih dahulu sebelum di-Approve Kepala Kebun.' },
+          { status: 400 }
+        );
+      }
+    } else if (nextStatus === 'selesai') {
+      if (!canApproveKepalaKebun(userPeran)) {
+        return NextResponse.json(
+          { status: 'error', message: 'Akses ditolak: Hanya Kepala Kebun atau Admin yang dapat menandai kendala selesai.' },
+          { status: 403 }
+        );
+      }
+      if (!isAdmin && existing.status_verifikasi !== 'disetujui_kepala_kebun') {
+        return NextResponse.json(
+          { status: 'error', message: 'Laporan harus disetujui Kepala Kebun terlebih dahulu sebelum ditandai selesai.' },
+          { status: 400 }
+        );
+      }
+    } else if (nextStatus === 'ditolak') {
+      if (!canVerifyAsisten(userPeran) && !canApproveKepalaKebun(userPeran)) {
+        return NextResponse.json(
+          { status: 'error', message: 'Akses ditolak: Mandor / Karyawan tidak memiliki hak untuk menolak laporan.' },
+          { status: 403 }
+        );
+      }
+      if (!isAdmin) {
+        if (userPeran === 'asisten' && existing.status_verifikasi !== 'menunggu_asisten') {
+          return NextResponse.json(
+            { status: 'error', message: 'Asisten Kebun hanya dapat menolak laporan yang berstatus Menunggu Asisten.' },
+            { status: 400 }
+          );
+        }
+        if (userPeran === 'kepala_kebun' && existing.status_verifikasi !== 'diverifikasi_asisten') {
+          return NextResponse.json(
+            { status: 'error', message: 'Kepala Kebun hanya dapat menolak laporan yang sudah dikonfirmasi Asisten Kebun.' },
+            { status: 400 }
+          );
+        }
+      }
+      if (!catatanTindakLanjut) {
+        return NextResponse.json(
+          { status: 'error', message: 'Alasan penolakan wajib diisi agar mandor/asisten dapat melakukan revisi.' },
+          { status: 400 }
+        );
+      }
+    }
+
     const isVerifAsisten = nextStatus === 'diverifikasi_asisten';
     const isApproveKepala = nextStatus === 'disetujui_kepala_kebun' || nextStatus === 'selesai';
 
     const updRes = await query<LaporanKendalaLapangan>(
       `UPDATE public.laporan_kendala_lapangan
        SET status_verifikasi = $1,
-           diverifikasi_oleh = CASE WHEN $2 THEN $4 ELSE COALESCE(diverifikasi_oleh, $4) END,
+           diverifikasi_oleh = CASE WHEN $2 THEN $4 ELSE diverifikasi_oleh END,
            disetujui_oleh = CASE WHEN $3 THEN $4 ELSE disetujui_oleh END,
            catatan_tindak_lanjut = COALESCE($5, catatan_tindak_lanjut)
        WHERE id = $6
        RETURNING *;`,
       [nextStatus, isVerifAsisten, isApproveKepala, auth.user.id, catatanTindakLanjut, id]
     );
-
-    if (updRes.rows.length === 0) {
-      return NextResponse.json({ status: 'error', message: 'Laporan kendala tidak ditemukan.' }, { status: 404 });
-    }
 
     await catatAktivitas(
       auth.user.id,
