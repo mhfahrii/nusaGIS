@@ -6,7 +6,34 @@
 
 CREATE EXTENSION IF NOT EXISTS postgis;
 
--- 1. Tabel Pengguna (Admin & Karyawan beserta RBAC Hak Akses Granular)
+-- 1. Tabel Master Unit Kebun
+CREATE TABLE IF NOT EXISTS public.kebun (
+    id BIGSERIAL PRIMARY KEY,
+    kode_kebun VARCHAR(60) NOT NULL UNIQUE,
+    nama_kebun VARCHAR(150) NOT NULL,
+    perusahaan VARCHAR(150),
+    wilayah VARCHAR(150),
+    provinsi VARCHAR(100),
+    kabupaten_kota VARCHAR(120),
+    komoditas VARCHAR(100),
+    keterangan TEXT,
+    dibuat_pada TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+-- 2. Tabel Master Afdeling
+CREATE TABLE IF NOT EXISTS public.afdeling (
+    id BIGSERIAL PRIMARY KEY,
+    kebun_id BIGINT NOT NULL REFERENCES public.kebun(id) ON DELETE CASCADE,
+    kode_afdeling VARCHAR(60) NOT NULL,
+    nama_afdeling VARCHAR(150) NOT NULL,
+    keterangan TEXT,
+    dibuat_pada TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT NOW(),
+    UNIQUE (kebun_id, kode_afdeling)
+);
+
+CREATE INDEX IF NOT EXISTS idx_afdeling_kebun_id ON public.afdeling (kebun_id);
+
+-- 3. Tabel Pengguna (Admin & Karyawan beserta RBAC Hak Akses Granular)
 CREATE TABLE IF NOT EXISTS public.pengguna (
     id BIGSERIAL PRIMARY KEY,
     nama VARCHAR(150) NOT NULL,
@@ -24,7 +51,7 @@ CREATE TABLE IF NOT EXISTS public.pengguna (
 CREATE INDEX IF NOT EXISTS idx_pengguna_afdeling ON public.pengguna (afdeling_id);
 CREATE INDEX IF NOT EXISTS idx_pengguna_kebun ON public.pengguna (kebun_id);
 
--- 2. Tabel Permintaan Hak Akses Sementara (Workflow Pengajuan Karyawan -> Persetujuan Admin)
+-- 4. Tabel Permintaan Hak Akses Sementara (Workflow Pengajuan Karyawan -> Persetujuan Admin)
 CREATE TABLE IF NOT EXISTS public.permintaan_hak_sementara (
     id BIGSERIAL PRIMARY KEY,
     pengguna_id BIGINT NOT NULL REFERENCES public.pengguna(id) ON DELETE CASCADE,
@@ -37,33 +64,6 @@ CREATE TABLE IF NOT EXISTS public.permintaan_hak_sementara (
 );
 
 CREATE INDEX IF NOT EXISTS idx_hak_sementara_pengguna ON public.permintaan_hak_sementara (pengguna_id, status);
-
--- 3. Tabel Master Unit Kebun
-CREATE TABLE IF NOT EXISTS public.kebun (
-    id BIGSERIAL PRIMARY KEY,
-    kode_kebun VARCHAR(60) NOT NULL UNIQUE,
-    nama_kebun VARCHAR(150) NOT NULL,
-    perusahaan VARCHAR(150),
-    wilayah VARCHAR(150),
-    provinsi VARCHAR(100),
-    kabupaten_kota VARCHAR(120),
-    komoditas VARCHAR(100),
-    keterangan TEXT,
-    dibuat_pada TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT NOW()
-);
-
--- 4. Tabel Master Afdeling
-CREATE TABLE IF NOT EXISTS public.afdeling (
-    id BIGSERIAL PRIMARY KEY,
-    kebun_id BIGINT NOT NULL REFERENCES public.kebun(id) ON DELETE CASCADE,
-    kode_afdeling VARCHAR(60) NOT NULL,
-    nama_afdeling VARCHAR(150) NOT NULL,
-    keterangan TEXT,
-    dibuat_pada TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT NOW(),
-    UNIQUE (kebun_id, kode_afdeling)
-);
-
-CREATE INDEX IF NOT EXISTS idx_afdeling_kebun_id ON public.afdeling (kebun_id);
 
 -- 5. Tabel Master Blok
 -- Blok selalu milik satu kebun. Afdeling opsional: kebun kecil (tanpa afdeling) langsung punya blok.
@@ -114,15 +114,22 @@ CREATE TABLE IF NOT EXISTS public.data_unggahan (
     kebun_id BIGINT REFERENCES public.kebun(id) ON DELETE SET NULL,
     nama_data VARCHAR(200) NOT NULL,
     nama_file VARCHAR(255) NOT NULL,
+    format_file VARCHAR(40),
     lokasi_file TEXT,
     ukuran_file BIGINT DEFAULT 0,
     crs_asal VARCHAR(120),
     srid_asal INTEGER DEFAULT 4326,
     jumlah_layer INTEGER DEFAULT 1,
-    status_validasi VARCHAR(50) DEFAULT 'valid',
+    status VARCHAR(50) DEFAULT 'berhasil',
+    pesan_error TEXT,
     keterangan TEXT,
     dibuat_pada TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT NOW()
 );
+
+-- Migrasi database lama: kolom dipakai route upload (/api/gis/upload)
+ALTER TABLE public.data_unggahan ADD COLUMN IF NOT EXISTS format_file VARCHAR(40);
+ALTER TABLE public.data_unggahan ADD COLUMN IF NOT EXISTS status VARCHAR(50) DEFAULT 'berhasil';
+ALTER TABLE public.data_unggahan ADD COLUMN IF NOT EXISTS pesan_error TEXT;
 
 -- 7. Tabel Layer Peta Vektor
 CREATE TABLE IF NOT EXISTS public.layer_peta (

@@ -2,6 +2,7 @@ import React from 'react';
 import type { HakAksesFitur, Peran } from '@/types/auth';
 
 export type MenuKey =
+  | 'peta_monitoring'
   | 'hasil_analisa'
   | 'catatan_harian'
   | 'data_makro'
@@ -13,6 +14,61 @@ export type MenuKey =
   | 'create_account'
   | 'log_audit'
   | 'backup_riwayat';
+
+/** Judul dan subjudul halaman portal (bahasa Indonesia operasional). */
+export const PORTAL_PAGE_COPY: Record<
+  MenuKey,
+  { title: string; subtitle: string }
+> = {
+  peta_monitoring: {
+    title: 'Monitoring Kebun',
+    subtitle: 'Kode warna blok mencerminkan status lahan. Pilih blok pada peta untuk detail atribut.',
+  },
+  hasil_analisa: {
+    title: 'Dashboard monitoring',
+    subtitle: 'Ikhtisar kinerja, grafik tren, dan analisis per kebun.',
+  },
+  catatan_harian: {
+    title: 'Catatan lapangan',
+    subtitle: 'Rekam aktivitas harian dan dokumentasikan kendala per blok.',
+  },
+  data_makro: {
+    title: 'Cuaca dan kondisi tanah',
+    subtitle: 'Input curah hujan, pemupukan, dan indikator vegetasi per bulan.',
+  },
+  data_perusahaan: {
+    title: 'Daftar perusahaan',
+    subtitle: 'Entitas operasional PT RPN beserta kebun yang dikelola.',
+  },
+  data_kebun: {
+    title: 'Data kebun',
+    subtitle: 'Registrasi kebun, afdeling, dan unit blok.',
+  },
+  master_aktivitas: {
+    title: 'Jenis pekerjaan',
+    subtitle: 'Katalog kegiatan untuk entri catatan harian.',
+  },
+  hak_sementara: {
+    title: 'Izin sementara',
+    subtitle: 'Ajukan atau tinjau izin unggah berkas dan pengeditan data.',
+  },
+  manajemen_pengguna: {
+    title: 'Kelola pengguna',
+    subtitle: 'Kelola akun pengguna dan matriks hak akses.',
+  },
+  create_account: {
+    title: 'Buat akun baru',
+    subtitle: 'Daftarkan pengguna baru beserta ruang lingkup aksesnya.',
+  },
+  log_audit: {
+    title: 'Riwayat aktivitas',
+    subtitle: 'Jejak perubahan data, pelaku, dan waktu kejadian.',
+  },
+  backup_riwayat: {
+    title: 'Cadangan data',
+    subtitle: 'Ekspor cadangan data dan kelola arsip penghapusan.',
+  },
+};
 
 export type JenisHakSementara = 'upload_layer' | 'edit_data';
 export type StatusHakSementara = 'pending' | 'disetujui' | 'ditolak' | 'dicabut';
@@ -90,33 +146,33 @@ export interface PermissionMeta {
 export const PERMISSION_ITEMS: PermissionMeta[] = [
   {
     key: 'lihat_peta',
-    title: 'Lihat Peta & Statistik Spasial',
-    description: 'Mengakses dashboard peta GIS, filter wilayah/kebun, dan grafik analisis atribut.',
-    shortLabel: 'Lihat Peta',
+    title: 'Lihat peta dan statistik spasial',
+    description: 'Mengakses peta produksi, filter wilayah dan kebun, serta grafik analisis atribut.',
+    shortLabel: 'Lihat peta',
   },
   {
     key: 'upload_layer',
-    title: 'Upload & Import Layer GIS',
-    description: 'Mengunggah file ZIP Shapefile, GeoJSON, atau GeoTIFF baru ke dalam PostGIS.',
-    shortLabel: 'Upload Layer',
+    title: 'Impor layer peta',
+    description: 'Mengunggah shapefile, GeoJSON, GeoTIFF, atau arsip ZIP ke basis data spasial.',
+    shortLabel: 'Impor layer',
   },
   {
     key: 'edit_data',
-    title: 'Edit Atribut, Poligon & Kebun',
-    description: 'Mengubah nama layer, mengedit atribut poligon blok/kebun, dan menambah petak.',
-    shortLabel: 'Edit Data',
+    title: 'Edit atribut, poligon, dan kebun',
+    description: 'Mengubah nama layer, mengedit atribut poligon blok atau kebun, dan menambah petak.',
+    shortLabel: 'Edit data',
   },
   {
     key: 'hapus_data',
-    title: 'Hapus Layer, Wilayah & Fitur',
-    description: 'Memindahkan layer atau wilayah ke tempat sampah serta mengelola penghapusan permanen.',
-    shortLabel: 'Hapus Data',
+    title: 'Hapus layer, wilayah, dan fitur',
+    description: 'Memindahkan layer atau wilayah ke arsip sementara serta mengelola penghapusan permanen.',
+    shortLabel: 'Hapus data',
   },
   {
     key: 'kelola_karyawan',
-    title: 'Kelola Akun Pengguna & Hak Akses',
-    description: 'Membuat akun baru (Create Account), mengatur hak akses, dan mereset password.',
-    shortLabel: 'Kelola Pengguna',
+    title: 'Kelola akun dan hak akses',
+    description: 'Mendaftarkan pengguna baru, mengatur hak akses, dan mengatur ulang kata sandi.',
+    shortLabel: 'Kelola pengguna',
   },
 ];
 
@@ -275,42 +331,42 @@ export function classifyAuditBadge(aktivitas: string): {
   const act = (aktivitas || '').toLowerCase();
   if (act.includes('upload') || act.includes('impor')) {
     return {
-      label: 'Upload Data GIS',
+      label: 'Impor layer peta',
       category: 'upload',
-      className: 'bg-[#00D2FF]/15 text-[#00D2FF] border-[#00D2FF]/40',
+      className: 'bg-emerald-50 text-emerald-600 border-emerald-200',
     };
   }
   if (act.includes('hapus') || act.includes('delete') || act.includes('empty_trash')) {
     return {
-      label: 'Penghapusan Data',
+      label: 'Penghapusan data',
       category: 'delete',
-      className: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
+      className: 'bg-rose-500/15 text-rose-700 border-rose-500/40',
     };
   }
   if (act.includes('restore') || act.includes('pulih')) {
     return {
-      label: 'Pemulihan Data',
+      label: 'Pemulihan data',
       category: 'other',
-      className: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
+      className: 'bg-emerald-500/15 text-emerald-800 border-emerald-500/40',
     };
   }
   if (act.includes('akun') || act.includes('pengguna') || act.includes('admin')) {
     return {
-      label: 'Manajemen Pengguna',
+      label: 'Manajemen pengguna',
       category: 'account',
       className: 'bg-purple-500/15 text-purple-300 border-purple-500/40',
     };
   }
   if (act.includes('kebun') || act.includes('afdeling') || act.includes('layer') || act.includes('blok')) {
     return {
-      label: 'Data Kebun & Layer',
+      label: 'Data kebun dan layer',
       category: 'kebun',
-      className: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+      className: 'bg-amber-500/15 text-amber-800 border-amber-500/40',
     };
   }
   if (act.includes('login') || act.includes('logout')) {
     return {
-      label: 'Sesi Autentikasi',
+      label: 'Sesi masuk',
       category: 'auth',
       className: 'bg-slate-500/20 text-slate-300 border-slate-500/40',
     };
@@ -318,6 +374,6 @@ export function classifyAuditBadge(aktivitas: string): {
   return {
     label: aktivitas.replace(/_/g, ' '),
     category: 'other',
-    className: 'bg-[#12192B] text-[#8B9BB4] border-[#1E2942]',
+    className: 'bg-slate-50 text-slate-500 border-slate-200',
   };
 }

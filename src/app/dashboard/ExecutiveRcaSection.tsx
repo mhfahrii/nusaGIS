@@ -223,77 +223,77 @@ export default function ExecutiveRcaSection({
           ===================================================================== */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         {/* KPI 1: Total Produksi */}
-        <div className="p-3.5 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs">
-          <div className="text-[11px] font-semibold text-[#8B9BB4]">Total Produksi</div>
-          <div className="text-xl font-black text-white font-mono mt-1 tabular-nums">
-            {kpiSummary.totalAktual.toLocaleString('id-ID')} <span className="text-xs font-bold text-[#8B9BB4]">ton</span>
+        <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xs">
+          <div className="text-[11px] font-semibold text-slate-500">Total Produksi</div>
+          <div className="text-xl font-black text-slate-900 font-mono mt-1 tabular-nums">
+            {kpiSummary.totalAktual.toLocaleString('id-ID')} <span className="text-xs font-bold text-slate-500">ton</span>
           </div>
-          <div className="text-[10.5px] font-bold text-emerald-400 mt-1">
-            ▲ +2.8% <span className="text-[#8B9BB4] font-normal">vs. periode lalu</span>
+          <div className="text-[10.5px] font-bold text-emerald-700 mt-1">
+            ▲ +2.8% <span className="text-slate-500 font-normal">vs. periode lalu</span>
           </div>
         </div>
 
         {/* KPI 2: Target Produksi */}
-        <div className="p-3.5 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs">
-          <div className="text-[11px] font-semibold text-[#8B9BB4]">Target Produksi</div>
-          <div className="text-xl font-black text-[#00D2FF] font-mono mt-1 tabular-nums">
-            {kpiSummary.totalTarget.toLocaleString('id-ID')} <span className="text-xs font-bold text-[#8B9BB4]">ton</span>
+        <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xs">
+          <div className="text-[11px] font-semibold text-slate-500">Target Produksi</div>
+          <div className="text-xl font-black text-emerald-700 font-mono mt-1 tabular-nums">
+            {kpiSummary.totalTarget.toLocaleString('id-ID')} <span className="text-xs font-bold text-slate-500">ton</span>
           </div>
           <div className="mt-1.5 flex items-center justify-between text-[10px]">
-            <span className="text-[#8B9BB4]">Capaian</span>
-            <span className="font-mono font-bold text-[#00D2FF]">{kpiSummary.capaianPct}%</span>
+            <span className="text-slate-500">Capaian</span>
+            <span className="font-mono font-bold text-emerald-700">{kpiSummary.capaianPct}%</span>
           </div>
-          <div className="h-1.5 w-full bg-[#12192B] rounded-full overflow-hidden mt-0.5">
+          <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden mt-0.5">
             <div
-              className="h-full bg-[#00D2FF] rounded-full"
+              className="h-full bg-emerald-600 rounded-full"
               style={{ width: `${Math.min(100, kpiSummary.capaianPct)}%` }}
             />
           </div>
         </div>
 
         {/* KPI 3: Rata-rata Yield */}
-        <div className="p-3.5 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs">
-          <div className="text-[11px] font-semibold text-[#8B9BB4]">Rata-rata Yield</div>
-          <div className="text-xl font-black text-white font-mono mt-1 tabular-nums">
-            {kpiSummary.avgYield} <span className="text-xs font-bold text-[#8B9BB4]">ton/ha</span>
+        <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xs">
+          <div className="text-[11px] font-semibold text-slate-500">Rata-rata Yield</div>
+          <div className="text-xl font-black text-slate-900 font-mono mt-1 tabular-nums">
+            {kpiSummary.avgYield} <span className="text-xs font-bold text-slate-500">ton/ha</span>
           </div>
           <div
             className={`text-[10.5px] font-bold mt-1 ${
-              kpiSummary.yieldDiffPct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+              kpiSummary.yieldDiffPct >= 0 ? 'text-emerald-700' : 'text-rose-700'
             }`}
           >
             {kpiSummary.yieldDiffPct >= 0 ? '▲ +' : '▼ '}
             {kpiSummary.yieldDiffPct}%{' '}
-            <span className="text-[#8B9BB4] font-normal">vs. target ({kpiSummary.avgTargetYield})</span>
+            <span className="text-slate-500 font-normal">vs. target ({kpiSummary.avgTargetYield})</span>
           </div>
         </div>
 
         {/* KPI 4: Blok Bermasalah */}
-        <div className="p-3.5 rounded-2xl bg-[#0D1322] border border-rose-500/40 shadow-xs">
-          <div className="text-[11px] font-semibold text-rose-300 flex items-center gap-1">
-            <span>⚠️ Blok Bermasalah</span>
+        <div className="p-3.5 rounded-2xl bg-white border border-rose-200 shadow-xs">
+          <div className="text-[11px] font-semibold text-rose-700 flex items-center gap-1">
+            <span>Blok bermasalah</span>
           </div>
-          <div className="text-xl font-black text-rose-400 font-mono mt-1 tabular-nums">
+          <div className="text-xl font-black text-rose-700 font-mono mt-1 tabular-nums">
             {kpiSummary.problemCount} <span className="text-xs font-bold">blok</span>
           </div>
-          <div className="text-[10px] text-[#CBD5E1] mt-1 font-mono">
-            (High: <strong className="text-orange-400">{kpiSummary.tierCounts.high}</strong> | Critical:{' '}
-            <strong className="text-rose-400">{kpiSummary.tierCounts.critical}</strong>)
+          <div className="text-[10px] text-slate-500 mt-1 font-mono">
+            (Tinggi: <strong className="text-orange-600">{kpiSummary.tierCounts.high}</strong>, Kritis:{' '}
+            <strong className="text-rose-700">{kpiSummary.tierCounts.critical}</strong>)
           </div>
         </div>
 
         {/* KPI 5: Rata-rata NDVI */}
-        <div className="p-3.5 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs">
-          <div className="text-[11px] font-semibold text-[#8B9BB4]">Rata-rata NDVI</div>
-          <div className="text-xl font-black text-emerald-400 font-mono mt-1 tabular-nums">
+        <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xs">
+          <div className="text-[11px] font-semibold text-slate-500">Rata-rata NDVI</div>
+          <div className="text-xl font-black text-emerald-700 font-mono mt-1 tabular-nums">
             {kpiSummary.avgNdvi.toFixed(2)}
           </div>
           <div className="mt-1">
             <span
-              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+              className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                 kpiSummary.avgNdvi >= 0.7
-                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                  : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
               }`}
             >
               {kpiSummary.avgNdvi >= 0.7 ? 'Normal' : 'Waspada'}
@@ -302,18 +302,18 @@ export default function ExecutiveRcaSection({
         </div>
 
         {/* KPI 6: Curah Hujan (30 Hari) */}
-        <div className="p-3.5 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs">
-          <div className="text-[11px] font-semibold text-[#8B9BB4]">Curah Hujan (30 hari)</div>
-          <div className="text-xl font-black text-[#38BDF8] font-mono mt-1 tabular-nums">
-            {kpiSummary.curahHujan} <span className="text-xs font-bold text-[#8B9BB4]">mm</span>
+        <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xs">
+          <div className="text-[11px] font-semibold text-slate-500">Curah Hujan (30 hari)</div>
+          <div className="text-xl font-black text-sky-700 font-mono mt-1 tabular-nums">
+            {kpiSummary.curahHujan} <span className="text-xs font-bold text-slate-500">mm</span>
           </div>
           <div
             className={`text-[10.5px] font-bold mt-1 ${
-              kpiSummary.chDiffPct >= 0 ? 'text-emerald-400' : 'text-amber-400'
+              kpiSummary.chDiffPct >= 0 ? 'text-emerald-700' : 'text-amber-700'
             }`}
           >
             {kpiSummary.chDiffPct >= 0 ? '▲ +' : '▼ '}
-            {kpiSummary.chDiffPct}% <span className="text-[#8B9BB4] font-normal">vs. normal</span>
+            {kpiSummary.chDiffPct}% <span className="text-slate-500 font-normal">vs. normal</span>
           </div>
         </div>
       </div>
@@ -323,19 +323,19 @@ export default function ExecutiveRcaSection({
           ===================================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Grafik Tren Produksi Kebun (Aktual vs Target) */}
-        <div className="lg:col-span-7 p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] flex flex-col justify-between space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#1E2942] pb-2.5">
+        <div className="lg:col-span-7 p-4 rounded-2xl bg-white border border-slate-200 flex flex-col justify-between space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
             <div>
-              <h3 className="text-sm font-bold text-white">
+              <h3 className="text-sm font-bold text-slate-900">
                 Tren Produksi Kebun (Produksi Aktual vs Target)
               </h3>
-              <p className="text-[11px] text-[#8B9BB4]">
+              <p className="text-[11px] text-slate-500">
                 Sesuaikan periode grafik dengan siklus musim panen komoditas (4, 6, 10, atau 12 bulan)
               </p>
             </div>
 
             {/* Switcher Siklus Musim Panen (4, 6, 10, 12 Bulan) */}
-            <div className="flex items-center gap-1 bg-[#12192B] p-1 rounded-xl border border-[#1E2942]">
+            <div className="flex items-center gap-1 bg-slate-50 p-1 rounded-xl border border-slate-200">
               {SIKLUS_PANEN_OPTIONS.map((opt) => (
                 <button
                   key={opt.months}
@@ -343,8 +343,8 @@ export default function ExecutiveRcaSection({
                   onClick={() => setSiklusBulan(opt.months)}
                   className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
                     siklusBulan === opt.months
-                      ? 'bg-[#00D2FF] text-[#0A0E1A] shadow-xs'
-                      : 'text-[#8B9BB4] hover:text-white'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-slate-500 hover:text-slate-900'
                   }`}
                 >
                   {opt.months} Bln
@@ -355,41 +355,41 @@ export default function ExecutiveRcaSection({
 
           {/* Bar + Target Line Chart */}
           <div className="pt-2">
-            <div className="h-44 flex items-end justify-between gap-2 px-2 pt-6 pb-2 bg-[#0A0E1A] rounded-xl border border-[#1E2942]">
+            <div className="h-44 flex items-end justify-between gap-2 px-2 pt-6 pb-2 bg-slate-50 rounded-xl border border-slate-200">
               {trendData.map((d) => {
                 const actualHeightPct = Math.round((d.actual / maxTrendVal) * 100);
                 const targetHeightPct = Math.round((d.target / maxTrendVal) * 100);
                 return (
                   <div
                     key={d.month}
-                    className="flex-1 h-full flex flex-col items-center justify-end group relative"
+                    className="flex-1 h-full flex flex-col items-center justify-end relative"
                   >
                     <div className="w-full h-full flex items-end justify-center gap-1 relative">
                       {/* Bar Aktual */}
                       <div
-                        className="w-full max-w-[26px] bg-gradient-to-t from-[#0284C7] to-[#38BDF8] rounded-t-md transition-all relative"
+                        className="w-full max-w-6.5 bg-linear-to-t from-sky-400 to-sky-500 rounded-t-md transition-all relative"
                         style={{ height: `${Math.max(12, actualHeightPct)}%` }}
-                        title={`${d.month} — Aktual: ${d.actual} ton | Target: ${d.target} ton`}
+                        title={`${d.month}: aktual ${d.actual} ton, target ${d.target} ton`}
                       />
                       {/* Titik Garis Target */}
                       <div
-                        className="w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0A0E1A] absolute z-10 shadow-md"
+                        className="w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-white absolute z-10 shadow-md"
                         style={{ bottom: `calc(${Math.max(12, targetHeightPct)}% - 4px)` }}
                         title={`Target ${d.month}: ${d.target} ton`}
                       />
                     </div>
-                    <span className="text-[10px] font-mono text-[#8B9BB4] mt-1.5">{d.month}</span>
+                    <span className="text-[10px] font-mono text-slate-500 mt-1.5">{d.month}</span>
                   </div>
                 );
               })}
             </div>
 
             <div className="flex items-center justify-center gap-6 mt-2.5 text-[11px]">
-              <span className="flex items-center gap-1.5 text-[#CBD5E1]">
-                <span className="w-3 h-2.5 rounded-xs bg-[#38BDF8]" />
+              <span className="flex items-center gap-1.5 text-slate-500">
+                <span className="w-3 h-2.5 rounded-xs bg-sky-400" />
                 <span>Produksi Aktual (Ton)</span>
               </span>
-              <span className="flex items-center gap-1.5 text-[#CBD5E1]">
+              <span className="flex items-center gap-1.5 text-slate-500">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                 <span>Target Rencana Kerja (Ton)</span>
               </span>
@@ -398,15 +398,15 @@ export default function ExecutiveRcaSection({
         </div>
 
         {/* Distribusi Risiko Blok (Donut Chart 4 Tingkat) */}
-        <div className="lg:col-span-5 p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] flex flex-col justify-between">
-          <div className="border-b border-[#1E2942] pb-2.5 flex items-center justify-between">
+        <div className="lg:col-span-5 p-4 rounded-2xl bg-white border border-slate-200 flex flex-col justify-between">
+          <div className="border-b border-slate-200 pb-2.5 flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-white">Distribusi Risiko Blok</h3>
-              <p className="text-[11px] text-[#8B9BB4]">
+              <h3 className="text-sm font-bold text-slate-900">Distribusi Risiko Blok</h3>
+              <p className="text-[11px] text-slate-500">
                 Klasifikasi 4 warna risiko berdasarkan capaian, rotasi &amp; kondisi vegetasi
               </p>
             </div>
-            <span className="text-xs font-mono font-bold text-[#00D2FF]">
+            <span className="text-xs font-mono font-bold text-emerald-600">
               {kpiSummary.totalBlok} Blok
             </span>
           </div>
@@ -417,16 +417,16 @@ export default function ExecutiveRcaSection({
               className="w-32 h-32 rounded-full flex items-center justify-center shrink-0 shadow-lg"
               style={{ background: donutGradient }}
             >
-              <div className="w-20 h-20 rounded-full bg-[#0D1322] flex flex-col items-center justify-center text-center">
-                <span className="text-xl font-black text-white font-mono leading-none">
+              <div className="w-20 h-20 rounded-full bg-white flex flex-col items-center justify-center text-center">
+                <span className="text-xl font-black text-slate-900 font-mono leading-none">
                   {kpiSummary.totalBlok}
                 </span>
-                <span className="text-[10px] text-[#8B9BB4] font-semibold mt-0.5">Blok</span>
+                <span className="text-[10px] text-slate-500 font-semibold mt-0.5">Blok</span>
               </div>
             </div>
 
             {/* Legend Breakdown */}
-            <div className="space-y-2 text-xs w-full max-w-[230px]">
+            <div className="space-y-2 text-xs w-full max-w-57.5">
               {(['normal', 'moderate', 'high', 'critical'] as RiskTier[]).map((tKey) => {
                 const meta = RISK_TIER_META[tKey];
                 const cnt = kpiSummary.tierCounts[tKey] || 0;
@@ -434,17 +434,17 @@ export default function ExecutiveRcaSection({
                 return (
                   <div
                     key={tKey}
-                    className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#12192B] border border-[#1E2942]"
+                    className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200"
                   >
-                    <span className="flex items-center gap-2 font-semibold text-[#E2E8F0]">
+                    <span className="flex items-center gap-2 font-semibold text-slate-800">
                       <span
                         className="w-2.5 h-2.5 rounded-xs shrink-0"
                         style={{ backgroundColor: meta.color }}
                       />
                       <span>{meta.shortLabel}</span>
                     </span>
-                    <span className="font-mono text-[11px] text-white font-bold">
-                      {cnt} blok <span className="text-[#8B9BB4] font-normal">({pct}%)</span>
+                    <span className="font-mono text-[11px] text-slate-800 font-bold">
+                      {cnt} blok <span className="text-slate-500 font-normal">({pct}%)</span>
                     </span>
                   </div>
                 );
@@ -459,14 +459,14 @@ export default function ExecutiveRcaSection({
           ===================================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Tabel Problem Identification (Top Blok Bermasalah) */}
-        <div className="lg:col-span-5 p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] flex flex-col justify-between">
-          <div className="border-b border-[#1E2942] pb-2.5 flex items-center justify-between">
+        <div className="lg:col-span-5 p-4 rounded-2xl bg-white border border-slate-200 flex flex-col justify-between">
+          <div className="border-b border-slate-200 pb-2.5 flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-white">
-                Problem Identification (Top Blok Perhatian)
+              <h3 className="text-sm font-bold text-slate-900">
+                Identifikasi masalah (blok prioritas)
               </h3>
-              <p className="text-[10.5px] text-[#8B9BB4]">
-                Klik baris blok untuk melihat Root Cause Analysis &amp; Rekomendasi Tindakan
+              <p className="text-[10.5px] text-slate-500">
+                Pilih baris blok untuk analisis akar masalah dan rekomendasi tindakan
               </p>
             </div>
           </div>
@@ -474,7 +474,7 @@ export default function ExecutiveRcaSection({
           <div className="overflow-x-auto mt-2 flex-1">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-[#12192B] text-[#8B9BB4] text-[10px] font-bold uppercase border-b border-[#1E2942]">
+                <tr className="bg-slate-50 text-slate-500 text-[10px] font-bold uppercase border-b border-slate-200">
                   <th className="py-2.5 px-2.5">Blok</th>
                   <th className="py-2.5 px-2.5">Perubahan</th>
                   <th className="py-2.5 px-2.5">NDVI</th>
@@ -482,7 +482,7 @@ export default function ExecutiveRcaSection({
                   <th className="py-2.5 px-2.5 text-right">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1E2942]">
+              <tbody className="divide-y divide-slate-200">
                 {topProblemBlocks.map((blk) => {
                   const isSelected = activeBlockDiag?.featId === blk.featId;
                   return (
@@ -490,24 +490,24 @@ export default function ExecutiveRcaSection({
                       key={blk.featId}
                       onClick={() => setSelectedBlokFeatId(blk.featId)}
                       className={`cursor-pointer transition-colors ${
-                        isSelected ? 'bg-[#16243E]' : 'hover:bg-[#12192B]'
+                        isSelected ? 'bg-emerald-50' : 'hover:bg-slate-50'
                       }`}
                     >
-                      <td className="py-2.5 px-2.5 font-bold text-white whitespace-nowrap">
+                      <td className="py-2.5 px-2.5 font-bold text-slate-900 whitespace-nowrap">
                         {blk.blokName}
                       </td>
                       <td
                         className={`py-2.5 px-2.5 font-mono font-bold whitespace-nowrap ${
-                          blk.perubahanProduksiPct < 0 ? 'text-rose-400' : 'text-emerald-400'
+                          blk.perubahanProduksiPct < 0 ? 'text-rose-700' : 'text-emerald-700'
                         }`}
                       >
                         {blk.perubahanProduksiPct < 0 ? '▼ ' : '▲ +'}
                         {blk.perubahanProduksiPct}%
                       </td>
-                      <td className="py-2.5 px-2.5 font-mono font-bold text-amber-300">
+                      <td className="py-2.5 px-2.5 font-mono font-bold text-amber-600">
                         {blk.ndvi.toFixed(2)}
                       </td>
-                      <td className="py-2.5 px-2.5 text-[10.5px] text-[#CBD5E1] max-w-[170px] truncate" title={blk.problemSummary}>
+                      <td className="py-2.5 px-2.5 text-[10.5px] text-slate-500 max-w-42.5 truncate" title={blk.problemSummary}>
                         {blk.problemSummary}
                       </td>
                       <td className="py-2.5 px-2.5 text-right">
@@ -527,13 +527,13 @@ export default function ExecutiveRcaSection({
         </div>
 
         {/* Diagram Root Cause Analysis (RCA 5 Faktor = 100%) */}
-        <div className="lg:col-span-4 p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] flex flex-col justify-between space-y-3">
-          <div className="border-b border-[#1E2942] pb-2.5 flex items-center justify-between gap-2">
+        <div className="lg:col-span-4 p-4 rounded-2xl bg-white border border-slate-200 flex flex-col justify-between space-y-3">
+          <div className="border-b border-slate-200 pb-2.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-white truncate">
+              <h3 className="text-sm font-bold text-slate-900 truncate">
                 Root Cause Analysis ({activeBlockDiag.blokName})
               </h3>
-              <p className="text-[10.5px] text-[#8B9BB4]">
+              <p className="text-[10.5px] text-slate-500">
                 Pembobotan 5 faktor penyebab masalah (Total 100%)
               </p>
             </div>
@@ -549,32 +549,32 @@ export default function ExecutiveRcaSection({
             {activeBlockDiag.rcaFactors.map((factor) => (
               <div key={factor.key} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#E2E8F0] font-semibold truncate pr-2" title={factor.detail}>
+                  <span className="text-slate-800 font-semibold truncate pr-2" title={factor.detail}>
                     {factor.label}
                   </span>
-                  <span className="font-mono font-extrabold text-white shrink-0">
+                  <span className="font-mono font-extrabold text-slate-800 shrink-0">
                     {factor.percentage}%
                   </span>
                 </div>
-                <div className="h-2.5 w-full bg-[#12192B] rounded-full overflow-hidden border border-[#1E2942]">
+                <div className="h-2.5 w-full bg-slate-50 rounded-full overflow-hidden border border-slate-200">
                   <div
                     className="h-full rounded-full transition-all duration-300"
                     style={{ width: `${factor.percentage}%`, backgroundColor: factor.color }}
                   />
                 </div>
-                <div className="text-[10px] text-[#8B9BB4]">{factor.detail}</div>
+                <div className="text-[10px] text-slate-500">{factor.detail}</div>
               </div>
             ))}
           </div>
         </div>
 
         {/* Rekomendasi Tindakan Otomatis (Prescriptive Action Plan) */}
-        <div className="lg:col-span-3 p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] flex flex-col justify-between space-y-3">
-          <div className="border-b border-[#1E2942] pb-2.5">
-            <h3 className="text-sm font-bold text-white">
+        <div className="lg:col-span-3 p-4 rounded-2xl bg-white border border-slate-200 flex flex-col justify-between space-y-3">
+          <div className="border-b border-slate-200 pb-2.5">
+            <h3 className="text-sm font-bold text-slate-900">
               Rekomendasi Tindakan ({activeBlockDiag.blokName})
             </h3>
-            <p className="text-[10.5px] text-[#8B9BB4]">
+            <p className="text-[10.5px] text-slate-500">
               Rekomendasi otomatis berbasis faktor RCA dominan
             </p>
           </div>
@@ -583,19 +583,19 @@ export default function ExecutiveRcaSection({
             {activeBlockDiag.recommendations.map((rec, idx) => (
               <div
                 key={idx}
-                className="p-2.5 rounded-xl bg-[#12192B] border border-[#1E2942] flex items-start gap-2.5 text-xs"
+                className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-2.5 text-xs"
               >
-                <span className="w-5 h-5 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-extrabold flex items-center justify-center shrink-0 text-[11px]">
+                <span className="w-5 h-5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-extrabold flex items-center justify-center shrink-0 text-[11px]">
                   ✓
                 </span>
-                <span className="text-[#E2E8F0] leading-snug">{rec}</span>
+                <span className="text-slate-800 leading-snug">{rec}</span>
               </div>
             ))}
           </div>
 
-          <div className="pt-2 border-t border-[#1E2942] flex items-center justify-between text-[10px] text-[#8B9BB4]">
+          <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-500">
             <span>Aktivitas Terakhir:</span>
-            <span className="font-mono text-emerald-400 font-semibold truncate max-w-[160px]" title={activeBlockDiag.aktivitasTerakhir}>
+            <span className="font-mono text-emerald-700 font-semibold truncate max-w-40" title={activeBlockDiag.aktivitasTerakhir}>
               {activeBlockDiag.tanggalAktivitasTerakhir}
             </span>
           </div>

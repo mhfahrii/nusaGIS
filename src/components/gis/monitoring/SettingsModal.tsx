@@ -330,18 +330,18 @@ export default function SettingsModal({
       className={
         embedded
           ? 'w-full'
-          : 'fixed inset-0 z-[9999] flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4 animate-fadeIn'
+          : 'fixed inset-0 z-9999 flex items-center justify-center bg-black/75 p-2 sm:p-4 animate-fadeIn'
       }
     >
       <div
         className={
           embedded
-            ? 'relative w-full bg-[#0D1322] border border-[#1E2942] rounded-2xl shadow-xl flex flex-col overflow-hidden text-[#E2E8F0]'
-            : 'relative w-full max-w-4xl max-h-[92dvh] bg-[#0D1322] border border-[#1E2942] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#E2E8F0]'
+            ? 'relative w-full bg-bg-nav border border-border-subtle rounded-2xl shadow-xl flex flex-col overflow-hidden text-[#E2E8F0]'
+            : 'relative w-full max-w-4xl max-h-[92dvh] nusa-gis-modal bg-bg-nav border border-border-subtle rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#E2E8F0]'
         }
       >
         {/* Modal Header */}
-        <div className="p-3.5 sm:p-5 bg-[#090D18] border-b border-[#1E2942] flex items-center justify-between gap-3">
+        <div className="p-3.5 sm:p-5 bg-[#090D18] border-b border-border-subtle flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#00D2FF]/10 border border-[#00D2FF]/30 flex items-center justify-center text-[#00D2FF] shadow-sm shrink-0">
               <IconSettings className="w-5 h-5" />
@@ -351,11 +351,11 @@ export default function SettingsModal({
                 <h2 className="text-sm sm:text-lg font-bold text-white tracking-wide truncate">
                   Backup &amp; Riwayat Data GIS
                 </h2>
-                <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#12192B] text-[#00D2FF] border border-[#1E2942]">
+                <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-bg-surface text-[#00D2FF] border border-border-subtle">
                   PostGIS Engine
                 </span>
               </div>
-              <p className="text-[11px] sm:text-xs text-[#8B9BB4] mt-0.5 line-clamp-1">
+              <p className="text-[11px] sm:text-xs text-text-secondary mt-0.5 line-clamp-1">
                 Pusat cadangan dataset spasial, pemulihan file/folder terhapus, dan pembersihan permanen cache server.
               </p>
             </div>
@@ -366,7 +366,7 @@ export default function SettingsModal({
               type="button"
               onClick={onClose}
               aria-label="Tutup dialog settings"
-              className="min-w-9 min-h-9 flex items-center justify-center rounded-lg bg-[#12192B] hover:bg-[#1E2942] text-[#8B9BB4] hover:text-white transition-colors cursor-pointer shrink-0"
+              className="min-w-9 min-h-9 flex items-center justify-center rounded-lg bg-bg-surface hover:bg-border-subtle text-text-secondary hover:text-white transition-colors cursor-pointer shrink-0"
               title="Tutup dialog"
             >
               <IconClose className="w-4 h-4" />
@@ -375,15 +375,15 @@ export default function SettingsModal({
         </div>
 
         {/* Tab Navigation */}
-        <div className="px-3 sm:px-5 pt-2.5 sm:pt-3 bg-[#0D1322] border-b border-[#1E2942] flex items-center justify-between gap-2 overflow-x-auto">
+        <div className="px-3 sm:px-5 pt-2.5 sm:pt-3 bg-bg-nav border-b border-border-subtle flex items-center justify-between gap-2 overflow-x-auto">
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('backup')}
               className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all cursor-pointer border-b-2 ${
                 activeTab === 'backup'
-                  ? 'border-[#00D2FF] text-[#00D2FF] bg-[#12192B]'
-                  : 'border-transparent text-[#8B9BB4] hover:text-white hover:bg-[#12192B]/50'
+                  ? 'border-[#00D2FF] text-[#00D2FF] bg-bg-surface'
+                  : 'border-transparent text-text-secondary hover:text-white hover:bg-bg-surface/50'
               }`}
             >
               <IconDownload className="w-4 h-4" />
@@ -395,14 +395,14 @@ export default function SettingsModal({
               onClick={() => setActiveTab('history')}
               className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-t-lg transition-all cursor-pointer border-b-2 ${
                 activeTab === 'history'
-                  ? 'border-[#00D2FF] text-[#00D2FF] bg-[#12192B]'
-                  : 'border-transparent text-[#8B9BB4] hover:text-white hover:bg-[#12192B]/50'
+                  ? 'border-[#00D2FF] text-[#00D2FF] bg-bg-surface'
+                  : 'border-transparent text-text-secondary hover:text-white hover:bg-bg-surface/50'
               }`}
             >
               <IconHistory className="w-4 h-4" />
               <span>History &amp; Tempat Sampah</span>
               {deletedCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#EF4444] text-white">
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-status-danger text-white">
                   {deletedCount}
                 </span>
               )}
@@ -413,7 +413,7 @@ export default function SettingsModal({
             type="button"
             onClick={fetchHistory}
             disabled={loading}
-            className="text-xs text-[#8B9BB4] hover:text-[#00D2FF] flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-[#12192B] border border-[#1E2942] transition-colors cursor-pointer"
+            className="text-xs text-text-secondary hover:text-[#00D2FF] flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-bg-surface border border-border-subtle transition-colors cursor-pointer"
             title="Segarkan data"
           >
             <IconRefresh className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#00D2FF]' : ''}`} />
@@ -426,8 +426,8 @@ export default function SettingsModal({
           <div
             className={`mx-5 mt-3 px-3 py-2 rounded-lg text-xs flex items-center justify-between transition-all ${
               actionMessage.type === 'success'
-                ? 'bg-[#10B981]/15 border border-[#10B981]/40 text-[#10B981]'
-                : 'bg-[#EF4444]/15 border border-[#EF4444]/40 text-[#EF4444]'
+                ? 'bg-status-success/15 border border-status-success/40 text-status-success'
+                : 'bg-status-danger/15 border border-status-danger/40 text-status-danger'
             }`}
           >
             <div className="flex items-center gap-2">
@@ -455,33 +455,33 @@ export default function SettingsModal({
             <div className="space-y-6">
               {/* Stat Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-3.5 bg-[#12192B] border border-[#1E2942] rounded-xl flex items-center gap-3">
+                <div className="p-3.5 bg-bg-surface border border-border-subtle rounded-xl flex items-center gap-3">
                   <div className="w-9 h-9 rounded-lg bg-[#00D2FF]/10 text-[#00D2FF] flex items-center justify-center">
                     <IconDatabase className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="text-[11px] text-[#8B9BB4]">Total Fitur Aktif</div>
+                    <div className="text-[11px] text-text-secondary">Total Fitur Aktif</div>
                     <div className="text-lg font-bold text-white font-mono">{activeCount} Poligon</div>
                   </div>
                 </div>
 
-                <div className="p-3.5 bg-[#12192B] border border-[#1E2942] rounded-xl flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-[#10B981]/10 text-[#10B981] flex items-center justify-center">
+                <div className="p-3.5 bg-bg-surface border border-border-subtle rounded-xl flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-status-success/10 text-status-success flex items-center justify-center">
                     <IconDownload className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="text-[11px] text-[#8B9BB4]">Format Cadangan</div>
-                    <div className="text-sm font-bold text-[#10B981]">GeoJSON &amp; DB JSON</div>
+                    <div className="text-[11px] text-text-secondary">Format Cadangan</div>
+                    <div className="text-sm font-bold text-status-success">GeoJSON &amp; DB JSON</div>
                   </div>
                 </div>
 
-                <div className="p-3.5 bg-[#12192B] border border-[#1E2942] rounded-xl flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg bg-[#F59E0B]/10 text-[#F59E0B] flex items-center justify-center">
+                <div className="p-3.5 bg-bg-surface border border-border-subtle rounded-xl flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-status-warning/10 text-status-warning flex items-center justify-center">
                     <IconHistory className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="text-[11px] text-[#8B9BB4]">Item di Tempat Sampah</div>
-                    <div className="text-lg font-bold text-[#F59E0B] font-mono">
+                    <div className="text-[11px] text-text-secondary">Item di Tempat Sampah</div>
+                    <div className="text-lg font-bold text-status-warning font-mono">
                       {deletedCount} Item ({formatBytes(cacheBytes)})
                     </div>
                   </div>
@@ -489,14 +489,14 @@ export default function SettingsModal({
               </div>
 
               {/* Download Card */}
-              <div className="p-5 bg-[#12192B] border border-[#1E2942] rounded-xl space-y-4">
+              <div className="p-5 bg-bg-surface border border-border-subtle rounded-xl space-y-4">
                 <div className="flex items-start justify-between gap-4 flex-col sm:flex-row">
                   <div>
                     <h3 className="text-sm font-bold text-white flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-[#00D2FF]"></span>
                       Cadangan Basis Data Spasial Penuh (Full Snapshot)
                     </h3>
-                    <p className="text-xs text-[#8B9BB4] mt-1 max-w-xl leading-relaxed">
+                    <p className="text-xs text-text-secondary mt-1 max-w-xl leading-relaxed">
                       Mengunduh seluruh konfigurasi layer aktif, batas koordinat polygon asli (PostGIS WGS84
                       EPSG:4326), perhitungan luas geodesik Hektar, dan atribut lengkap DBF ke dalam berkas standar
                       GeoJSON / JSON yang dapat diimpor kembali atau dibuka di QGIS/ArcGIS Pro.
@@ -507,14 +507,14 @@ export default function SettingsModal({
                     type="button"
                     onClick={handleDownloadBackup}
                     disabled={isExporting}
-                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#00A3FF] to-[#00D2FF] hover:from-[#0090E0] hover:to-[#00BDE6] text-black font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-[#00D2FF]/20 transition-all cursor-pointer disabled:opacity-50"
+                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-linear-to-r from-[#00A3FF] to-[#00D2FF] hover:from-[#0090E0] hover:to-[#00BDE6] text-black font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-[#00D2FF]/20 transition-all cursor-pointer disabled:opacity-50"
                   >
                     <IconDownload className={`w-4 h-4 ${isExporting ? 'animate-bounce' : ''}`} />
                     <span>{isExporting ? 'Mengemas Cadangan...' : 'Unduh Cadangan (.json)'}</span>
                   </button>
                 </div>
 
-                <div className="pt-3 border-t border-[#1E2942] grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-[#8B9BB4]">
+                <div className="pt-3 border-t border-border-subtle grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-text-secondary">
                   <div className="flex items-center gap-2">
                     <span className="text-[#00D2FF]">✓</span> Kompatibel dengan ArcGIS Pro &amp; QGIS GeoJSON
                   </div>
@@ -531,9 +531,9 @@ export default function SettingsModal({
               </div>
 
               {/* Info Panduan Keamanan Data */}
-              <div className="p-4 bg-[#090D18] border border-[#1E2942] rounded-xl text-xs text-[#8B9BB4] space-y-2">
+              <div className="p-4 bg-[#090D18] border border-border-subtle rounded-xl text-xs text-text-secondary space-y-2">
                 <div className="font-semibold text-white flex items-center gap-2">
-                  <span className="text-[#10B981]">●</span> Protokol Tempat Sampah &amp; Hapus Permanen:
+                  <span className="text-status-success">●</span> Protokol Tempat Sampah &amp; Hapus Permanen:
                 </div>
                 <p className="leading-relaxed text-[11px]">
                   Setiap file/layer, folder wilayah, maupun poligon lahan yang dihapus dari panel kiri akan masuk ke tab{' '}
@@ -549,20 +549,20 @@ export default function SettingsModal({
           {activeTab === 'history' && (
             <div className="space-y-4">
               {/* Header Toolbar History */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#12192B] p-3 rounded-xl border border-[#1E2942]">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-bg-surface p-3 rounded-xl border border-border-subtle">
                 <div className="relative flex-1">
                   <input
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Cari file/folder layer, arsip ZIP, atau lahan terhapus..."
-                    className="w-full bg-[#0D1322] border border-[#1E2942] rounded-lg pl-3 pr-8 py-1.5 text-xs text-white placeholder-[#566680] focus:outline-none focus:border-[#00D2FF]"
+                    className="w-full bg-bg-nav border border-border-subtle rounded-lg pl-3 pr-8 py-1.5 text-xs text-white placeholder-text-muted focus:outline-none focus:border-border-active"
                   />
                   {searchTerm && (
                     <button
                       type="button"
                       onClick={() => setSearchTerm('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-[#8B9BB4] hover:text-white"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-text-secondary hover:text-white"
                     >
                       ✕
                     </button>
@@ -576,7 +576,7 @@ export default function SettingsModal({
                     className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
                       viewAuditLog
                         ? 'bg-[#00D2FF]/10 border-[#00D2FF] text-[#00D2FF]'
-                        : 'bg-[#0D1322] border-[#1E2942] text-[#8B9BB4] hover:text-white'
+                        : 'bg-bg-nav border-border-subtle text-text-secondary hover:text-white'
                     }`}
                   >
                     <IconHistory className="w-3.5 h-3.5" />
@@ -588,7 +588,7 @@ export default function SettingsModal({
                       type="button"
                       onClick={handleRestoreAll}
                       disabled={loading}
-                      className="px-3 py-1.5 rounded-lg bg-[#10B981]/20 hover:bg-[#10B981]/30 border border-[#10B981]/50 text-[#10B981] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-status-success/20 hover:bg-status-success/30 border border-status-success/50 text-status-success text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                       title="Pulihkan seluruh layer dan poligon terhapus kembali ke peta"
                     >
                       <IconRotateCcw className="w-3.5 h-3.5" />
@@ -601,7 +601,7 @@ export default function SettingsModal({
                       type="button"
                       onClick={() => setShowConfirmPermanent({ kind: 'all' })}
                       disabled={loading}
-                      className="px-3 py-1.5 rounded-lg bg-[#EF4444]/20 hover:bg-[#EF4444]/30 border border-[#EF4444]/50 text-[#EF4444] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-status-danger/20 hover:bg-status-danger/30 border border-status-danger/50 text-status-danger text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                       title="Hapus permanen semua item dari database dan bersihkan file arsip/cache"
                     >
                       <IconTrash className="w-3.5 h-3.5" />
@@ -615,12 +615,12 @@ export default function SettingsModal({
               {!viewAuditLog && (
                 <div className="space-y-4">
                   {filteredDeletedLayers.length === 0 && filteredDeletedFeatures.length === 0 ? (
-                    <div className="py-12 px-4 text-center bg-[#12192B]/50 border border-dashed border-[#1E2942] rounded-xl">
-                      <div className="w-12 h-12 mx-auto rounded-full bg-[#10B981]/10 text-[#10B981] flex items-center justify-center mb-3">
+                    <div className="py-12 px-4 text-center bg-bg-surface/50 border border-dashed border-border-subtle rounded-xl">
+                      <div className="w-12 h-12 mx-auto rounded-full bg-status-success/10 text-status-success flex items-center justify-center mb-3">
                         <IconCheck className="w-6 h-6" />
                       </div>
                       <h4 className="text-sm font-semibold text-white">Tempat Sampah &amp; Cache Spasial Bersih</h4>
-                      <p className="text-xs text-[#8B9BB4] mt-1 max-w-sm mx-auto">
+                      <p className="text-xs text-text-secondary mt-1 max-w-sm mx-auto">
                         {searchTerm
                           ? 'Tidak ada data terhapus yang cocok dengan kata kunci pencarian Anda.'
                           : 'Tidak ada file/folder layer, arsip sisa, maupun poligon yang berada di tempat sampah.'}
@@ -631,20 +631,20 @@ export default function SettingsModal({
                       {/* SEKSI A: FILE / LAYER & FOLDER ATAU ARSIP SISA TERHAPUS */}
                       {filteredDeletedLayers.length > 0 && (
                         <div className="space-y-2">
-                          <div className="flex items-center justify-between text-xs font-bold text-[#F0F6FC] px-1">
+                          <div className="flex items-center justify-between text-xs font-bold text-text-primary px-1">
                             <div className="flex items-center gap-2">
                               <IconLayers className="w-4 h-4 text-[#00D2FF]" />
                               <span>File / Folder Layer &amp; Arsip Terhapus ({filteredDeletedLayers.length})</span>
                             </div>
-                            <span className="text-[11px] font-mono text-[#8B9BB4]">
+                            <span className="text-[11px] font-mono text-text-secondary">
                               Total Ukuran File: {formatBytes(cacheBytes)}
                             </span>
                           </div>
 
-                          <div className="overflow-x-auto border border-[#1E2942] rounded-xl bg-[#090D18]">
+                          <div className="overflow-x-auto border border-border-subtle rounded-xl bg-[#090D18]">
                             <table className="w-full text-left text-xs border-collapse">
                               <thead>
-                                <tr className="bg-[#12192B] text-[#8B9BB4] border-b border-[#1E2942]">
+                                <tr className="bg-bg-surface text-text-secondary border-b border-border-subtle">
                                   <th className="py-2.5 px-3 font-semibold">Nama File / Layer</th>
                                   <th className="py-2.5 px-3 font-semibold">Kebun &amp; Wilayah</th>
                                   <th className="py-2.5 px-3 font-semibold">Poligon / File</th>
@@ -652,7 +652,7 @@ export default function SettingsModal({
                                   <th className="py-2.5 px-3 font-semibold text-right">Tindakan</th>
                                 </tr>
                               </thead>
-                              <tbody className="divide-y divide-[#1E2942]">
+                              <tbody className="divide-y divide-border-subtle">
                                 {filteredDeletedLayers.map((item) => {
                                   const itemKey = `${item.item_type}-${item.id}`;
                                   const isProcessing = processingKey === itemKey;
@@ -667,38 +667,38 @@ export default function SettingsModal({
                                     : '-';
 
                                   return (
-                                    <tr key={itemKey} className="hover:bg-[#12192B]/60 transition-colors">
+                                    <tr key={itemKey} className="hover:bg-bg-surface/60 transition-colors">
                                       <td className="py-2.5 px-3 font-medium text-white">
                                         <div className="flex items-center gap-2">
                                           <span
                                             className={`w-2 h-2 rounded-full shrink-0 ${
-                                              item.item_type === 'layer' ? 'bg-[#F59E0B]' : 'bg-[#EF4444]'
+                                              item.item_type === 'layer' ? 'bg-status-warning' : 'bg-status-danger'
                                             }`}
                                           />
                                           <div>
                                             <div className="font-semibold text-white">{item.nama_layer}</div>
                                             {item.nama_file && (
-                                              <div className="text-[10px] text-[#8B9BB4] font-mono">
+                                              <div className="text-[10px] text-text-secondary font-mono">
                                                 {item.nama_file}
                                               </div>
                                             )}
                                           </div>
                                         </div>
                                       </td>
-                                      <td className="py-2.5 px-3 text-[#8B9BB4]">
+                                      <td className="py-2.5 px-3 text-text-secondary">
                                         <div className="text-white text-[11px]">{item.nama_kebun}</div>
-                                        <div className="text-[10px] text-[#566680]">{item.wilayah}</div>
+                                        <div className="text-[10px] text-text-muted">{item.wilayah}</div>
                                       </td>
                                       <td className="py-2.5 px-3 font-mono">
                                         {item.item_type === 'layer' ? (
                                           <div>
                                             <span className="text-[#00D2FF]">{item.jumlah_fitur} Poligon</span>
                                             {item.luas_ha ? (
-                                              <span className="text-[#8B9BB4] text-[10px] block">
+                                              <span className="text-text-secondary text-[10px] block">
                                                 {item.luas_ha.toFixed(2)} Ha • {formatBytes(item.ukuran_bytes)}
                                               </span>
                                             ) : (
-                                              <span className="text-[#8B9BB4] text-[10px] block">
+                                              <span className="text-text-secondary text-[10px] block">
                                                 {formatBytes(item.ukuran_bytes)}
                                               </span>
                                             )}
@@ -706,13 +706,13 @@ export default function SettingsModal({
                                         ) : (
                                           <div>
                                             <span className="text-amber-400">File Sisa / Cache</span>
-                                            <span className="text-[#8B9BB4] text-[10px] block">
+                                            <span className="text-text-secondary text-[10px] block">
                                               {formatBytes(item.ukuran_bytes)}
                                             </span>
                                           </div>
                                         )}
                                       </td>
-                                      <td className="py-2.5 px-3 text-[#8B9BB4] text-[11px] font-mono">
+                                      <td className="py-2.5 px-3 text-text-secondary text-[11px] font-mono">
                                         {deleteDate}
                                       </td>
                                       <td className="py-2.5 px-3 text-right">
@@ -722,7 +722,7 @@ export default function SettingsModal({
                                               type="button"
                                               onClick={() => handleRestoreLayer(item.id)}
                                               disabled={isProcessing}
-                                              className="px-2.5 py-1 rounded bg-[#10B981]/15 hover:bg-[#10B981]/25 border border-[#10B981]/40 text-[#10B981] hover:text-[#34D399] transition-all cursor-pointer font-medium flex items-center gap-1"
+                                              className="px-2.5 py-1 rounded bg-status-success/15 hover:bg-status-success/25 border border-status-success/40 text-status-success hover:text-[#34D399] transition-all cursor-pointer font-medium flex items-center gap-1"
                                               title="Pulihkan file/layer beserta seluruh poligonnya ke peta"
                                             >
                                               <IconRotateCcw className={`w-3 h-3 ${isProcessing ? 'animate-spin' : ''}`} />
@@ -740,7 +740,7 @@ export default function SettingsModal({
                                               })
                                             }
                                             disabled={isProcessing}
-                                            className="px-2.5 py-1 rounded bg-[#EF4444]/15 hover:bg-[#EF4444]/25 border border-[#EF4444]/40 text-[#EF4444] hover:text-[#F87171] transition-all cursor-pointer font-medium flex items-center gap-1"
+                                            className="px-2.5 py-1 rounded bg-status-danger/15 hover:bg-status-danger/25 border border-status-danger/40 text-status-danger hover:text-[#F87171] transition-all cursor-pointer font-medium flex items-center gap-1"
                                             title="Hapus permanen dari database dan hapus file fisik ZIP dari server"
                                           >
                                             <IconTrash className="w-3 h-3" />
@@ -760,13 +760,13 @@ export default function SettingsModal({
                       {/* SEKSI B: POLIGON LAHAN INDIVIDUAL TERHAPUS */}
                       {filteredDeletedFeatures.length > 0 && (
                         <div className="space-y-2">
-                          <div className="text-xs font-bold text-[#F0F6FC] px-1">
+                          <div className="text-xs font-bold text-text-primary px-1">
                             Poligon Petak Lahan Terhapus ({filteredDeletedFeatures.length})
                           </div>
-                          <div className="overflow-x-auto border border-[#1E2942] rounded-xl bg-[#090D18]">
+                          <div className="overflow-x-auto border border-border-subtle rounded-xl bg-[#090D18]">
                             <table className="w-full text-left text-xs border-collapse">
                               <thead>
-                                <tr className="bg-[#12192B] text-[#8B9BB4] border-b border-[#1E2942]">
+                                <tr className="bg-bg-surface text-text-secondary border-b border-border-subtle">
                                   <th className="py-2.5 px-3 font-semibold">Nama Lahan / Blok</th>
                                   <th className="py-2.5 px-3 font-semibold">Layer &amp; Kebun</th>
                                   <th className="py-2.5 px-3 font-semibold">Luas GIS</th>
@@ -774,7 +774,7 @@ export default function SettingsModal({
                                   <th className="py-2.5 px-3 font-semibold text-right">Tindakan</th>
                                 </tr>
                               </thead>
-                              <tbody className="divide-y divide-[#1E2942]">
+                              <tbody className="divide-y divide-border-subtle">
                                 {filteredDeletedFeatures.map((item) => {
                                   const name = String(
                                     item.atribut?.Name ||
@@ -797,24 +797,24 @@ export default function SettingsModal({
                                   return (
                                     <tr
                                       key={item.id}
-                                      className="hover:bg-[#12192B]/60 transition-colors group"
+                                      className="hover:bg-bg-surface/60 transition-colors group"
                                     >
                                       <td className="py-2.5 px-3 font-medium text-white">
                                         <div className="flex items-center gap-2">
-                                          <span className="w-2 h-2 rounded-full bg-[#EF4444]"></span>
+                                          <span className="w-2 h-2 rounded-full bg-status-danger"></span>
                                           <span>{name}</span>
                                         </div>
                                       </td>
-                                      <td className="py-2.5 px-3 text-[#8B9BB4]">
+                                      <td className="py-2.5 px-3 text-text-secondary">
                                         <div className="text-white text-[11px] font-mono">{item.nama_layer}</div>
-                                        <div className="text-[10px] text-[#566680]">
+                                        <div className="text-[10px] text-text-muted">
                                           {item.nama_kebun} • {item.nama_afdeling}
                                         </div>
                                       </td>
                                       <td className="py-2.5 px-3 font-mono text-[#00D2FF]">
                                         {item.luas_ha ? `${item.luas_ha.toFixed(2)} Ha` : '-'}
                                       </td>
-                                      <td className="py-2.5 px-3 text-[#8B9BB4] text-[11px] font-mono">
+                                      <td className="py-2.5 px-3 text-text-secondary text-[11px] font-mono">
                                         {deleteDate}
                                       </td>
                                       <td className="py-2.5 px-3 text-right">
@@ -823,7 +823,7 @@ export default function SettingsModal({
                                             type="button"
                                             onClick={() => handleRestoreFeature(item.id)}
                                             disabled={isProcessing}
-                                            className="px-2.5 py-1 rounded bg-[#10B981]/15 hover:bg-[#10B981]/25 border border-[#10B981]/40 text-[#10B981] hover:text-[#34D399] transition-all cursor-pointer font-medium flex items-center gap-1"
+                                            className="px-2.5 py-1 rounded bg-status-success/15 hover:bg-status-success/25 border border-status-success/40 text-status-success hover:text-[#34D399] transition-all cursor-pointer font-medium flex items-center gap-1"
                                             title="Pulihkan kembali ke peta aktif"
                                           >
                                             <IconRotateCcw className={`w-3 h-3 ${isProcessing ? 'animate-spin' : ''}`} />
@@ -840,7 +840,7 @@ export default function SettingsModal({
                                               })
                                             }
                                             disabled={isProcessing}
-                                            className="px-2.5 py-1 rounded bg-[#EF4444]/15 hover:bg-[#EF4444]/25 border border-[#EF4444]/40 text-[#EF4444] hover:text-[#F87171] transition-all cursor-pointer font-medium flex items-center gap-1"
+                                            className="px-2.5 py-1 rounded bg-status-danger/15 hover:bg-status-danger/25 border border-status-danger/40 text-status-danger hover:text-[#F87171] transition-all cursor-pointer font-medium flex items-center gap-1"
                                             title="Hapus permanen dari basis data"
                                           >
                                             <IconTrash className="w-3 h-3" />
@@ -864,15 +864,15 @@ export default function SettingsModal({
               {/* View 2: AUDIT LOG RIWAYAT AKTIVITAS */}
               {viewAuditLog && (
                 <div className="space-y-3">
-                  <div className="text-xs text-[#8B9BB4] flex items-center justify-between">
+                  <div className="text-xs text-text-secondary flex items-center justify-between">
                     <span>Daftar 100 aktivitas pengguna terbaru dalam sistem:</span>
                     <span className="font-mono text-[#00D2FF]">Total: {data?.activity_logs.length || 0} Log</span>
                   </div>
 
-                  <div className="border border-[#1E2942] rounded-xl bg-[#090D18] overflow-hidden">
-                    <div className="max-h-[360px] overflow-y-auto divide-y divide-[#1E2942] custom-scrollbar">
+                  <div className="border border-border-subtle rounded-xl bg-[#090D18] overflow-hidden">
+                    <div className="max-h-90 overflow-y-auto divide-y divide-border-subtle custom-scrollbar">
                       {(data?.activity_logs || []).length === 0 ? (
-                        <div className="p-6 text-center text-xs text-[#8B9BB4]">
+                        <div className="p-6 text-center text-xs text-text-secondary">
                           Belum ada catatan aktivitas riwayat pengguna di sistem.
                         </div>
                       ) : (
@@ -888,21 +888,21 @@ export default function SettingsModal({
                           return (
                             <div
                               key={log.id}
-                              className="p-3 hover:bg-[#12192B]/50 transition-colors text-xs flex items-start justify-between gap-4"
+                              className="p-3 hover:bg-bg-surface/50 transition-colors text-xs flex items-start justify-between gap-4"
                             >
                               <div className="space-y-1">
                                 <div className="flex items-center gap-2">
-                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#12192B] text-[#00D2FF] border border-[#1E2942]">
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-bg-surface text-[#00D2FF] border border-border-subtle">
                                     {log.aktivitas}
                                   </span>
                                   <span className="font-medium text-white">{log.nama_pengguna}</span>
-                                  <span className="text-[10px] text-[#566680]">({log.role})</span>
+                                  <span className="text-[10px] text-text-muted">({log.role})</span>
                                 </div>
-                                <p className="text-[#8B9BB4] text-[11px] leading-relaxed">
+                                <p className="text-text-secondary text-[11px] leading-relaxed">
                                   {log.keterangan || '-'}
                                 </p>
                               </div>
-                              <span className="text-[10px] text-[#566680] font-mono whitespace-nowrap">
+                              <span className="text-[10px] text-text-muted font-mono whitespace-nowrap">
                                 {logDate}
                               </span>
                             </div>
@@ -919,15 +919,15 @@ export default function SettingsModal({
 
         {/* Confirmation Modal for Permanent Delete */}
         {showConfirmPermanent !== null && (
-          <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4 animate-fadeIn">
-            <div className="w-full max-w-md bg-[#12192B] border border-[#EF4444]/50 rounded-2xl p-5 shadow-2xl text-center space-y-4">
-              <div className="w-12 h-12 mx-auto rounded-full bg-[#EF4444]/15 border border-[#EF4444]/40 flex items-center justify-center text-[#EF4444]">
+          <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 animate-fadeIn">
+            <div className="w-full max-w-md bg-bg-surface border border-status-danger/50 rounded-2xl p-5 shadow-2xl text-center space-y-4">
+              <div className="w-12 h-12 mx-auto rounded-full bg-status-danger/15 border border-status-danger/40 flex items-center justify-center text-status-danger">
                 <IconTrash className="w-6 h-6" />
               </div>
 
               <div>
                 <h3 className="text-base font-bold text-white">Konfirmasi Hapus Permanen</h3>
-                <p className="text-xs text-[#8B9BB4] mt-1.5 leading-relaxed">
+                <p className="text-xs text-text-secondary mt-1.5 leading-relaxed">
                   {showConfirmPermanent.kind === 'all'
                     ? 'Apakah Anda yakin ingin MENGOSONGKAN seluruh tempat sampah & cache? Seluruh file/layer terhapus, poligon, dan berkas arsip ZIP sisa di server akan dimusnahkan permanen dan TIDAK DAPAT DIPULIHKAN.'
                     : `Apakah Anda yakin ingin menghapus permanen "${showConfirmPermanent.name}" dari server database & menghapus file fisiknya? Tindakan ini tidak dapat dibatalkan.`}
@@ -938,7 +938,7 @@ export default function SettingsModal({
                 <button
                   type="button"
                   onClick={() => setShowConfirmPermanent(null)}
-                  className="px-4 py-2 rounded-xl bg-[#0D1322] hover:bg-[#1E2942] border border-[#1E2942] text-xs font-semibold text-[#8B9BB4] hover:text-white transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-bg-nav hover:bg-border-subtle border border-border-subtle text-xs font-semibold text-text-secondary hover:text-white transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
@@ -952,7 +952,7 @@ export default function SettingsModal({
                       handlePermanentDeleteItem(showConfirmPermanent);
                     }
                   }}
-                  className="px-4 py-2 rounded-xl bg-[#EF4444] hover:bg-[#DC2626] text-white text-xs font-bold shadow-lg shadow-[#EF4444]/30 transition-all cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-status-danger hover:bg-[#DC2626] text-white text-xs font-bold shadow-lg shadow-[#EF4444]/30 transition-all cursor-pointer"
                 >
                   Ya, Hapus Permanen
                 </button>
@@ -962,16 +962,15 @@ export default function SettingsModal({
         )}
 
         {/* Modal Footer */}
-        <div className="p-3 bg-[#090D18] border-t border-[#1E2942] flex items-center justify-between text-[11px] text-[#8B9BB4]">
+        <div className="p-3 bg-[#090D18] border-t border-border-subtle flex items-center justify-between text-[11px] text-text-secondary">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
-            <span>GIS Monitoring Spatial Manager</span>
+            <span>NusaGIS · pengelolaan data spasial</span>
           </div>
           {!embedded && onClose && (
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-1.5 rounded-lg bg-[#12192B] hover:bg-[#1E2942] text-xs text-white transition-colors cursor-pointer"
+              className="px-4 py-1.5 rounded-lg bg-bg-surface hover:bg-border-subtle text-xs text-white transition-colors cursor-pointer"
             >
               Tutup
             </button>

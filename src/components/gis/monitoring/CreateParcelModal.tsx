@@ -307,28 +307,28 @@ export function CreateParcelModal({
       role="dialog"
       aria-modal="true"
       aria-label="Hasil Digitasi Peta GIS"
-      className="fixed inset-0 z-[1300] flex items-center justify-center bg-black/80 backdrop-blur-xs p-2.5 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-1300 flex items-center justify-center bg-black/75 p-2.5 sm:p-4 overflow-y-auto"
     >
-      <div className="w-full max-w-lg max-h-[92dvh] bg-[#0D1322] border border-[#1E2942] rounded-xl shadow-2xl overflow-hidden flex flex-col text-[#F0F6FC] animate-in fade-in zoom-in-95 duration-150">
+      <div className="w-full max-w-lg max-h-[92dvh] nusa-gis-modal bg-bg-nav border border-border-subtle rounded-xl shadow-2xl overflow-hidden flex flex-col text-text-primary">
         {/* Header Modal */}
-        <div className="min-h-12 px-3.5 sm:px-4 py-2.5 bg-[#0D1322] border-b border-[#1E2942] flex items-center justify-between gap-2 shrink-0">
+        <div className="min-h-12 px-3.5 sm:px-4 py-2.5 bg-bg-nav border-b border-border-subtle flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <div
               className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border ${
                 activeTab === 'parcel'
-                  ? 'bg-[#0E3A5D] border-[#00B4D8]/50 text-[#00D2FF]'
+                  ? 'bg-bg-accent-surface border-[#00B4D8]/50 text-[#00D2FF]'
                   : 'bg-amber-500/15 border-amber-500/40 text-amber-400'
               }`}
             >
               <IconPencil className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-xs font-bold text-[#F0F6FC] uppercase tracking-wider truncate">
+              <h3 className="text-xs font-bold text-text-primary truncate">
                 {activeTab === 'parcel'
                   ? 'Simpan Digitasi Blok / Lahan Baru'
                   : 'Lapor Kendala Lapangan (Digitasi Spasial)'}
               </h3>
-              <p className="text-[10px] text-[#8B9BB4] truncate">
+              <p className="text-[10px] text-text-secondary truncate">
                 {activeTab === 'parcel'
                   ? 'Simpan geometri poligon baru ke layer peta & master blok PostGIS'
                   : 'Alur Verifikasi: Mandor -> Konfirmasi Asisten Kebun -> Approve Kepala Kebun'}
@@ -339,24 +339,24 @@ export function CreateParcelModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup modal"
-            className="min-w-9 min-h-9 flex items-center justify-center rounded-lg hover:bg-[#12192B] text-[#8B9BB4] hover:text-[#F0F6FC] transition-colors cursor-pointer shrink-0"
+            className="min-w-9 min-h-9 flex items-center justify-center rounded-lg hover:bg-bg-surface text-text-secondary hover:text-text-primary transition-colors cursor-pointer shrink-0"
           >
             <IconClose className="w-4 h-4" />
           </button>
         </div>
 
         {/* 2-Tab Switcher: Buat Digitasi Blok Baru vs Lapor Kendala Lapangan */}
-        <div className="grid grid-cols-2 gap-1.5 p-2 bg-[#0A0E1A] border-b border-[#1E2942] shrink-0">
+        <div className="grid grid-cols-2 gap-1.5 p-2 bg-bg-ground border-b border-border-subtle shrink-0">
           <button
             type="button"
             onClick={() => {
               setActiveTab('parcel');
               setErrorMsg(null);
             }}
-            className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 border ${
+            className={`min-h-11 min-w-0 py-2 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs leading-snug font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 border text-center ${
               activeTab === 'parcel'
                 ? 'bg-[#132238] text-[#00D2FF] border-[#00D2FF]/60 shadow-sm'
-                : 'bg-[#12192B]/60 text-[#8B9BB4] border-transparent hover:text-white'
+                : 'bg-bg-surface/60 text-text-secondary border-transparent hover:text-white'
             }`}
           >
             <span>1. Buat Digitasi Blok Baru</span>
@@ -367,10 +367,10 @@ export function CreateParcelModal({
               setActiveTab('kendala');
               setErrorMsg(null);
             }}
-            className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 border ${
+            className={`min-h-11 min-w-0 py-2 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs leading-snug font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 border text-center ${
               activeTab === 'kendala'
                 ? 'bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-sm'
-                : 'bg-[#12192B]/60 text-[#8B9BB4] border-transparent hover:text-white'
+                : 'bg-bg-surface/60 text-text-secondary border-transparent hover:text-white'
             }`}
           >
             <span>2. Lapor Kendala Lapangan</span>
@@ -393,10 +393,10 @@ export function CreateParcelModal({
         {activeTab === 'parcel' ? (
           <form onSubmit={handleSubmitParcel} className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3.5 text-xs">
             {/* Summary Box Hasil Digitasi */}
-            <div className="bg-[#12192B] border border-[#1E2942] rounded-lg p-2.5 flex items-center justify-between shadow-xs">
+            <div className="bg-bg-surface border border-border-subtle rounded-lg p-2.5 flex items-center justify-between shadow-xs">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#00D2FF] animate-pulse" />
-                <span className="text-[11px] text-[#8B9BB4] font-medium">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#00D2FF]" aria-hidden="true" />
+                <span className="text-[11px] text-text-secondary font-medium">
                   Geometri Poligon Terbentuk:
                 </span>
                 <span className="font-mono text-[11px] font-bold text-[#00D2FF]">
@@ -404,7 +404,7 @@ export function CreateParcelModal({
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-[10px] text-[#8B9BB4] block">Luas Geodesik Riil</span>
+                <span className="text-[10px] text-text-secondary block">Luas Geodesik Riil</span>
                 <span className="font-mono text-xs font-extrabold text-[#00D2FF] tabular-nums">
                   {calculatedAreaHa.toFixed(2)} Ha
                 </span>
@@ -413,13 +413,13 @@ export function CreateParcelModal({
 
             {/* Layer Tujuan */}
             <div>
-              <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+              <label className="block text-[11px] font-semibold text-text-secondary mb-1">
                 Layer GIS Tujuan <span className="text-rose-400">*</span>
               </label>
               <select
                 value={selectedLayerId}
                 onChange={(e) => setSelectedLayerId(Number(e.target.value))}
-                className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC] focus:outline-hidden focus:border-[#00D2FF]"
+                className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary focus:outline-hidden focus:border-border-active"
               >
                 {layers.map((l) => (
                   <option key={l.id} value={l.id}>
@@ -432,7 +432,7 @@ export function CreateParcelModal({
             {/* Grid: Nama & Kode Blok */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                <label className="block text-[11px] font-semibold text-text-secondary mb-1">
                   Nama Lahan / Blok <span className="text-rose-400">*</span>
                 </label>
                 <input
@@ -441,11 +441,11 @@ export function CreateParcelModal({
                   placeholder="misal: BLOK 05-2 atau GPA 9"
                   value={nama}
                   onChange={(e) => setNama(e.target.value)}
-                  className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC] placeholder:text-[#8B9BB4]/50 focus:outline-hidden focus:border-[#00D2FF]"
+                  className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary placeholder:text-text-secondary/50 focus:outline-hidden focus:border-border-active"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                <label className="block text-[11px] font-semibold text-text-secondary mb-1">
                   Kode Blok
                 </label>
                 <input
@@ -453,15 +453,15 @@ export function CreateParcelModal({
                   placeholder="misal: RPN-PPTK-005-2"
                   value={kode}
                   onChange={(e) => setKode(e.target.value)}
-                  className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC] placeholder:text-[#8B9BB4]/50 focus:outline-hidden focus:border-[#00D2FF] font-mono"
+                  className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary placeholder:text-text-secondary/50 focus:outline-hidden focus:border-border-active font-mono"
                 />
               </div>
             </div>
 
             {/* Section: Unit Kebun & Afdeling */}
-            <div className="space-y-2.5 p-2.5 bg-[#0a0e1a] rounded-lg border border-[#1E2942]">
+            <div className="space-y-2.5 p-2.5 rounded-lg border border-border-subtle">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-[#F0F6FC]">Kelompok Unit Kebun &amp; Wilayah</span>
+                <span className="text-[11px] font-bold text-text-primary">Kelompok Unit Kebun &amp; Wilayah</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -480,7 +480,7 @@ export function CreateParcelModal({
               {!isNewKebun ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
+                    <label className="block text-[10px] font-semibold text-text-secondary mb-1">
                       Pilih Unit Kebun
                     </label>
                     <select
@@ -494,7 +494,7 @@ export function CreateParcelModal({
                         }
                         setSelectedAfdelingId(null);
                       }}
-                      className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC] focus:outline-hidden focus:border-[#00D2FF]"
+                      className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary focus:outline-hidden focus:border-border-active"
                     >
                       <option value="">-- Pilih Kebun --</option>
                       {kebunList.map((k) => (
@@ -506,7 +506,7 @@ export function CreateParcelModal({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
+                    <label className="block text-[10px] font-semibold text-text-secondary mb-1">
                       Afdeling
                     </label>
                     {!isNewAfdeling ? (
@@ -520,7 +520,7 @@ export function CreateParcelModal({
                             setSelectedAfdelingId(Number(e.target.value) || null);
                           }
                         }}
-                        className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC] focus:outline-hidden focus:border-[#00D2FF]"
+                        className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary focus:outline-hidden focus:border-border-active"
                       >
                         <option value="">-- Pilih Afdeling --</option>
                         {filteredAfdeling.map((a) => (
@@ -537,12 +537,12 @@ export function CreateParcelModal({
                           placeholder="Nama Afdeling..."
                           value={newAfdelingNama}
                           onChange={(e) => setNewAfdelingNama(e.target.value)}
-                          className="w-full bg-[#12192B] border border-[#00D2FF] rounded-lg px-2 py-1 text-xs text-[#F0F6FC]"
+                          className="w-full bg-bg-surface border hover:bg-[#38BDF8] rounded-lg px-2 py-1 text-xs text-text-primary"
                         />
                         <button
                           type="button"
                           onClick={() => setIsNewAfdeling(false)}
-                          className="text-[10px] text-[#8B9BB4] hover:text-[#F0F6FC] px-1"
+                          className="text-[10px] text-text-secondary hover:text-text-primary px-1"
                           title="Batal"
                         >
                           ✕
@@ -552,10 +552,10 @@ export function CreateParcelModal({
                   </div>
                 </div>
               ) : (
-                <div className="space-y-2 border-t border-[#1E2942] pt-2">
+                <div className="space-y-2 border-t border-border-subtle pt-2">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
+                      <label className="block text-[10px] font-semibold text-text-secondary mb-1">
                         Nama Kebun Baru <span className="text-rose-400">*</span>
                       </label>
                       <input
@@ -564,11 +564,11 @@ export function CreateParcelModal({
                         placeholder="misal: Kebun Cibeureum"
                         value={newKebunNama}
                         onChange={(e) => setNewKebunNama(e.target.value)}
-                        className="w-full bg-[#12192B] border border-[#00D2FF] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC]"
+                        className="w-full bg-bg-surface border hover:bg-[#38BDF8] rounded-lg px-2.5 py-1.5 text-xs text-text-primary"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
+                      <label className="block text-[10px] font-semibold text-text-secondary mb-1">
                         Lokasi (Kota / Kabupaten) <span className="text-rose-400">*</span>
                       </label>
                       <input
@@ -577,14 +577,14 @@ export function CreateParcelModal({
                         placeholder="misal: Kabupaten Bandung, Jawa Barat"
                         value={newKebunWilayah}
                         onChange={(e) => setNewKebunWilayah(e.target.value)}
-                        className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC]"
+                        className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
+                      <label className="block text-[10px] font-semibold text-text-secondary mb-1">
                         Perusahaan / Puslit (PT RPN)
                       </label>
                       <input
@@ -592,7 +592,7 @@ export function CreateParcelModal({
                         list="rpn-entity-list"
                         value={newKebunPerusahaan}
                         onChange={(e) => setNewKebunPerusahaan(e.target.value)}
-                        className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC]"
+                        className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary"
                       />
                       <datalist id="rpn-entity-list">
                         {RPN_ENTITY_OPTIONS.map((opt) => (
@@ -602,7 +602,7 @@ export function CreateParcelModal({
                       </datalist>
                     </div>
                     <div>
-                      <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
+                      <label className="block text-[10px] font-semibold text-text-secondary mb-1">
                         Afdeling (Opsional)
                       </label>
                       <input
@@ -610,7 +610,7 @@ export function CreateParcelModal({
                         placeholder="misal: Afdeling Gamboeng"
                         value={newAfdelingNama}
                         onChange={(e) => setNewAfdelingNama(e.target.value)}
-                        className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC]"
+                        className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary"
                       />
                     </div>
                   </div>
@@ -621,13 +621,13 @@ export function CreateParcelModal({
             {/* Grid: Komoditas & Tahun Tanam */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                <label className="block text-[11px] font-semibold text-text-secondary mb-1">
                   Komoditas
                 </label>
                 <select
                   value={komoditas}
                   onChange={(e) => setKomoditas(e.target.value)}
-                  className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC] focus:outline-hidden focus:border-[#00D2FF]"
+                  className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary focus:outline-hidden focus:border-border-active"
                 >
                   <option value="Teh">Teh (PPTK)</option>
                   <option value="Tebu">Tebu (P3GI)</option>
@@ -639,7 +639,7 @@ export function CreateParcelModal({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                <label className="block text-[11px] font-semibold text-text-secondary mb-1">
                   Tahun Tanam
                 </label>
                 <input
@@ -648,7 +648,7 @@ export function CreateParcelModal({
                   max="2035"
                   value={tahunTanam}
                   onChange={(e) => setTahunTanam(e.target.value)}
-                  className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC] focus:outline-hidden focus:border-[#00D2FF] font-mono"
+                  className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary focus:outline-hidden focus:border-border-active font-mono"
                 />
               </div>
             </div>
@@ -656,13 +656,13 @@ export function CreateParcelModal({
             {/* Grid: Status Lahan & Luas Baku Dokumen */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                <label className="block text-[11px] font-semibold text-text-secondary mb-1">
                   Status Pengelolaan Lahan
                 </label>
                 <select
                   value={statusLahan}
                   onChange={(e) => setStatusLahan(e.target.value)}
-                  className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC] focus:outline-hidden focus:border-[#00D2FF]"
+                  className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary focus:outline-hidden focus:border-border-active"
                 >
                   <option value="Tanaman Menghasilkan (TM)">Tanaman Menghasilkan (TM)</option>
                   <option value="Tanaman Belum Menghasilkan (TBM)">Tanaman Belum Menghasilkan (TBM)</option>
@@ -673,10 +673,10 @@ export function CreateParcelModal({
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] font-semibold text-[#8B9BB4]">
+                  <label className="text-[11px] font-semibold text-text-secondary">
                     Luas Baku Dokumen (Ha)
                   </label>
-                  <span className="text-[9.5px] text-[#00D2FF]">GIS: {calculatedAreaHa.toFixed(2)} Ha</span>
+                  <span className="hover:bg-[#38BDF8] text-[#00D2FF]">GIS: {calculatedAreaHa.toFixed(2)} Ha</span>
                 </div>
                 <input
                   type="number"
@@ -684,14 +684,14 @@ export function CreateParcelModal({
                   placeholder={calculatedAreaHa.toFixed(2)}
                   value={luasBaku}
                   onChange={(e) => setLuasBaku(e.target.value)}
-                  className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#00D2FF] font-mono font-bold"
+                  className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-[#00D2FF] font-mono font-bold"
                 />
               </div>
             </div>
 
             {/* Keterangan */}
             <div>
-              <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+              <label className="block text-[11px] font-semibold text-text-secondary mb-1">
                 Catatan / Keterangan
               </label>
               <textarea
@@ -699,24 +699,24 @@ export function CreateParcelModal({
                 placeholder="Catatan topografi, nomor kontrak, atau kondisi lahan..."
                 value={keterangan}
                 onChange={(e) => setKeterangan(e.target.value)}
-                className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC] resize-none"
+                className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary resize-none"
               />
             </div>
 
             {/* Footer Actions */}
-            <div className="pt-2 flex items-center justify-end gap-2 border-t border-[#1E2942]">
+            <div className="pt-2 flex items-center justify-end gap-2 border-t border-border-subtle">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="px-3 py-1.5 rounded-lg border border-[#1E2942] hover:bg-[#12192B] text-[#8B9BB4] hover:text-[#F0F6FC] text-xs transition-colors cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-border-subtle hover:bg-bg-surface text-text-secondary hover:text-text-primary text-xs transition-colors cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-4 py-1.5 rounded-lg bg-[#00D2FF] hover:bg-[#38BDF8] text-[#0A0E1A] font-bold text-xs flex items-center gap-1.5 shadow-md shadow-[#00D2FF]/20 transition-all cursor-pointer disabled:opacity-50"
+                className="px-4 py-1.5 rounded-lg bg-[#00D2FF] text-bg-ground shadow-[#00D2FF]/20 font-bold text-xs flex items-center gap-1.5 shadow-md text-[10.5px] transition-all cursor-pointer disabled:opacity-50"
               >
                 <IconCheck className="w-3.5 h-3.5" />
                 <span>{isSubmitting ? 'Menyimpan ke PostGIS...' : 'Simpan Lahan ke PostGIS'}</span>
@@ -747,13 +747,13 @@ export function CreateParcelModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                <label className="block text-[11px] font-semibold text-text-secondary mb-1">
                   Kategori Kendala Lapangan <span className="text-rose-400">*</span>
                 </label>
                 <select
                   value={kategoriKendala}
                   onChange={(e) => setKategoriKendala(e.target.value)}
-                  className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC] focus:outline-hidden focus:border-amber-400"
+                  className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary focus:outline-hidden focus:border-amber-400"
                 >
                   {KATEGORI_KENDALA_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -763,13 +763,13 @@ export function CreateParcelModal({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                <label className="block text-[11px] font-semibold text-text-secondary mb-1">
                   Tingkat Urgensi / Risiko <span className="text-rose-400">*</span>
                 </label>
                 <select
                   value={tingkatUrgensi}
                   onChange={(e) => setTingkatUrgensi(e.target.value as 'rendah' | 'sedang' | 'darurat')}
-                  className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC] focus:outline-hidden focus:border-amber-400"
+                  className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary focus:outline-hidden focus:border-amber-400"
                 >
                   <option value="rendah">Rendah (Pemeliharaan Rutin)</option>
                   <option value="sedang">Sedang (Perlu Penanganan Segera)</option>
@@ -779,7 +779,7 @@ export function CreateParcelModal({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+              <label className="block text-[11px] font-semibold text-text-secondary mb-1">
                 Judul / Ringkasan Kendala Lapangan <span className="text-rose-400">*</span>
               </label>
               <input
@@ -788,13 +788,13 @@ export function CreateParcelModal({
                 placeholder="Contoh: Serangan Helopeltis Berat, Jalan Produksi Amblas, Rorak Tersumbat..."
                 value={judulKendala}
                 onChange={(e) => setJudulKendala(e.target.value)}
-                className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC] placeholder:text-[#8B9BB4]/50 focus:outline-hidden focus:border-amber-400"
+                className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary placeholder:text-text-secondary/50 focus:outline-hidden focus:border-amber-400"
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-2.5 bg-[#0a0e1a] rounded-lg border border-[#1E2942]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-2.5 rounded-lg border border-border-subtle">
               <div>
-                <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
+                <label className="block text-[10px] font-semibold text-text-secondary mb-1">
                   Unit Kebun
                 </label>
                 <select
@@ -804,7 +804,7 @@ export function CreateParcelModal({
                     setSelectedAfdelingId(null);
                     setSelectedBlokId(null);
                   }}
-                  className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2 py-1.5 text-xs text-[#F0F6FC]"
+                  className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2 py-1.5 text-xs text-text-primary"
                 >
                   <option value="">-- Pilih Kebun --</option>
                   {kebunList.map((k) => (
@@ -815,7 +815,7 @@ export function CreateParcelModal({
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
+                <label className="block text-[10px] font-semibold text-text-secondary mb-1">
                   Afdeling
                 </label>
                 <select
@@ -824,7 +824,7 @@ export function CreateParcelModal({
                     setSelectedAfdelingId(Number(e.target.value) || null);
                     setSelectedBlokId(null);
                   }}
-                  className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2 py-1.5 text-xs text-[#F0F6FC]"
+                  className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2 py-1.5 text-xs text-text-primary"
                 >
                   <option value="">-- Semua Afdeling --</option>
                   {filteredAfdeling.map((a) => (
@@ -835,13 +835,13 @@ export function CreateParcelModal({
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
+                <label className="block text-[10px] font-semibold text-text-secondary mb-1">
                   Blok Terdampak (Opsional)
                 </label>
                 <select
                   value={selectedBlokId || ''}
                   onChange={(e) => setSelectedBlokId(Number(e.target.value) || null)}
-                  className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2 py-1.5 text-xs text-[#F0F6FC]"
+                  className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2 py-1.5 text-xs text-text-primary"
                 >
                   <option value="">-- Pilih Blok --</option>
                   {filteredBlok.map((b) => (
@@ -854,13 +854,13 @@ export function CreateParcelModal({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+              <label className="block text-[11px] font-semibold text-text-secondary mb-1">
                 Layer Peta Penempatan Poligon Kendala
               </label>
               <select
                 value={selectedLayerId}
                 onChange={(e) => setSelectedLayerId(Number(e.target.value))}
-                className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC]"
+                className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary"
               >
                 {layers.map((l) => (
                   <option key={l.id} value={l.id}>
@@ -871,7 +871,7 @@ export function CreateParcelModal({
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+              <label className="block text-[11px] font-semibold text-text-secondary mb-1">
                 Deskripsi Detail &amp; Usulan Tindakan Lapangan
               </label>
               <textarea
@@ -879,11 +879,11 @@ export function CreateParcelModal({
                 placeholder="Jelaskan kondisi di lapangan, dampak terhadap produksi/panen, dan kebutuhan dukungan dari Asisten / Kepala Kebun..."
                 value={deskripsiKendala}
                 onChange={(e) => setDeskripsiKendala(e.target.value)}
-                className="w-full bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 py-1.5 text-xs text-[#F0F6FC] resize-none focus:outline-hidden focus:border-amber-400"
+                className="w-full bg-bg-surface border border-border-subtle rounded-lg px-2.5 py-1.5 text-xs text-text-primary resize-none focus:outline-hidden focus:border-amber-400"
               />
             </div>
 
-            <div className="p-2.5 rounded-lg bg-[#12192B] border border-[#1E2942] text-[10.5px] text-[#8B9BB4] flex items-center justify-between">
+            <div className="p-2.5 rounded-lg bg-bg-surface border border-border-subtle text-[10.5px] text-text-secondary flex items-center justify-between">
               <span>Alur Persetujuan Laporan:</span>
               <span className="font-bold text-amber-300">
                 Mandor → Verifikasi Asisten Kebun → Approve Kepala Kebun
@@ -891,19 +891,19 @@ export function CreateParcelModal({
             </div>
 
             {/* Footer Actions */}
-            <div className="pt-2 flex items-center justify-end gap-2 border-t border-[#1E2942]">
+            <div className="pt-2 flex items-center justify-end gap-2 border-t border-border-subtle">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="px-3 py-1.5 rounded-lg border border-[#1E2942] hover:bg-[#12192B] text-[#8B9BB4] hover:text-[#F0F6FC] text-xs transition-colors cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-border-subtle hover:bg-bg-surface text-text-secondary hover:text-text-primary text-xs transition-colors cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#0A0E1A] font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
+                className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
               >
                 <IconCheck className="w-3.5 h-3.5" />
                 <span>{isSubmitting ? 'Mengirim Laporan...' : 'Kirim Laporan ke Asisten & Kepala Kebun'}</span>

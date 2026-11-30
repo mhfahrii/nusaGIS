@@ -99,6 +99,12 @@ export async function ensureGisSpatialIndices(): Promise<void> {
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_fitur_expr_status_lahan ON public.fitur_peta (((atribut->>'status_lahan')));`);
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_fitur_expr_varietas ON public.fitur_peta (((atribut->>'varietas')));`);
 
+    await pool.query(`ALTER TABLE public.data_unggahan ADD COLUMN IF NOT EXISTS format_file VARCHAR(40);`);
+    await pool.query(
+      `ALTER TABLE public.data_unggahan ADD COLUMN IF NOT EXISTS status VARCHAR(50) DEFAULT 'berhasil';`
+    );
+    await pool.query(`ALTER TABLE public.data_unggahan ADD COLUMN IF NOT EXISTS pesan_error TEXT;`);
+
     // 7. View Relasional Agronomi (Standar Enterprise Geodatabase ArcGIS Pro)
     await pool.query(`
       CREATE OR REPLACE VIEW public.v_fitur_lahan_agronomi AS

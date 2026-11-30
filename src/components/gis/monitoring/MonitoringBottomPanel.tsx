@@ -88,6 +88,7 @@ export function MonitoringBottomPanel({
   const [records, setRecords] = useState<AttributeRecord[]>([]);
   const [totalRecords, setTotalRecords] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const page = 1;
   const pageSize = 50;
   const [loading, setLoading] = useState(false);
@@ -235,25 +236,25 @@ export function MonitoringBottomPanel({
   // State tertutup (Collapsible Bar di bawah layar, hanya desktop karena mobile pakai bottom nav)
   if (!isOpen && !isMobileOpen) {
     return (
-      <div className="hidden lg:flex h-9 bg-[#0D1322] border-t border-[#1E2942] items-center justify-between px-4 select-none shrink-0 z-20">
+      <div className="hidden lg:flex h-9 bg-white border-t border-slate-200 items-center justify-between px-4 select-none shrink-0 z-20">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onToggle}
-            className="flex items-center gap-1.5 text-xs font-bold text-[#F0F6FC] hover:text-[#00D2FF] transition-colors cursor-pointer truncate"
+            className="flex items-center gap-1.5 text-xs font-bold text-slate-900 hover:text-emerald-600 transition-colors cursor-pointer truncate"
           >
-            <IconChevronUp className="w-4 h-4 text-[#00D2FF] shrink-0" />
+            <IconChevronUp className="w-4 h-4 text-emerald-600 shrink-0" />
             <span className="truncate">Analisis Atribut Shapefile ({activeScope.label})</span>
           </button>
-          <span className="text-[10px] text-[#8B9BB4] font-mono hidden sm:inline tabular-nums shrink-0">
-            Luas Ukur GIS: <strong className="text-[#00D2FF]">{activeScope.luasHa} Ha</strong>
+          <span className="text-[10px] text-slate-500 font-mono hidden sm:inline tabular-nums shrink-0">
+            Luas Ukur GIS: <strong className="text-emerald-600">{activeScope.luasHa} Ha</strong>
           </span>
         </div>
 
         <button
           type="button"
           onClick={onToggle}
-          className="p-1 rounded text-[#8B9BB4] hover:text-[#F0F6FC] hover:bg-[#12192B] transition-colors cursor-pointer"
+          className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
           title="Buka Panel Visualisasi"
           aria-label="Buka Panel Visualisasi"
         >
@@ -274,25 +275,25 @@ export function MonitoringBottomPanel({
       )}
 
       {!isOpen && (
-        <div className="hidden lg:flex h-9 bg-[#0D1322] border-t border-[#1E2942] items-center justify-between px-4 select-none shrink-0 z-20">
+        <div className="hidden lg:flex h-9 bg-white border-t border-slate-200 items-center justify-between px-4 select-none shrink-0 z-20">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={onToggle}
-              className="flex items-center gap-1.5 text-xs font-bold text-[#F0F6FC] hover:text-[#00D2FF] transition-colors cursor-pointer truncate"
+              className="flex items-center gap-1.5 text-xs font-bold text-slate-900 hover:text-emerald-600 transition-colors cursor-pointer truncate"
             >
-              <IconChevronUp className="w-4 h-4 text-[#00D2FF] shrink-0" />
+              <IconChevronUp className="w-4 h-4 text-emerald-600 shrink-0" />
               <span className="truncate">Analisis Atribut Shapefile ({activeScope.label})</span>
             </button>
-            <span className="text-[10px] text-[#8B9BB4] font-mono hidden sm:inline tabular-nums shrink-0">
-              Luas Ukur GIS: <strong className="text-[#00D2FF]">{activeScope.luasHa} Ha</strong>
+            <span className="text-[10px] text-slate-500 font-mono hidden sm:inline tabular-nums shrink-0">
+              Luas Ukur GIS: <strong className="text-emerald-600">{activeScope.luasHa} Ha</strong>
             </span>
           </div>
 
           <button
             type="button"
             onClick={onToggle}
-            className="p-1 rounded text-[#8B9BB4] hover:text-[#F0F6FC] hover:bg-[#12192B] transition-colors cursor-pointer"
+            className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
             title="Buka Panel Visualisasi"
             aria-label="Buka Panel Visualisasi"
           >
@@ -304,16 +305,16 @@ export function MonitoringBottomPanel({
       <div
         className={
           embedded
-            ? 'flex h-[480px] w-full rounded-2xl border border-[#1E2942] bg-[#0D1322] flex-col select-none shadow-xl overflow-hidden text-[#F0F6FC]'
+            ? 'flex h-[480px] w-full rounded-2xl border border-slate-200 bg-white flex-col select-none shadow-xl overflow-hidden text-slate-900'
             : `${
                 isMobileOpen
-                  ? 'fixed inset-x-0 bottom-[56px] z-[1150] flex h-[64dvh] max-h-[540px] rounded-t-2xl border-t border-[#283858]'
+                  ? 'fixed inset-x-0 bottom-[56px] z-[1150] flex h-[64dvh] max-h-[540px] rounded-t-2xl border-t border-slate-200'
                   : 'hidden'
               } ${
                 isOpen
-                  ? 'lg:static lg:inset-auto lg:bottom-auto lg:z-20 lg:flex lg:h-64 xl:h-72 lg:max-h-none lg:rounded-none lg:border-[#1E2942]'
+                  ? 'lg:static lg:inset-auto lg:bottom-auto lg:z-20 lg:flex lg:h-64 xl:h-72 lg:max-h-none lg:rounded-none lg:border-slate-200'
                   : 'lg:hidden'
-              } bg-[#0D1322] border-t flex-col select-none shrink-0 shadow-2xl overflow-hidden text-[#F0F6FC]`
+              } bg-white border-t flex-col select-none shrink-0 shadow-2xl overflow-hidden text-slate-900`
         }
       >
         {!embedded && (
@@ -322,25 +323,25 @@ export function MonitoringBottomPanel({
           </div>
         )}
 
-        <div className="min-h-11 px-4 py-1.5 bg-[#0D1322] border-b border-[#1E2942] flex items-center justify-between gap-2 shrink-0">
+        <div className="min-h-11 px-4 py-1.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-[#00D2FF] shrink-0" />
-              <h4 className="text-xs font-bold text-[#F0F6FC] tracking-tight truncate">
+              <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
+              <h4 className="text-xs font-bold text-slate-900 tracking-tight truncate">
                 <span className="hidden sm:inline">Analisis Atribut Shapefile: </span>
                 {layers.find((l) => l.id === selectedLayerId)?.nama_layer || 'Semua Layer Aktif'}
               </h4>
             </div>
 
-            <div className="hidden md:flex items-center gap-1.5 bg-[#0A0E1A] border border-[#1E2942] px-2.5 py-0.5 rounded-full text-[10px] shrink-0">
-              <span className="font-semibold text-[#F0F6FC] truncate max-w-[180px]">
+            <div className="hidden md:flex items-center gap-1.5 bg-white border border-slate-200 px-2.5 py-0.5 rounded-full text-[10px] shrink-0">
+              <span className="font-semibold text-slate-900 truncate max-w-[180px]">
                 {activeScope.title}
               </span>
               {selectedFeatureId && (
                 <button
                   type="button"
                   onClick={() => onSelectFeature(null)}
-                  className="ml-1 text-[10px] text-[#00D2FF] hover:underline cursor-pointer"
+                  className="ml-1 text-[10px] text-emerald-600 hover:underline cursor-pointer"
                   title="Batalkan pilihan blok & tampilkan semua afdeling"
                 >
                   (Reset ke Semua)
@@ -350,14 +351,14 @@ export function MonitoringBottomPanel({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <div className="inline-flex rounded-md bg-[#0A0E1A] border border-[#1E2942] p-0.5 text-[11px]">
+            <div className="inline-flex rounded-md bg-white border border-slate-200 p-0.5 text-[11px]">
               <button
                 type="button"
                 onClick={() => setPanelView('chart')}
                 className={`min-h-8 lg:min-h-0 px-2.5 py-1 rounded text-[10px] font-bold transition-all cursor-pointer ${
                   panelView === 'chart'
-                    ? 'bg-[#00D2FF] text-[#0A0E1A] shadow-xs'
-                    : 'text-[#8B9BB4] hover:text-[#F0F6FC]'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
                 <span className="sm:hidden">Grafik</span>
@@ -368,8 +369,8 @@ export function MonitoringBottomPanel({
                 onClick={() => setPanelView('table')}
                 className={`min-h-8 lg:min-h-0 px-2.5 py-1 rounded text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
                   panelView === 'table'
-                    ? 'bg-[#00D2FF] text-[#0A0E1A] shadow-xs'
-                    : 'text-[#8B9BB4] hover:text-[#F0F6FC]'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
                 <IconTable className="w-3 h-3 shrink-0" />
@@ -382,7 +383,7 @@ export function MonitoringBottomPanel({
               <button
                 type="button"
                 onClick={onToggle}
-                className="hidden lg:inline-flex p-1 rounded text-[#8B9BB4] hover:text-[#F0F6FC] hover:bg-[#12192B] transition-colors cursor-pointer"
+                className="hidden lg:inline-flex p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
                 title="Kecilkan Panel Bawah"
                 aria-label="Kecilkan Panel Bawah"
               >
@@ -393,7 +394,7 @@ export function MonitoringBottomPanel({
               <button
                 type="button"
                 onClick={onCloseMobile}
-                className="lg:hidden min-w-9 min-h-9 flex items-center justify-center rounded-lg text-[#8B9BB4] hover:text-[#F0F6FC] hover:bg-[#12192B] transition-colors cursor-pointer"
+                className="lg:hidden min-w-9 min-h-9 flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
                 title="Tutup Panel Analisis"
                 aria-label="Tutup Panel Analisis"
               >
@@ -418,25 +419,25 @@ export function MonitoringBottomPanel({
       ) : (
         /* 4. TAMPILAN TABEL ATRIBUT (Bila Pengguna Memilih Tab Tabel) */
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div className="min-h-9 px-3 sm:px-4 py-1.5 sm:py-0 bg-[#0D1322] border-b border-[#1E2942] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="min-h-9 px-3 sm:px-4 py-1.5 sm:py-0 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="font-bold text-[#F0F6FC] truncate max-w-[180px] sm:max-w-none">
+              <span className="font-bold text-slate-900 truncate max-w-[180px] sm:max-w-none">
                 Layer: {layers.find((l) => l.id === selectedLayerId)?.nama_layer || 'Pilih Layer'}
               </span>
-              <span className="text-[10px] text-[#8B9BB4] font-mono tabular-nums shrink-0">
+              <span className="text-[10px] text-slate-500 font-mono tabular-nums shrink-0">
                 ({totalRecords} baris)
               </span>
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
               <div className="relative w-32 sm:w-36">
-                <IconSearch className="w-3 h-3 text-[#8B9BB4] absolute left-2 top-2 sm:top-1.5 pointer-events-none" />
+                <IconSearch className="w-3 h-3 text-slate-500 absolute left-2 top-2 sm:top-1.5 pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Cari atribut..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full min-h-8 sm:min-h-0 bg-[#0A0E1A] border border-[#1E2942] rounded pl-6 pr-2 py-1 sm:py-0.5 text-[10px] text-[#F0F6FC] placeholder-[#8B9BB4] focus:outline-none focus:border-[#00D2FF]"
+                  className="w-full min-h-8 sm:min-h-0 bg-white border border-slate-200 rounded pl-6 pr-2 py-1 sm:py-0.5 text-[10px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
@@ -444,7 +445,7 @@ export function MonitoringBottomPanel({
                 type="button"
                 onClick={exportCsv}
                 disabled={records.length === 0}
-                className="min-h-8 sm:min-h-0 px-2.5 py-1 sm:py-0.5 rounded text-[10px] font-bold border bg-[#12192B] border-[#1E2942] text-[#00D2FF] hover:bg-[#19233A] transition-colors flex items-center gap-1 cursor-pointer"
+                className="min-h-8 sm:min-h-0 px-2.5 py-1 sm:py-0.5 rounded text-[10px] font-bold border bg-slate-50 border-slate-200 text-emerald-600 hover:bg-slate-100 transition-colors flex items-center gap-1 cursor-pointer"
               >
                 <IconDownload className="w-3 h-3" />
                 <span>CSV</span>
@@ -476,12 +477,12 @@ export function MonitoringBottomPanel({
                           onFeatureDeleted(selectedFeatureId, selectedLayerId);
                         }
                       } else {
-                        const err = await res.json();
-                        alert(err.message || 'Gagal menghapus lahan.');
+                        const err = await res.json().catch(() => null);
+                        setActionFeedback(err?.message || 'Gagal menghapus lahan.');
                       }
                     } catch (err) {
                       console.error('Delete error:', err);
-                      alert('Gagal menghubungi server.');
+                      setActionFeedback('Gagal menghubungi server.');
                     }
                   }}
                   className="px-2.5 py-0.5 rounded text-[10px] font-bold border border-rose-800 bg-rose-950/70 text-rose-300 hover:bg-rose-900 transition-colors flex items-center gap-1 cursor-pointer"
@@ -506,14 +507,31 @@ export function MonitoringBottomPanel({
             </div>
           </div>
 
-          <div className="flex-1 overflow-auto bg-[#0A0E1A]">
+          {actionFeedback && (
+            <div
+              role="alert"
+              className="px-4 py-2 bg-rose-50 border-b border-rose-200 text-xs text-rose-700 flex items-center justify-between"
+            >
+              <span>{actionFeedback}</span>
+              <button
+                type="button"
+                onClick={() => setActionFeedback(null)}
+                className="text-rose-500 hover:text-rose-800 p-0.5 cursor-pointer"
+                aria-label="Tutup pesan"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          <div className="flex-1 overflow-auto bg-white">
             {records.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#566680] italic">
+              <div className="p-8 text-center text-xs text-slate-500 italic">
                 {loading ? 'Memuat data atribut...' : 'Tidak ada data atribut pada layer ini.'}
               </div>
             ) : (
               <table className="w-full text-left text-[11px] border-collapse font-sans">
-                <thead className="bg-[#0D1322] sticky top-0 z-10 text-[#8B9BB4] font-semibold border-b border-[#1E2942] text-[10px] uppercase">
+                <thead className="bg-white sticky top-0 z-10 text-slate-500 font-semibold border-b border-slate-200 text-[10px] uppercase">
                   <tr>
                     <th className="py-1.5 px-3 w-8">#</th>
                     {columns
@@ -525,7 +543,7 @@ export function MonitoringBottomPanel({
                       ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#1E2942]/60 font-mono text-[10px] tabular-nums">
+                <tbody className="divide-y divide-slate-200 font-mono text-[10px] tabular-nums">
                   {records.map((r, idx) => {
                     const isSelected = r.id === selectedFeatureId;
                     return (
@@ -539,17 +557,17 @@ export function MonitoringBottomPanel({
                         }}
                         className={`cursor-pointer transition-colors ${
                           isSelected
-                            ? 'bg-[#132238] text-[#00D2FF] font-bold'
+                            ? 'bg-emerald-50 text-emerald-600 font-bold'
                             : idx % 2 === 0
-                            ? 'bg-[#0A0E1A] hover:bg-[#19233A]'
-                            : 'bg-[#12192B]/50 hover:bg-[#19233A]'
+                            ? 'bg-white hover:bg-slate-100'
+                            : 'bg-slate-50/50 hover:bg-slate-100'
                         }`}
                       >
-                        <td className="py-1.5 px-3 text-[#566680] font-sans">{idx + 1}</td>
+                        <td className="py-1.5 px-3 text-slate-500 font-sans">{idx + 1}</td>
                         {columns
                           .filter((c) => !c.startsWith('_'))
                           .map((col) => (
-                            <td key={col} className="py-1.5 px-3 whitespace-nowrap text-[#F0F6FC]">
+                            <td key={col} className="py-1.5 px-3 whitespace-nowrap text-slate-900">
                               {String(r[col] ?? '-')}
                             </td>
                           ))}

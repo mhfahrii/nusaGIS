@@ -57,39 +57,44 @@ export const RISK_TIER_META: Record<
     color: string;
     bgHex: string;
     rangeText: string;
+    rangeDetail?: string;
   }
 > = {
   normal: {
-    label: 'Normal (Optimal)',
+    label: 'Normal: kondisi baik',
     shortLabel: 'Normal',
     badge: 'Normal',
     color: '#10B981',
     bgHex: '#064E3B',
-    rangeText: 'Normal (≥ 0.75 / ≥ 85%)',
+    rangeText: 'Normal',
+    rangeDetail: 'Vegetasi & capaian dalam batas aman',
   },
   moderate: {
-    label: 'Moderate (Waspada)',
-    shortLabel: 'Moderate',
-    badge: 'Moderate',
+    label: 'Sedang: perlu dipantau',
+    shortLabel: 'Sedang',
+    badge: 'Sedang',
     color: '#EAB308',
     bgHex: '#713F12',
-    rangeText: 'Moderate (0.65 – 0.74 / 70–84%)',
+    rangeText: 'Sedang',
+    rangeDetail: 'Perlu perhatian rutin di lapangan',
   },
   high: {
-    label: 'High Risk (Perhatian)',
-    shortLabel: 'High',
-    badge: 'High Risk',
+    label: 'Tinggi: risiko produksi',
+    shortLabel: 'Tinggi',
+    badge: 'Tinggi',
     color: '#F97316',
     bgHex: '#7C2D12',
-    rangeText: 'High (0.55 – 0.64 / 55–69%)',
+    rangeText: 'Tinggi',
+    rangeDetail: 'Segera evaluasi tindakan perbaikan',
   },
   critical: {
-    label: 'Critical (Kritis)',
-    shortLabel: 'Critical',
-    badge: 'Critical',
+    label: 'Kritis: intervensi segera',
+    shortLabel: 'Kritis',
+    badge: 'Kritis',
     color: '#EF4444',
     bgHex: '#7F1D1D',
-    rangeText: 'Critical (< 0.55 / < 55%)',
+    rangeText: 'Kritis',
+    rangeDetail: 'Prioritas penanganan tertinggi',
   },
 };
 

@@ -48,7 +48,7 @@ interface ShapefileInsightPanelProps {
   dataRevision?: number;
 }
 
-const STATUS_COLORS = ['#00D2FF', '#10B981', '#F59E0B', '#A78BFA', '#F472B6', '#38BDF8'];
+const STATUS_COLORS = ['#10b981', '#10B981', '#F59E0B', '#A78BFA', '#F472B6', '#38BDF8'];
 
 function geometryBbox(geom: GeoJSON.Geometry | null): [number, number, number, number] | null {
   if (!geom) return null;
@@ -330,21 +330,21 @@ export function ShapefileInsightPanel({
     return (
       <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 p-3 min-h-0 overflow-y-auto">
         {/* Kiri: Profil Konsesi Batas Luar */}
-        <div className="md:col-span-5 bg-gradient-to-br from-[#0E3A5D]/80 to-[#12192B] border border-[#00B4D8]/60 rounded-xl p-3.5 flex flex-col justify-between">
+        <div className="md:col-span-5 bg-bg-surface border border-(--map-chrome-border) rounded-xl p-3.5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="px-2 py-0.5 rounded text-[9.5px] font-bold uppercase tracking-wider bg-[#00D2FF]/15 text-[#00D2FF] border border-[#00D2FF]/40">
-                Batas Konsesi Kebun (Outer Perimeter)
+              <span className="text-xs font-semibold text-(--map-text)">
+                Batas konsesi kebun
               </span>
               <button
                 type="button"
                 onClick={() => selectBlok(r)}
-                className="text-[10px] text-[#00D2FF] hover:underline font-semibold cursor-pointer"
+                className="text-[10px] text-emerald-600 hover:underline font-semibold cursor-pointer"
               >
-                Zoom ke Batas →
+                Zoom ke batas
               </button>
             </div>
-            <h4 className="text-base font-black text-white leading-tight">{r.name}</h4>
+            <h4 className="text-base font-black text-slate-900 leading-tight">{r.name}</h4>
             <p className="text-[10.5px] text-[#94A3B8] mt-1 leading-relaxed">
               Layer ini berisi poligon batas terluar konsesi kebun (bukan petakan blok). Sistem mengekstrak luas total, panjang perimeter, potensi areal efektif tanam, serta estimasi produksi tahunan.
             </p>
@@ -353,7 +353,7 @@ export function ShapefileInsightPanel({
           <div className="grid grid-cols-3 gap-2 pt-2.5 mt-2 border-t border-[#00B4D8]/30">
             <div>
               <div className="text-[9.5px] text-[#7DD3FC]">Luas Konsesi</div>
-              <div className="text-sm sm:text-base font-black text-white font-mono tabular-nums">
+              <div className="text-sm sm:text-base font-black text-slate-900 font-mono tabular-nums">
                 {fmt(r.luasUkur)} Ha
               </div>
               <div className="text-[9px] text-[#94A3B8] font-mono truncate">
@@ -362,7 +362,7 @@ export function ShapefileInsightPanel({
             </div>
             <div>
               <div className="text-[9.5px] text-[#7DD3FC]">Keliling Batas</div>
-              <div className="text-sm sm:text-base font-black text-[#00D2FF] font-mono tabular-nums">
+              <div className="text-sm sm:text-base font-black text-emerald-600 font-mono tabular-nums">
                 {fmt(r.kelilingKm)} km
               </div>
               <div className="text-[9px] text-[#94A3B8] font-mono truncate">
@@ -371,7 +371,7 @@ export function ShapefileInsightPanel({
             </div>
             <div>
               <div className="text-[9.5px] text-[#7DD3FC]">Areal Efektif</div>
-              <div className="text-sm sm:text-base font-black text-[#10B981] font-mono tabular-nums">
+              <div className="text-sm sm:text-base font-black text-status-success font-mono tabular-nums">
                 {fmt(efektifHa)} Ha
               </div>
               <div className="text-[9px] text-[#6EE7B7] truncate">~85% Potensi</div>
@@ -429,14 +429,14 @@ export function ShapefileInsightPanel({
   const renderBody = () => {
     if (loading) {
       return (
-        <div className="flex-1 flex items-center justify-center text-xs text-[#8B9BB4]">
+        <div className="flex-1 flex items-center justify-center text-xs text-slate-500">
           Memuat dan mengekstrak atribut layer dari PostGIS…
         </div>
       );
     }
     if (records.length === 0) {
       return (
-        <div className="flex-1 flex items-center justify-center text-xs text-[#566680] text-center px-6">
+        <div className="flex-1 flex items-center justify-center text-xs text-slate-500 text-center px-6">
           Belum ada layer poligon yang aktif pada filter ini. Unggah shapefile atau ubah filter untuk melihat analisis atributnya.
         </div>
       );
@@ -453,19 +453,19 @@ export function ShapefileInsightPanel({
 
       return (
         <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 p-3 min-h-0 overflow-y-auto md:overflow-hidden">
-          <div className="md:col-span-8 bg-[#12192B] border border-[#1E2942] rounded-xl p-2.5 flex flex-col min-h-[190px] md:min-h-0">
+          <div className="md:col-span-8 bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-col min-h-47.5 md:min-h-0">
             <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] px-1 mb-1">
-              <span className="font-bold text-[#F0F6FC]">
+              <span className="font-bold text-slate-900">
                 Luas per Blok ({records.length} poligon)
               </span>
               <div className="flex items-center gap-3 text-[10px]">
-                <span className="flex items-center gap-1 text-[#8B9BB4]">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-[#00D2FF]" />
+                <span className="flex items-center gap-1 text-slate-500">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600" />
                   Luas Ukur GIS
                 </span>
                 {summary.hasBaku && (
-                  <span className="flex items-center gap-1 text-[#8B9BB4]">
-                    <span className="w-2.5 h-2.5 rounded-sm bg-[#F59E0B]" />
+                  <span className="flex items-center gap-1 text-slate-500">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-status-warning" />
                     Luas Baku Dokumen
                   </span>
                 )}
@@ -493,7 +493,7 @@ export function ShapefileInsightPanel({
                         x={mL - 6}
                         y={y + 3}
                         textAnchor="end"
-                        fill="#8B9BB4"
+                        fill="#64748b"
                         fontSize="9"
                         fontFamily="ui-monospace, monospace"
                       >
@@ -532,7 +532,7 @@ export function ShapefileInsightPanel({
                         width={barW}
                         height={hU}
                         rx={2}
-                        fill="#00D2FF"
+                        fill="#10b981"
                         opacity={isSel ? 1 : 0.85}
                         stroke={isSel ? '#FFFFFF' : 'none'}
                       />
@@ -563,7 +563,7 @@ export function ShapefileInsightPanel({
                         x={cx}
                         y={zeroY + 12}
                         textAnchor="middle"
-                        fill={isSel ? '#00D2FF' : '#8B9BB4'}
+                        fill={isSel ? '#10b981' : '#64748b'}
                         fontSize={denseMode ? '7' : '8.5'}
                         fontWeight={isSel ? 700 : 400}
                       >
@@ -578,28 +578,28 @@ export function ShapefileInsightPanel({
                   const r = records.find((x) => x.id === hoverId);
                   if (!r) return null;
                   return (
-                    <div className="absolute top-0 right-1 bg-[#0D1322] border border-[#00D2FF] rounded-md px-2.5 py-1.5 text-[10px] space-y-0.5 pointer-events-none shadow-xl z-10">
-                      <div className="font-bold text-[#F0F6FC] flex items-center gap-1.5">
+                    <div className="absolute top-0 right-1 bg-white border border-emerald-300 rounded-md px-2.5 py-1.5 text-[10px] space-y-0.5 pointer-events-none shadow-xl z-10">
+                      <div className="font-bold text-slate-900 flex items-center gap-1.5">
                         <span>{r.name}</span>
-                        <span className="text-[9px] text-[#8B9BB4] font-normal">
+                        <span className="text-[9px] text-slate-500 font-normal">
                           · {r.afdelingGroup}
                         </span>
                       </div>
-                      <div className="text-[#00D2FF] tabular-nums">
+                      <div className="text-emerald-600 tabular-nums">
                         Luas ukur: {fmt(r.luasUkur)} Ha
                       </div>
                       {r.luasBaku !== null && (
-                        <div className="text-[#F59E0B] tabular-nums">
+                        <div className="text-status-warning tabular-nums">
                           Luas baku: {fmt(r.luasBaku)} Ha{' '}
                           {r.selisihPct !== null
                             ? `(${r.selisihPct >= 0 ? '+' : ''}${fmt(r.selisihPct, 1)}%)`
                             : ''}
                         </div>
                       )}
-                      <div className="text-[#10B981] tabular-nums">
+                      <div className="text-status-success tabular-nums">
                         Est. panen: {fmt(r.estimasiPanenTon, 1)} {r.commodity.yieldUnit}
                       </div>
-                      <div className="text-[#566680]">Klik untuk zoom ke blok</div>
+                      <div className="text-slate-500">Klik untuk zoom ke blok</div>
                     </div>
                   );
                 })()}
@@ -655,12 +655,12 @@ export function ShapefileInsightPanel({
       const maxAfdLuas = Math.max(...summary.afdelingGroups.map((g) => g.luasUkur), 1);
       return (
         <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 p-3 min-h-0 overflow-y-auto md:overflow-hidden">
-          <div className="md:col-span-5 bg-[#12192B] border border-[#1E2942] rounded-xl p-3 flex flex-col gap-2.5 md:overflow-y-auto">
+          <div className="md:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col gap-2.5 md:overflow-y-auto">
             <div className="flex items-center justify-between text-[11px]">
-              <span className="font-bold text-[#F0F6FC]">
+              <span className="font-bold text-slate-900">
                 Rekap Luas &amp; Produksi per Afdeling
               </span>
-              <span className="text-[9.5px] font-mono text-[#00D2FF]">
+              <span className="text-[9.5px] font-mono text-emerald-600">
                 {summary.afdelingGroups.length} Klaster
               </span>
             </div>
@@ -671,7 +671,7 @@ export function ShapefileInsightPanel({
                 return (
                   <div key={g.name} className="space-y-1">
                     <div className="flex items-center justify-between text-[10.5px]">
-                      <span className="flex items-center gap-1.5 font-semibold text-[#F0F6FC]">
+                      <span className="flex items-center gap-1.5 font-semibold text-slate-900">
                         <span
                           className="w-2.5 h-2.5 rounded-sm shrink-0"
                           style={{ background: g.color }}
@@ -682,12 +682,12 @@ export function ShapefileInsightPanel({
                         </span>
                       </span>
                       <span className="font-mono tabular-nums text-[10px]">
-                        <span className="font-bold text-[#F0F6FC]">{fmt(g.luasUkur)} Ha</span>
-                        <span className="text-[#8B9BB4]"> · {fmt(pct, 1)}%</span>
-                        <span className="text-[#10B981]"> · {fmt(g.panen, 0)} T</span>
+                        <span className="font-bold text-slate-900">{fmt(g.luasUkur)} Ha</span>
+                        <span className="text-slate-500"> · {fmt(pct, 1)}%</span>
+                        <span className="text-status-success"> · {fmt(g.panen, 0)} T</span>
                       </span>
                     </div>
-                    <div className="h-2 bg-[#0A0E1A] rounded-full overflow-hidden border border-[#1E2942]">
+                    <div className="h-2 bg-white rounded-full overflow-hidden border border-slate-200">
                       <div
                         className="h-full rounded-full transition-all"
                         style={{ width: `${barPct}%`, background: g.color }}
@@ -707,12 +707,12 @@ export function ShapefileInsightPanel({
             {summary.afdelingGroups.map((g) => (
               <div
                 key={g.name}
-                className="bg-[#12192B] border border-[#1E2942] rounded-xl p-2.5"
+                className="bg-slate-50 border border-slate-200 rounded-xl p-2.5"
                 style={{ borderTopColor: g.color, borderTopWidth: 2 }}
               >
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[11px] font-bold text-[#F0F6FC] truncate">{g.name}</span>
-                  <span className="text-[9.5px] font-mono text-[#10B981] tabular-nums">
+                  <span className="text-[11px] font-bold text-slate-900 truncate">{g.name}</span>
+                  <span className="text-[9.5px] font-mono text-status-success tabular-nums">
                     Est. {fmt(g.panen, 1)} T
                   </span>
                 </div>
@@ -724,10 +724,10 @@ export function ShapefileInsightPanel({
                       onClick={() => selectBlok(r)}
                       className={`px-1.5 py-0.5 rounded text-[10px] border transition-colors cursor-pointer tabular-nums ${
                         r.id === selectedFeatureId
-                          ? 'bg-[#0E3A5D] border-[#00D2FF] text-[#00D2FF]'
-                          : 'bg-[#0A0E1A] border-[#1E2942] text-[#8B9BB4] hover:text-[#F0F6FC] hover:border-[#2C3B59]'
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-600'
+                          : 'bg-white border-slate-200 text-slate-500 hover:text-slate-900 hover:border-[#2C3B59]'
                       }`}
-                      title={`${r.name} · ${fmt(r.luasUkur)} Ha — klik untuk zoom`}
+                      title={`${r.name} · ${fmt(r.luasUkur)} Ha. Klik untuk zoom.`}
                     >
                       {r.shortName} · {fmt(r.luasUkur)} Ha
                     </button>
@@ -743,11 +743,11 @@ export function ShapefileInsightPanel({
     if (tab === 'status') {
       return (
         <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 p-3 min-h-0 overflow-y-auto md:overflow-hidden">
-          <div className="md:col-span-5 bg-[#12192B] border border-[#1E2942] rounded-xl p-3 flex flex-col gap-3 md:overflow-y-auto">
-            <span className="text-[11px] font-bold text-[#F0F6FC]">
+          <div className="md:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col gap-3 md:overflow-y-auto">
+            <span className="text-[11px] font-bold text-slate-900">
               Komposisi Luas per Status Areal
             </span>
-            <div className="h-5 w-full rounded-md overflow-hidden flex border border-[#1E2942]">
+            <div className="h-5 w-full rounded-md overflow-hidden flex border border-slate-200">
               {summary.statusGroups.map((g) => (
                 <div
                   key={g.status}
@@ -769,10 +769,10 @@ export function ShapefileInsightPanel({
                         className="w-2.5 h-2.5 rounded-sm shrink-0"
                         style={{ background: g.color }}
                       />
-                      <span className="text-[#F0F6FC] font-semibold truncate">{g.status}</span>
+                      <span className="text-slate-900 font-semibold truncate">{g.status}</span>
                     </span>
-                    <span className="font-mono tabular-nums text-[#8B9BB4] shrink-0">
-                      <span className="text-[#F0F6FC] font-bold">{fmt(g.luas)} Ha</span> ·{' '}
+                    <span className="font-mono tabular-nums text-slate-500 shrink-0">
+                      <span className="text-slate-900 font-bold">{fmt(g.luas)} Ha</span> ·{' '}
                       {fmt(pct, 1)}% · {g.items.length} blok
                     </span>
                   </div>
@@ -789,11 +789,11 @@ export function ShapefileInsightPanel({
             {summary.statusGroups.map((g) => (
               <div
                 key={g.status}
-                className="bg-[#12192B] border border-[#1E2942] rounded-xl p-2.5"
+                className="bg-slate-50 border border-slate-200 rounded-xl p-2.5"
                 style={{ borderTopColor: g.color, borderTopWidth: 2 }}
               >
                 <div
-                  className="text-[11px] font-bold text-[#F0F6FC] mb-1.5 truncate"
+                  className="text-[11px] font-bold text-slate-900 mb-1.5 truncate"
                   title={g.status}
                 >
                   {g.status}
@@ -806,10 +806,10 @@ export function ShapefileInsightPanel({
                       onClick={() => selectBlok(r)}
                       className={`px-1.5 py-0.5 rounded text-[10px] border transition-colors cursor-pointer tabular-nums ${
                         r.id === selectedFeatureId
-                          ? 'bg-[#0E3A5D] border-[#00D2FF] text-[#00D2FF]'
-                          : 'bg-[#0A0E1A] border-[#1E2942] text-[#8B9BB4] hover:text-[#F0F6FC] hover:border-[#2C3B59]'
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-600'
+                          : 'bg-white border-slate-200 text-slate-500 hover:text-slate-900 hover:border-[#2C3B59]'
                       }`}
-                      title={`${r.name} — klik untuk zoom`}
+                      title={`${r.name}. Klik untuk zoom.`}
                     >
                       {r.shortName} · {fmt(r.luasUkur)} Ha
                     </button>
@@ -826,11 +826,11 @@ export function ShapefileInsightPanel({
     return (
       <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 p-3 min-h-0 overflow-y-auto md:overflow-hidden">
         <div className="md:col-span-4 flex flex-col gap-2 md:overflow-y-auto">
-          <div className="bg-gradient-to-br from-[#0F241F] to-[#0E3A5D]/70 border border-[#10B981]/50 rounded-xl p-2.5">
+          <div className="bg-linear-to-br from-[#0F241F] to-[#0E3A5D]/70 border border-status-success/50 rounded-xl p-2.5">
             <div className="text-[10px] text-[#6EE7B7] font-semibold">
               Proyeksi Total Produksi ({summary.primaryCommodity?.shortLabel || 'Kebun'})
             </div>
-            <div className="text-lg font-black text-white font-mono tabular-nums mt-0.5">
+            <div className="text-lg font-black text-slate-900 font-mono tabular-nums mt-0.5">
               {fmt(summary.totalPanen, 1)}{' '}
               <span className="text-[10px] font-semibold text-[#6EE7B7]">
                 {summary.primaryCommodity?.yieldUnit}
@@ -839,35 +839,35 @@ export function ShapefileInsightPanel({
             {summary.hasOlahan && summary.primaryCommodity?.processedUnit && (
               <div className="text-[10px] text-[#7DD3FC] font-mono tabular-nums mt-0.5">
                 {summary.primaryCommodity.processedLabel}:{' '}
-                <strong className="text-[#00D2FF]">
+                <strong className="text-emerald-600">
                   {fmt(summary.totalOlahan, 2)} {summary.primaryCommodity.processedUnit}
                 </strong>
               </div>
             )}
             {summary.planted.length > 0 && (
-              <div className="mt-1.5 pt-1.5 border-t border-[#10B981]/20 space-y-0.5">
+              <div className="mt-1.5 pt-1.5 border-t border-status-success/20 space-y-0.5">
                 {summary.planted.slice(0, 3).map((r) => (
-                  <div key={r.id} className="text-[10px] text-[#F0F6FC]">
-                    {r.name}: <span className="text-[#00D2FF] font-bold">{r.varietas || '—'}</span>
+                  <div key={r.id} className="text-[10px] text-slate-900">
+                    {r.name}: <span className="text-emerald-600 font-bold">{r.varietas || '-'}</span>
                     {r.mt && <> · MT {formatMasaTanam(r.mt)}</>}
                   </div>
                 ))}
               </div>
             )}
           </div>
-          <div className="bg-[#12192B] border border-[#1E2942] rounded-xl p-2.5 space-y-1.5">
-            <div className="text-[10px] font-bold text-[#8B9BB4]">Kelengkapan Ekstraksi Atribut</div>
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+            <div className="text-[10px] font-bold text-slate-500">Kelengkapan Ekstraksi Atribut</div>
             {summary.fields.map((f) => {
               const pct = records.length ? (f.filled / records.length) * 100 : 0;
               return (
                 <div key={f.label} className="text-[10px]">
-                  <div className="flex justify-between text-[#8B9BB4]">
+                  <div className="flex justify-between text-slate-500">
                     <span>{f.label}</span>
-                    <span className="tabular-nums text-[#F0F6FC]">
+                    <span className="tabular-nums text-slate-900">
                       {f.filled}/{records.length}
                     </span>
                   </div>
-                  <div className="h-1 bg-[#0A0E1A] rounded mt-0.5">
+                  <div className="h-1 bg-white rounded mt-0.5">
                     <div
                       className="h-1 rounded"
                       style={{
@@ -882,9 +882,9 @@ export function ShapefileInsightPanel({
           </div>
         </div>
 
-        <div className="md:col-span-8 bg-[#12192B] border border-[#1E2942] rounded-xl overflow-x-auto md:overflow-auto min-h-[160px] md:min-h-0">
+        <div className="md:col-span-8 bg-slate-50 border border-slate-200 rounded-xl overflow-x-auto md:overflow-auto min-h-40 md:min-h-0">
           <table className="w-full text-[10.5px]">
-            <thead className="sticky top-0 bg-[#0D1322] text-[#8B9BB4]">
+            <thead className="sticky top-0 bg-white text-slate-500">
               <tr>
                 {[
                   'Blok',
@@ -896,7 +896,7 @@ export function ShapefileInsightPanel({
                 ].map((h) => (
                   <th
                     key={h}
-                    className="text-left font-semibold px-2.5 py-1.5 border-b border-[#1E2942] whitespace-nowrap"
+                    className="text-left font-semibold px-2.5 py-1.5 border-b border-slate-200 whitespace-nowrap"
                   >
                     {h}
                   </th>
@@ -908,11 +908,11 @@ export function ShapefileInsightPanel({
                 <tr
                   key={`${r.layerId}-${r.id}`}
                   onClick={() => selectBlok(r)}
-                  className={`cursor-pointer border-b border-[#1E2942]/50 ${
-                    r.id === selectedFeatureId ? 'bg-[#0E3A5D]' : 'hover:bg-[#19233A]'
+                  className={`cursor-pointer border-b border-slate-200/50 ${
+                    r.id === selectedFeatureId ? 'bg-emerald-50' : 'hover:bg-slate-100'
                   }`}
                 >
-                  <td className="px-2.5 py-1 text-[#F0F6FC] font-semibold whitespace-nowrap">
+                  <td className="px-2.5 py-1 text-slate-900 font-semibold whitespace-nowrap">
                     {r.name}
                   </td>
                   <td className="px-2.5 py-1 whitespace-nowrap">
@@ -929,15 +929,15 @@ export function ShapefileInsightPanel({
                   </td>
                   <td className="px-2.5 py-1 whitespace-nowrap">
                     {r.varietas ? (
-                      <span className="text-[#00D2FF] font-bold">
+                      <span className="text-emerald-600 font-bold">
                         {r.varietas}
                         {r.mt ? ` · MT ${r.mt}` : ''}
                       </span>
                     ) : (
-                      <span className="text-[#8B9BB4]">{r.tanaman}</span>
+                      <span className="text-slate-500">{r.tanaman}</span>
                     )}
                   </td>
-                  <td className="px-2.5 py-1 tabular-nums font-mono text-[#F0F6FC] whitespace-nowrap">
+                  <td className="px-2.5 py-1 tabular-nums font-mono text-slate-900 whitespace-nowrap">
                     {fmt(r.luasUkur)} Ha
                   </td>
                   <td className="px-2.5 py-1 tabular-nums font-mono whitespace-nowrap">
@@ -948,10 +948,10 @@ export function ShapefileInsightPanel({
                           <span
                             className={`ml-1 text-[9.5px] font-bold ${
                               r.auditStatus === 'sesuai'
-                                ? 'text-[#10B981]'
+                                ? 'text-status-success'
                                 : r.auditStatus === 'lebih'
-                                ? 'text-[#00D2FF]'
-                                : 'text-[#F59E0B]'
+                                ? 'text-emerald-600'
+                                : 'text-status-warning'
                             }`}
                           >
                             ({r.selisihPct >= 0 ? '+' : ''}
@@ -960,10 +960,10 @@ export function ShapefileInsightPanel({
                         )}
                       </span>
                     ) : (
-                      <span className="text-[#566680]">—</span>
+                      <span className="text-slate-500">-</span>
                     )}
                   </td>
-                  <td className="px-2.5 py-1 tabular-nums font-mono text-[#10B981] font-bold whitespace-nowrap">
+                  <td className="px-2.5 py-1 tabular-nums font-mono text-status-success font-bold whitespace-nowrap">
                     {fmt(r.estimasiPanenTon, 1)} T
                   </td>
                 </tr>
@@ -979,7 +979,7 @@ export function ShapefileInsightPanel({
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       {renderBody()}
       {!isSingleBoundary && (
-        <div className="min-h-10 lg:h-9 px-3 sm:px-4 py-1 lg:py-0 bg-[#0D1322] border-t border-[#1E2942] flex items-center justify-between shrink-0 overflow-x-auto">
+        <div className="min-h-10 lg:h-9 px-3 sm:px-4 py-1 lg:py-0 bg-white border-t border-slate-200 flex items-center justify-between shrink-0 overflow-x-auto">
           <div className="flex items-center gap-1.5">
             {tabs.map((t) => (
               <button
@@ -988,15 +988,15 @@ export function ShapefileInsightPanel({
                 onClick={() => setTab(t.id)}
                 className={`min-h-8 lg:min-h-0 px-3 py-1 rounded text-[11px] font-medium transition-all whitespace-nowrap cursor-pointer ${
                   tab === t.id
-                    ? 'bg-[#132238] border border-[#00D2FF] text-[#00D2FF] font-bold'
-                    : 'text-[#8B9BB4] hover:text-[#F0F6FC] hover:bg-[#12192B]'
+                    ? 'bg-emerald-50 border border-emerald-300 text-emerald-600 font-bold'
+                    : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
                 {t.label}
               </button>
             ))}
           </div>
-          <div className="text-[10px] text-[#8B9BB4] font-mono hidden lg:block">
+          <div className="text-[10px] text-slate-500 font-mono hidden lg:block">
             Ekstraksi Multi-Kolom · {records.length} poligon · {fmt(summary.totalUkur)} Ha · Est.{' '}
             {fmt(summary.totalPanen, 0)} Ton
           </div>
@@ -1023,22 +1023,22 @@ function StatCard({
     <div
       className={`rounded-xl p-2 border ${
         accent
-          ? 'bg-[#0E3A5D] border-[#00B4D8]'
+          ? 'bg-emerald-50 border-[#00B4D8]'
           : emerald
-          ? 'bg-[#0F241F] border-[#10B981]/50'
-          : 'bg-[#12192B] border-[#1E2942]'
+          ? 'bg-[#0F241F] border-status-success/50'
+          : 'bg-slate-50 border-slate-200'
       }`}
     >
       <div
         className={`text-[9.5px] font-semibold ${
-          accent ? 'text-[#7DD3FC]' : emerald ? 'text-[#6EE7B7]' : 'text-[#8B9BB4]'
+          accent ? 'text-[#7DD3FC]' : emerald ? 'text-[#6EE7B7]' : 'text-slate-500'
         }`}
       >
         {label}
       </div>
       <div
         className={`text-sm font-black tabular-nums leading-tight ${
-          emerald ? 'text-[#10B981]' : 'text-[#F0F6FC]'
+          emerald ? 'text-status-success' : 'text-slate-900'
         }`}
       >
         {value}

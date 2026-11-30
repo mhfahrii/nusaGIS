@@ -127,20 +127,20 @@ function SearchResultRow({
     <button
       type="button"
       onClick={() => onSelect(loc)}
-      className="w-full text-left px-3 py-2 hover:bg-[#19233A] transition-colors flex items-start justify-between gap-2 cursor-pointer group border-b border-[#1E2942]/50 last:border-b-0"
+      className="w-full text-left px-3 py-2 hover:bg-slate-100 transition-colors flex items-start justify-between gap-2 cursor-pointer group border-b border-(--map-chrome-border)/50 last:border-b-0"
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: accent }} />
-          <span className="text-xs font-semibold text-[#F0F6FC] group-hover:text-[#00D2FF] truncate transition-colors">
+          <span className="text-xs font-semibold text-(--map-text) group-hover:text-emerald-400 truncate transition-colors">
             {loc.name}
           </span>
         </div>
         {loc.description && (
-          <div className="text-[10.5px] text-[#8B9BB4] pl-3 truncate leading-tight mt-0.5">{loc.description}</div>
+          <div className="text-[10.5px] text-(--map-text-muted) pl-3 truncate leading-tight mt-0.5">{loc.description}</div>
         )}
       </div>
-      <span className="shrink-0 text-[9px] font-semibold text-[#8B9BB4] bg-[#12192B] border border-[#1E2942] px-1.5 py-0.5 rounded">
+      <span className="shrink-0 text-[9px] font-semibold text-(--map-text-muted) bg-(--map-chrome-elevated) border border-(--map-chrome-border) px-1.5 py-0.5 rounded">
         {loc.badge}
       </span>
     </button>
@@ -224,19 +224,13 @@ export function MonitoringMap({
   const [isBasemapMenuOpen, setIsBasemapMenuOpen] = useState(false);
   const [isLayersPanelOpen, setIsLayersPanelOpen] = useState(false);
   // Default Labels OFF agar peta bersih dan tidak penuh sesak bagi pemula
-  const [showLabels, setShowLabels] = useState(false);
+  const [showLabels, setShowLabels] = useState(true);
   const [isOutlineOnly, setIsOutlineOnly] = useState(false);
   // ArcGIS Thematic Symbology: Mode Pewarnaan Layer ('default' vs 'rkap') - Default 'rkap' agar tematik status langsung aktif
   const [symbologyMode, setSymbologyMode] = useState<'default' | 'rkap'>('rkap');
   // Legenda Risiko Produksi 4 Warna (Bisa Dibuka-Tutup & Diklik untuk Filter Warna Risiko)
-  const [isLegendCollapsed, setIsLegendCollapsed] = useState<boolean>(false);
+  const [isLegendCollapsed, setIsLegendCollapsed] = useState<boolean>(true);
   const [selectedRiskFilter, setSelectedRiskFilter] = useState<RiskTier | 'all'>('all');
-  const [riskCounts, setRiskCounts] = useState<Record<RiskTier, number>>({
-    normal: 0,
-    moderate: 0,
-    high: 0,
-    critical: 0,
-  });
   const [mapReady, setMapReady] = useState(false);
   const [loadingLayers, setLoadingLayers] = useState(false);
   const [inspectingPixel, setInspectingPixel] = useState(false);
@@ -369,9 +363,9 @@ export function MonitoringMap({
             [n, e],
           ],
           {
-            padding: [50, 50],
-            maxZoom: 17,
-            duration: 0.9,
+            padding: [36, 36],
+            maxZoom: 15,
+            duration: 0.85,
             easeLinearity: 0.25,
           }
         );
@@ -382,8 +376,8 @@ export function MonitoringMap({
             [n, e],
           ],
           {
-            padding: [50, 50],
-            maxZoom: 17,
+            padding: [36, 36],
+            maxZoom: 15,
             animate: true,
           }
         );
@@ -392,6 +386,17 @@ export function MonitoringMap({
       console.warn('Leaflet fitBounds warning:', err);
     }
   }, []);
+
+  const buildPopupElementRef = useRef<
+    (
+      map: LType.Map,
+      featureBounds: LType.LatLngBounds | null,
+      clickLatLng: LType.LatLng,
+      properties: Record<string, unknown>,
+      layer: LayerPeta,
+      featId: number
+    ) => HTMLElement
+  >(() => document.createElement('div'));
 
   // Helper: Membangun kartu popup fitur VEKTOR standar ArcGIS Pro / ArcGIS Enterprise
   const buildPopupElement = useCallback(
@@ -605,7 +610,7 @@ export function MonitoringMap({
             <span style="font-size: 10px; font-weight: 900; color: ${
               diag.tier === 'critical' ? '#fca5a5' : '#fdba74'
             }; text-transform: uppercase; letter-spacing: 0.04em;">
-              ⚠️ Diagnosis Masalah Blok (${diag.tier === 'critical' ? 'CRITICAL - MERAH' : 'HIGH RISK - ORANYE'})
+              Diagnosis masalah blok (${diag.tier === 'critical' ? 'kritis' : 'tinggi'})
             </span>
             <span style="font-size: 9.5px; font-weight: 800; color: #ffffff; background: ${diag.color}; padding: 1px 6px; border-radius: 4px; font-family: ui-monospace, monospace;">
               ${diag.perubahanProduksiPct}% vs Target
@@ -656,7 +661,7 @@ export function MonitoringMap({
       let varianceBadge = '';
       if (selisihHa !== null && selisihPct !== null) {
         const isOptimal = Math.abs(selisihPct) <= 3.0;
-        const varColor = isOptimal ? '#10B981' : selisihHa > 0 ? '#00D2FF' : '#F59E0B';
+        const varColor = isOptimal ? '#10B981' : selisihHa > 0 ? '#38bdf8' : '#F59E0B';
         const sign = selisihHa > 0 ? '+' : '';
         varianceBadge = `
           <div style="margin-top: 6px; padding: 4px 8px; background: ${varColor}15; border: 1px solid ${varColor}40; border-radius: 6px; display: flex; align-items: center; justify-content: space-between; font-size: 10px;">
@@ -940,7 +945,7 @@ export function MonitoringMap({
             if (json.data?.atribut) {
               Object.assign(properties, json.data.atribut);
             }
-            const refreshedEl = buildPopupElement(map, featureBounds, clickLatLng, properties, layer, featId);
+            const refreshedEl = buildPopupElementRef.current(map, featureBounds, clickLatLng, properties, layer, featId);
             wrapper.replaceWith(refreshedEl);
           } catch (err) {
             console.error('Inline edit error:', err);
@@ -1005,15 +1010,15 @@ export function MonitoringMap({
           <div style="background: #12192b; border: 1px solid #1e2942; border-radius: 7px; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between; gap: 3px;">
             <div style="display: flex; align-items: center; justify-content: space-between;">
               <span style="font-size: 9.5px; font-weight: 800; color: #f0f6fc;">${day.dayName}</span>
-              <span style="font-size: 13px;">${day.conditionEmoji}</span>
+              <span style="font-size: 9px; font-weight: 700; color: ${report.accentColor};">${day.conditionLabel}</span>
             </div>
-            <div style="font-size: 9px; color: #8b9bb4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${day.conditionLabel}</div>
+            <div style="font-size: 9px; color: #8b9bb4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Kode cuaca ${day.weatherCode}</div>
             <div style="display: flex; align-items: baseline; justify-content: space-between; margin-top: 2px;">
               <span style="font-size: 11px; font-weight: 900; color: #00d2ff; font-family: ui-monospace, monospace;">${day.tempMaxC}°</span>
               <span style="font-size: 9.5px; color: #8b9bb4; font-family: ui-monospace, monospace;">${day.tempMinC}°C</span>
             </div>
             <div style="font-size: 8.5px; color: #38bdf8; font-family: ui-monospace, monospace;">
-              💧 ${day.precipitationProbPct}% · ${day.precipitationMm} mm
+              Hujan ${day.precipitationProbPct}% · ${day.precipitationMm} mm
             </div>
           </div>`
         )
@@ -1025,13 +1030,13 @@ export function MonitoringMap({
             <div style="min-width: 0; flex: 1;">
               <div style="display: flex; align-items: center; gap: 5px; margin-bottom: 2px;">
                 <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: ${report.accentColor};"></span>
-                <span style="font-size: 9px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #00d2ff;">MONITORING CUACA &amp; SUHU BMKG</span>
+                <span style="font-size: 9px; font-weight: 700; color: #00d2ff;">Monitoring cuaca BMKG</span>
               </div>
               <h4 style="margin: 0; font-size: 13px; font-weight: 800; color: #ffffff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${safeTitle}</h4>
               <div style="font-size: 10px; color: #8b9bb4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${safeSub}</div>
             </div>
             <span style="background: ${report.accentColor}20; border: 1px solid ${report.accentColor}60; color: ${report.accentColor}; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 800; white-space: nowrap;">
-              ${report.conditionEmoji} ${report.conditionLabel}
+              ${report.conditionLabel}
             </span>
           </div>
         </div>
@@ -1046,8 +1051,8 @@ export function MonitoringMap({
               <div style="font-size: 9.5px; color: #8b9bb4; margin-top: 1px;">Terasa seperti ${report.apparentTempC}°C</div>
             </div>
             <div style="text-align: right;">
-              <div style="font-size: 28px; line-height: 1;">${report.conditionEmoji}</div>
-              <div style="font-size: 9px; color: #566680; font-family: ui-monospace, monospace; margin-top: 4px;">
+              <div style="width: 12px; height: 12px; border-radius: 50%; background: ${report.accentColor}; margin-left: auto;"></div>
+              <div style="font-size: 9px; color: #566680; font-family: ui-monospace, monospace; margin-top: 6px;">
                 ${report.lat.toFixed(4)}, ${report.lng.toFixed(4)}
               </div>
             </div>
@@ -1161,6 +1166,10 @@ export function MonitoringMap({
     },
     []
   );
+
+  useEffect(() => {
+    buildPopupElementRef.current = buildPopupElement;
+  }, [buildPopupElement]);
 
   // 1. Inisialisasi Leaflet Map sekali saat mount (JANGAN pernah bergantung pada [layers] agar peta tidak hancur setiap filter berubah!)
   useEffect(() => {
@@ -1574,7 +1583,7 @@ export function MonitoringMap({
     if (!selectedPerusahaan || companyLocations.length === 0) return;
 
     const entity = findRpnEntity(selectedPerusahaan);
-    const pinColor = entity?.color || '#00D2FF';
+    const pinColor = entity?.color || '#10b981';
 
     companyLocations.forEach((loc, idx) => {
       if (!loc.center) return;
@@ -1740,13 +1749,13 @@ export function MonitoringMap({
               const icon = L.divIcon({
                 className: 'bmkg-weather-pin',
                 html: `<div style="display:inline-flex;align-items:center;gap:7px;background:rgba(13,19,34,0.95);border:1.5px solid ${report.accentColor};border-radius:9999px;padding:4px 11px 4px 7px;box-shadow:0 8px 22px rgba(0,0,0,0.75);white-space:nowrap;cursor:pointer;transform:translate(-50%,-115%);">
-                  <span style="font-size:16px;line-height:1;">${report.conditionEmoji}</span>
+                  <span style="width:8px;height:8px;border-radius:50%;background:${report.accentColor};flex-shrink:0;"></span>
                   <span style="display:flex;flex-direction:column;line-height:1.15;">
                     <span style="display:flex;align-items:center;gap:5px;">
                       <span style="color:#ffffff;font-weight:900;font-size:12px;font-family:ui-monospace,monospace;">${report.temperatureC}°C</span>
                       <span style="color:#00d2ff;font-weight:800;font-size:10.5px;">${safeKebun}</span>
                     </span>
-                    <span style="color:#94a3b8;font-size:9px;font-weight:600;">${safeCond} · RH ${report.humidityPct}% · 💧 ${report.precipitationMm} mm</span>
+                    <span style="color:#94a3b8;font-size:9px;font-weight:600;">${safeCond} · RH ${report.humidityPct}% · Hujan ${report.precipitationMm} mm</span>
                   </span>
                 </div>`,
                 iconSize: [0, 0],
@@ -1849,12 +1858,6 @@ export function MonitoringMap({
       featureFocusersRef.current.clear();
       renderedBlokMetaRef.current.clear();
       const blokFeatures: MapBlokFeature[] = [];
-      const nextRiskCounts: Record<RiskTier, number> = {
-        normal: 0,
-        moderate: 0,
-        high: 0,
-        critical: 0,
-      };
 
       // Urutkan layer agar batas luar (1 poligon perimeter) dirender di BAWAH petak blok, sehingga outline & klik selalu rapi
       const visibleLayers = [...layers.filter((l) => l.terlihat)].sort((a, b) => {
@@ -1921,9 +1924,6 @@ export function MonitoringMap({
             }
             const featId = Number(feature?.id || feature?.properties?._feature_id || 0);
             const rkap = getFeatureRkapClassification(featId, (feature?.properties || {}) as Record<string, unknown>);
-            if (!isOuterBoundaryLayer) {
-              nextRiskCounts[rkap.riskTier] = (nextRiskCounts[rkap.riskTier] || 0) + 1;
-            }
             if (selectedRiskFilter !== 'all' && !isOuterBoundaryLayer && rkap.riskTier !== selectedRiskFilter) {
               return false;
             }
@@ -1981,12 +1981,12 @@ export function MonitoringMap({
               const rkap = getFeatureRkapClassification(featId, (feature?.properties || {}) as Record<string, unknown>);
               return {
                 color: rkap.color,
-                weight: isOutlineOnly ? 2.8 : selectedAfdelingId ? 2.8 : 2.1,
+                weight: isOutlineOnly ? 2.8 : selectedAfdelingId ? 3 : 2.4,
                 opacity: 0.98,
                 lineJoin: 'round',
                 lineCap: 'round',
                 fillColor: rkap.color,
-                fillOpacity: isOutlineOnly ? 0 : 0.26,
+                fillOpacity: isOutlineOnly ? 0 : 0.42,
               };
             }
 
@@ -1997,7 +1997,7 @@ export function MonitoringMap({
               lineJoin: 'round',
               lineCap: 'round',
               fillColor: defaultFillColor,
-              fillOpacity: isOutlineOnly ? 0 : 0.24,
+              fillOpacity: isOutlineOnly ? 0 : 0.38,
             };
           },
           pointToLayer: (feature, latlng) => {
@@ -2021,11 +2021,37 @@ export function MonitoringMap({
             const featId = Number(feature.id || props._feature_id || 0);
 
             // Hover effect: pertebal garis batas secara halus dan rapi
+            const hoverIntel = extractFeatureIntel(props, {
+              featId,
+              layerName: layer.nama_layer,
+              namaKebun: layer.nama_kebun,
+            });
+            const hoverRkap = !isOuterBoundaryLayer
+              ? getFeatureRkapClassification(featId, props)
+              : null;
+            if (!isOuterBoundaryLayer && hoverRkap) {
+              const hoverTip = [
+                hoverIntel.shortName || hoverIntel.blokName,
+                hoverIntel.luasUkurHa > 0
+                  ? `${hoverIntel.luasUkurHa.toLocaleString('id-ID', { maximumFractionDigits: 2 })} ha`
+                  : null,
+                RISK_TIER_META[hoverRkap.riskTier].shortLabel,
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              featureLayer.bindTooltip(hoverTip, {
+                sticky: true,
+                className: 'leaflet-gis-hover-tip',
+                opacity: 0.98,
+              });
+            }
+
             featureLayer.on('mouseover', () => {
               if ('setStyle' in featureLayer && typeof featureLayer.setStyle === 'function') {
                 (featureLayer as LType.Path).setStyle({
-                  weight: 3.8,
+                  weight: 4,
                   opacity: 1,
+                  fillOpacity: isOutlineOnly ? 0.08 : 0.55,
                 });
               }
             });
@@ -2074,35 +2100,6 @@ export function MonitoringMap({
               'getBounds' in featureLayer && typeof featureLayer.getBounds === 'function'
                 ? (featureLayer as LType.Polygon | LType.Polyline).getBounds()
                 : null;
-
-            const openFeaturePopup = (
-              featBounds: LType.LatLngBounds | null,
-              popupLatLng: LType.LatLng
-            ) => {
-              const popupEl = buildPopupElement(
-                map,
-                featBounds,
-                popupLatLng,
-                props,
-                layer,
-                featId
-              );
-
-              L.popup({
-                className: 'monitoring-leaflet-popup',
-                maxWidth: 380,
-                minWidth: 320,
-                closeButton: true,
-                autoPan: true,
-                autoPanPaddingTopLeft: L.point(24, 72),
-                autoPanPaddingBottomRight: L.point(24, 28),
-                keepInView: true,
-                offset: [0, -10],
-              })
-                .setLatLng(popupLatLng)
-                .setContent(popupEl)
-                .openOn(map);
-            };
 
             const geomType = feature.geometry?.type;
             if (featId && (geomType === 'Polygon' || geomType === 'MultiPolygon')) {
@@ -2185,7 +2182,6 @@ export function MonitoringMap({
 
       if (ignore) return;
 
-      setRiskCounts(nextRiskCounts);
       onBlokFeaturesChangeRef.current?.(blokFeatures);
 
       // Arahkan peta 1 kali ke gabungan seluruh poligon Afdeling terpilih (zoom-out proporsional agar tidak terlalu dekat)
@@ -2650,11 +2646,11 @@ export function MonitoringMap({
         const featOutline = L.geoJSON(loc.geometry, {
           interactive: false,
           style: {
-            color: '#00D2FF',
+            color: '#10b981',
             weight: 3.5,
             opacity: 1,
             dashArray: '6 4',
-            fillColor: '#00D2FF',
+            fillColor: '#10b981',
             fillOpacity: 0.18,
           },
         });
@@ -2750,7 +2746,7 @@ export function MonitoringMap({
 
   const allSearchResults: MapSearchResult[] = [...localResults, ...placeResults];
   const selectedEntityInfo = selectedPerusahaan ? findRpnEntity(selectedPerusahaan) : null;
-  const companyAccentColor = selectedEntityInfo?.color || '#00D2FF';
+  const companyAccentColor = selectedEntityInfo?.color || '#10b981';
   const companyUniqueWilayah = Array.from(
     new Set(companyLocations.map((c) => c.wilayah).filter(Boolean))
   );
@@ -2766,10 +2762,10 @@ export function MonitoringMap({
         ref={searchContainerRef}
         className={`${
           isToolbarOpen || isDrawingMode ? 'hidden sm:block' : 'block'
-        } absolute top-2.5 sm:top-3 left-2.5 sm:left-3 right-[108px] sm:right-auto sm:w-56 md:w-64 z-[1000] select-text`}
+        } absolute top-2.5 sm:top-3 left-2.5 sm:left-3 right-28 sm:right-auto sm:w-56 md:w-64 z-1000 select-text max-w-full`}
       >
-        <div className="relative flex items-center bg-[#0D1322]/95 backdrop-blur-md border border-[#1E2942] focus-within:border-[#00D2FF] rounded-lg shadow-xl transition-all min-h-9 sm:min-h-0">
-          <div className="pl-2.5 text-[#00D2FF]">
+        <div className="relative flex items-center bg-(--map-chrome)/95 border border-(--map-chrome-border) focus-within:border-emerald-500/50 rounded-lg shadow-xl transition-all min-h-11 sm:min-h-0">
+          <div className="pl-2.5 text-emerald-400">
             {isSearching ? (
               <svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -2802,13 +2798,13 @@ export function MonitoringMap({
               }
             }}
             placeholder="Cari Lokasi..."
-            className="w-full bg-transparent text-[#F0F6FC] placeholder-[#566680] text-xs py-1.5 pl-2 pr-7 focus:outline-none"
+            className="w-full bg-transparent text-(--map-text) placeholder-text-muted text-xs py-1.5 pl-2 pr-7 focus:outline-none"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={handleClearLocation}
-              className="absolute right-2.5 p-1 text-[#8B9BB4] hover:text-[#EF4444] rounded transition-colors cursor-pointer"
+              className="absolute right-2.5 p-1 text-(--map-text-muted) hover:text-status-danger rounded transition-colors cursor-pointer"
               title="Bersihkan pencarian dan batas wilayah"
             >
               <IconClose className="w-3.5 h-3.5" />
@@ -2818,9 +2814,9 @@ export function MonitoringMap({
 
         {/* Dropdown hasil: data internal dulu, lalu wilayah/alamat */}
         {isSearchDropdownOpen && (
-          <div className="mt-1.5 bg-[#0D1322] border border-[#1E2942] rounded-xl shadow-2xl overflow-hidden max-h-80 overflow-y-auto">
+          <div className="mt-1.5 bg-(--map-chrome) border border-(--map-chrome-border) rounded-xl shadow-2xl overflow-hidden max-h-80 overflow-y-auto">
             {allSearchResults.length === 0 ? (
-              <div className="p-4 text-center text-xs text-[#566680]">
+              <div className="p-4 text-center text-xs text-(--map-text-muted)">
                 {isSearching
                   ? 'Mencari…'
                   : 'Tidak ditemukan. Coba tulis bertingkat, misalnya "Kabupaten Bogor, Dramaga".'}
@@ -2829,7 +2825,7 @@ export function MonitoringMap({
               <>
                 {localResults.length > 0 && (
                   <div>
-                    <div className="px-3 py-1.5 bg-[#12192B] border-b border-[#1E2942] text-[10px] font-semibold text-[#8B9BB4] tabular-nums">
+                    <div className="px-3 py-1.5 bg-(--map-chrome-elevated) border-b border-(--map-chrome-border) text-[10px] font-semibold text-(--map-text-muted) tabular-nums">
                       Data kebun Anda ({localResults.length})
                     </div>
                     {localResults.map((loc) => (
@@ -2839,16 +2835,16 @@ export function MonitoringMap({
                 )}
                 {placeResults.length > 0 && (
                   <div>
-                    <div className="px-3 py-1.5 bg-[#12192B] border-y border-[#1E2942] text-[10px] font-semibold text-[#8B9BB4] tabular-nums">
+                    <div className="px-3 py-1.5 bg-(--map-chrome-elevated) border-y border-(--map-chrome-border) text-[10px] font-semibold text-(--map-text-muted) tabular-nums">
                       Wilayah &amp; alamat ({placeResults.length})
                     </div>
                     {placeResults.map((loc) => (
-                      <SearchResultRow key={loc.id} loc={loc} onSelect={handleSelectLocation} accent="#00D2FF" />
+                      <SearchResultRow key={loc.id} loc={loc} onSelect={handleSelectLocation} accent="#10b981" />
                     ))}
                   </div>
                 )}
                 {isSearching && (
-                  <div className="px-3 py-1.5 text-[10px] text-[#566680] border-t border-[#1E2942]">Memperbarui hasil…</div>
+                  <div className="px-3 py-1.5 text-[10px] text-(--map-text-muted) border-t border-(--map-chrome-border)">Memperbarui hasil…</div>
                 )}
               </>
             )}
@@ -2857,21 +2853,24 @@ export function MonitoringMap({
 
         {/* Active Location Banner with 1-Click "Buat Lahan di Sini" */}
         {activeLocationPin && !isDrawingMode && (
-          <div className="mt-2 bg-[#0E3A5D]/95 backdrop-blur-md border border-[#00B4D8] rounded-xl p-2.5 shadow-xl flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs animate-in fade-in slide-in-from-top-1">
+          <div className="mt-2 bg-emerald-50/95 border border-emerald-200 rounded-xl p-2.5 shadow-xl flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs animate-in fade-in slide-in-from-top-1">
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] text-[#7DD3FC] font-bold uppercase tracking-wider flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#00D2FF] animate-pulse" />
+              <div className="text-[10px] text-sky-600 font-semibold flex items-center gap-1">
+                <span
+                  className={`w-2 h-2 rounded-full bg-emerald-500 ${isLoadingBoundary ? 'animate-pulse' : ''}`}
+                  aria-hidden="true"
+                />
                 <span>{isLoadingBoundary ? 'Memuat batas wilayah…' : 'Peta terarah ke:'}</span>
               </div>
-              <div className="font-bold text-white truncate text-xs">{activeLocationPin.name}</div>
-              <div className="text-[10px] text-[#8B9BB4] truncate">{activeLocationPin.description}</div>
+              <div className="font-bold text-(--map-text) truncate text-xs">{activeLocationPin.name}</div>
+              <div className="text-[10px] text-(--map-text-muted) truncate">{activeLocationPin.description}</div>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={handleStartDrawAtLocation}
-                className="bg-[#00D2FF] hover:bg-[#38BDF8] text-[#0A0E1A] font-extrabold px-3 py-1.5 rounded-lg text-xs transition-all shadow-md shadow-[#00D2FF]/20 flex items-center gap-1 cursor-pointer"
+                className="bg-emerald-500 hover:bg-emerald-400 text-bg-ground font-extrabold px-3 py-1.5 rounded-lg text-xs transition-all shadow-md shadow-emerald-900/25 flex items-center gap-1 cursor-pointer"
                 title="Mulai Digitasi Lahan di Lokasi Ini"
               >
                 <IconPencil className="w-3.5 h-3.5" />
@@ -2880,7 +2879,7 @@ export function MonitoringMap({
               <button
                 type="button"
                 onClick={handleClearLocation}
-                className="p-1 text-[#7DD3FC] hover:text-white rounded hover:bg-[#132238] transition-colors cursor-pointer"
+                className="p-1 text-sky-600 hover:text-slate-900 rounded hover:bg-slate-100 transition-colors cursor-pointer"
                 title="Hapus Pin Lokasi"
               >
                 <IconClose className="w-3.5 h-3.5" />
@@ -2892,32 +2891,32 @@ export function MonitoringMap({
 
       {/* Floating Digitize Toolbar (Muncul saat Mode Gambar Lahan Aktif) */}
       {isDrawingMode && (
-        <div className="absolute top-2.5 sm:top-4 left-2.5 right-2.5 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-[1100] bg-[#0D1322]/95 backdrop-blur-md border border-[#00D2FF] rounded-xl shadow-2xl p-2 sm:p-2.5 flex flex-wrap items-center justify-between sm:justify-center gap-2 sm:gap-3 animate-in fade-in slide-in-from-top-3">
-          <div className="flex items-center gap-2 sm:pr-3 sm:border-r border-[#1E2942]">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#00D2FF] animate-ping" />
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[#F0F6FC]">
-              <IconPencil className="w-4 h-4 text-[#00D2FF]" />
+        <div className="absolute top-2.5 sm:top-4 left-2.5 right-2.5 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-1100 bg-(--map-chrome)/95 border border-emerald-500/50 rounded-xl shadow-2xl p-2 sm:p-2.5 flex flex-wrap items-center justify-between sm:justify-center gap-2 sm:gap-3 animate-in fade-in slide-in-from-top-3">
+          <div className="flex items-center gap-2 sm:pr-3 sm:border-r border-(--map-chrome-border)">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
+            <div className="flex items-center gap-1.5 text-xs font-bold text-(--map-text)">
+              <IconPencil className="w-4 h-4 text-emerald-400" />
               <span>Tool Gambar Lahan</span>
             </div>
           </div>
 
-          <div className="text-[11px] text-[#8B9BB4] flex items-center gap-2">
+          <div className="text-[11px] text-(--map-text-muted) flex items-center gap-2">
             <span>
-              Titik: <strong className="text-[#00D2FF] font-mono tabular-nums">{drawingPoints.length}</strong>
+              Titik: <strong className="text-emerald-400 font-mono tabular-nums">{drawingPoints.length}</strong>
             </span>
             {drawingPoints.length >= 3 && (
-              <span className="bg-[#12192B] border border-[#1E2942] px-2 py-0.5 rounded font-mono text-[#00D2FF] tabular-nums">
+              <span className="bg-(--map-chrome-elevated) border border-(--map-chrome-border) px-2 py-0.5 rounded font-mono text-emerald-400 tabular-nums">
                 Estimasi Luas: {calculatedAreaHa} Ha
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 pl-2 border-l border-[#1E2942]">
+          <div className="flex items-center gap-1.5 pl-2 border-l border-(--map-chrome-border)">
             {drawingPoints.length > 0 && (
               <button
                 type="button"
                 onClick={handleUndoPoint}
-                className="px-2.5 py-1 bg-[#12192B] hover:bg-[#19233A] border border-[#1E2942] text-[#8B9BB4] hover:text-[#F0F6FC] rounded text-xs transition-colors cursor-pointer"
+                className="px-2.5 py-1 bg-(--map-chrome-elevated) hover:bg-white/10 border border-(--map-chrome-border) text-(--map-text-muted) hover:text-(--map-text) rounded text-xs transition-colors cursor-pointer nusa-focus"
                 title="Hapus titik terakhir"
               >
                 Undo Titik
@@ -2926,7 +2925,7 @@ export function MonitoringMap({
             <button
               type="button"
               onClick={handleCancelDrawing}
-              className="px-2.5 py-1 bg-[#12192B] hover:bg-[#19233A] border border-[#1E2942] text-[#8B9BB4] hover:text-[#EF4444] rounded text-xs transition-colors cursor-pointer"
+              className="px-2.5 py-1 bg-(--map-chrome-elevated) hover:bg-white/10 border border-(--map-chrome-border) text-(--map-text-muted) hover:text-status-danger rounded text-xs transition-colors cursor-pointer nusa-focus"
             >
               Batal
             </button>
@@ -2934,7 +2933,7 @@ export function MonitoringMap({
               type="button"
               disabled={drawingPoints.length < 3}
               onClick={handleFinishDrawing}
-              className="px-3.5 py-1 bg-[#00D2FF] hover:bg-[#38BDF8] disabled:opacity-40 text-[#0A0E1A] font-bold rounded text-xs transition-all shadow-md shadow-[#00D2FF]/20 cursor-pointer flex items-center gap-1"
+              className="px-3.5 py-1 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-bg-ground font-bold rounded text-xs transition-all shadow-md shadow-emerald-900/25 cursor-pointer flex items-center gap-1"
               title="Tutup poligon dan buka formulir data lahan"
             >
               <IconCheck className="w-3.5 h-3.5" />
@@ -2946,20 +2945,20 @@ export function MonitoringMap({
 
       {/* Floating Split Polygon Toolbar (Muncul saat Mode Potong Poligon Aktif) */}
       {isSplitMode && (
-        <div className="absolute top-2.5 sm:top-4 left-2.5 right-2.5 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-[1100] bg-[#0D1322]/95 backdrop-blur-md border border-amber-500 rounded-xl shadow-2xl p-2 sm:p-2.5 flex flex-wrap items-center justify-between sm:justify-center gap-2 sm:gap-3 animate-in fade-in slide-in-from-top-3">
-          <div className="flex items-center gap-2 sm:pr-3 sm:border-r border-[#1E2942]">
+        <div className="absolute top-2.5 sm:top-4 left-2.5 right-2.5 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-1100 bg-(--map-chrome)/95 border border-amber-500 rounded-xl shadow-2xl p-2 sm:p-2.5 flex flex-wrap items-center justify-between sm:justify-center gap-2 sm:gap-3 animate-in fade-in slide-in-from-top-3">
+          <div className="flex items-center gap-2 sm:pr-3 sm:border-r border-(--map-chrome-border)">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
             <span className="text-xs font-bold text-amber-300">Tool Potong Blok</span>
           </div>
 
-          <div className="text-[11px] text-[#8B9BB4] flex items-center gap-2">
+          <div className="text-[11px] text-(--map-text-muted) flex items-center gap-2">
             {!splitTargetFeatureId ? (
               <span className="text-amber-200">Klik 1 poligon di peta yang akan dibelah</span>
             ) : (
               <>
                 <span>
                   Target:{' '}
-                  <strong className="text-white">
+                  <strong className="text-(--map-text)">
                     {splitTargetName || `Blok #${splitTargetFeatureId}`}
                   </strong>
                 </span>
@@ -2970,12 +2969,12 @@ export function MonitoringMap({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 pl-2 border-l border-[#1E2942]">
+          <div className="flex items-center gap-1.5 pl-2 border-l border-(--map-chrome-border)">
             {splitLinePoints.length > 0 && (
               <button
                 type="button"
                 onClick={() => setSplitLinePoints((prev) => prev.slice(0, -1))}
-                className="px-2.5 py-1 bg-[#12192B] hover:bg-[#19233A] border border-[#1E2942] text-[#8B9BB4] hover:text-[#F0F6FC] rounded text-xs transition-colors cursor-pointer"
+                className="px-2.5 py-1 bg-(--map-chrome-elevated) hover:bg-white/10 border border-(--map-chrome-border) text-(--map-text-muted) hover:text-(--map-text) rounded text-xs transition-colors cursor-pointer nusa-focus"
               >
                 Undo Titik
               </button>
@@ -2983,7 +2982,7 @@ export function MonitoringMap({
             <button
               type="button"
               onClick={handleCancelSplit}
-              className="px-2.5 py-1 bg-[#12192B] hover:bg-[#19233A] border border-[#1E2942] text-[#8B9BB4] hover:text-[#EF4444] rounded text-xs transition-colors cursor-pointer"
+              className="px-2.5 py-1 bg-(--map-chrome-elevated) hover:bg-white/10 border border-(--map-chrome-border) text-(--map-text-muted) hover:text-status-danger rounded text-xs transition-colors cursor-pointer nusa-focus"
             >
               Batal
             </button>
@@ -2991,7 +2990,7 @@ export function MonitoringMap({
               type="button"
               disabled={!splitTargetFeatureId || splitLinePoints.length < 2}
               onClick={handleOpenSplitConfirm}
-              className="px-3.5 py-1 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-[#0A0E1A] font-bold rounded text-xs transition-all cursor-pointer flex items-center gap-1"
+              className="px-3.5 py-1 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-bg-ground font-bold rounded text-xs transition-all cursor-pointer flex items-center gap-1"
             >
               <IconCheck className="w-3.5 h-3.5" />
               <span>Potong Poligon</span>
@@ -3002,21 +3001,21 @@ export function MonitoringMap({
 
       {/* Top Right Quick Controls Toolbar (Buka / Tutup Collapsible) */}
       {!isToolbarOpen && !isDrawingMode && !isSplitMode ? (
-        <div className="absolute top-2.5 sm:top-3 right-2.5 sm:right-3 z-[1000]">
+        <div className="absolute top-2.5 sm:top-3 right-2.5 sm:right-3 z-1000">
           <button
             type="button"
             onClick={() => setIsToolbarOpen(true)}
-            className="min-h-9 sm:min-h-0 flex items-center gap-1.5 sm:gap-2 bg-[#0D1322]/95 hover:bg-[#12192B] border border-[#1E2942] hover:border-[#00D2FF] text-[#F0F6FC] px-2.5 sm:px-3 py-1.5 rounded-lg shadow-xl text-xs font-semibold backdrop-blur-md transition-all cursor-pointer group"
+            className="min-h-11 sm:min-h-0 flex items-center gap-1.5 sm:gap-2 bg-(--map-chrome)/95 hover:bg-(--map-chrome-elevated) border border-(--map-chrome-border) hover:border-emerald-500/50 text-(--map-text) px-3 sm:px-3 py-1.5 rounded-lg shadow-xl text-xs font-semibold transition-all cursor-pointer group"
             title="Buka Toolbar Kontrol Peta & Gambar Lahan"
           >
-            <IconPencil className="w-3.5 h-3.5 text-[#00D2FF] group-hover:scale-110 transition-transform" />
+            <IconPencil className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform" />
             <span className="sm:hidden">Kontrol</span>
             <span className="hidden sm:inline">Kontrol Peta</span>
-            <span className="hidden sm:inline text-[10px] text-[#00D2FF] bg-[#0E3A5D]/70 px-1.5 py-0.2 rounded font-mono">Buka ▾</span>
+            <span className="hidden sm:inline text-[10px] text-emerald-700 bg-emerald-100 px-1.5 py-0.2 rounded font-mono">Buka ▾</span>
           </button>
         </div>
       ) : !isDrawingMode && !isSplitMode ? (
-        <div className="absolute top-2.5 sm:top-3 left-2.5 right-2.5 sm:left-auto sm:right-3 z-[1000] flex flex-wrap items-center justify-end gap-1.5 bg-[#0D1322]/95 backdrop-blur-md p-1.5 sm:p-1 rounded-xl border border-[#1E2942] shadow-2xl animate-in fade-in zoom-in-95 duration-100">
+        <div className="absolute top-2.5 sm:top-3 left-2.5 right-2.5 sm:left-auto sm:right-3 z-1000 flex flex-wrap items-center justify-end gap-1.5 bg-(--map-chrome)/95 p-1.5 sm:p-1 rounded-xl border border-(--map-chrome-border) shadow-2xl animate-in fade-in zoom-in-95 duration-100">
           {/* Full Extent / Home */}
           <button
             type="button"
@@ -3052,7 +3051,7 @@ export function MonitoringMap({
                 mapRef.current.setView([-2.5, 117.0], 5, { animate: true });
               }
             }}
-            className="p-1.5 rounded-md hover:bg-[#12192B] text-[#8B9BB4] hover:text-[#00D2FF] transition-colors cursor-pointer"
+            className="p-1.5 rounded-md hover:bg-(--map-chrome-elevated) text-(--map-text-muted) hover:text-emerald-400 transition-colors cursor-pointer"
             title="Zoom ke Seluruh Wilayah (Semua Perusahaan PT RPN)"
           >
             <IconFullExtent className="w-4 h-4" />
@@ -3068,10 +3067,10 @@ export function MonitoringMap({
                 setDrawingPoints([]);
               }
             }}
-            className={`px-2.5 py-1 rounded-md text-[10px] font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-2.5 py-1 rounded-md text-[10px] font-bold border transition-all cursor-pointer flex items-center gap-1.5 nusa-focus ${
               isDrawingMode
-                ? 'bg-[#00D2FF] border-[#00B4D8] text-[#0A0E1A] font-extrabold shadow-lg shadow-[#00D2FF]/20'
-                : 'bg-[#12192B] border-[#1E2942] text-[#00D2FF] hover:bg-[#19233A] hover:border-[#00D2FF]'
+                ? 'bg-emerald-500 border-emerald-500/35 text-bg-ground font-extrabold shadow-lg shadow-emerald-900/25'
+                : 'bg-(--map-chrome-elevated) border-(--map-chrome-border) text-emerald-400 hover:bg-white/10 hover:border-emerald-400'
             }`}
             title="Klik untuk menggambar Digitasi Blok Baru atau Melaporkan Kendala Lapangan di Peta"
           >
@@ -3094,7 +3093,7 @@ export function MonitoringMap({
                   targetId ? renderedBlokMetaRef.current.get(targetId)?.name || `Blok #${targetId}` : ''
                 );
               }}
-              className="px-2.5 py-1 rounded-md text-[10px] font-bold border bg-[#12192B] border-[#1E2942] text-amber-300 hover:bg-[#19233A] hover:border-amber-400 transition-all cursor-pointer flex items-center gap-1.5"
+              className="px-2.5 py-1 rounded-md text-[10px] font-bold border bg-(--map-chrome-elevated) border-(--map-chrome-border) text-amber-300 hover:bg-white/10 hover:border-amber-400 transition-all cursor-pointer flex items-center gap-1.5 nusa-focus"
               title="Belah 1 poligon menjadi 2 blok baru dengan menarik garis potong di peta"
             >
               <span>Potong Blok</span>
@@ -3107,8 +3106,8 @@ export function MonitoringMap({
             onClick={() => setIsLayersPanelOpen((prev) => !prev)}
             className={`p-1.5 rounded-md transition-colors cursor-pointer flex items-center gap-1 ${
               isLayersPanelOpen
-                ? 'bg-[#132238] border border-[#00D2FF] text-[#00D2FF]'
-                : 'hover:bg-[#12192B] text-[#8B9BB4] hover:text-[#00D2FF]'
+                ? 'bg-slate-100 border border-emerald-500/50 text-emerald-400'
+                : 'hover:bg-(--map-chrome-elevated) text-(--map-text-muted) hover:text-emerald-400'
             }`}
             title="Buka Panel Layer & Konten"
           >
@@ -3121,14 +3120,14 @@ export function MonitoringMap({
             onClick={() => setSymbologyMode((prev) => (prev === 'default' ? 'rkap' : 'default'))}
             className={`px-2 py-1 rounded-md text-[10px] font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
               symbologyMode === 'rkap'
-                ? 'bg-[#0E3A5D] border-[#00D2FF] text-[#00D2FF] shadow-md shadow-[#00D2FF]/20'
-                : 'bg-[#12192B] border-[#1E2942] text-[#8B9BB4] hover:text-[#F0F6FC]'
+                ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-400 shadow-md shadow-emerald-900/25'
+                : 'bg-(--map-chrome-elevated) border-(--map-chrome-border) text-(--map-text-muted) hover:text-(--map-text)'
             }`}
             title="Alihkan mode pewarnaan: Warna Asli Layer vs Simbologi Tematik Status Lahan & Luas Blok (ArcGIS Standard)"
           >
             <span
               className={`w-2 h-2 rounded-full ${
-                symbologyMode === 'rkap' ? 'bg-[#10B981] animate-pulse' : 'bg-[#8B9BB4]'
+                symbologyMode === 'rkap' ? 'bg-status-success' : 'bg-text-secondary'
               }`}
             />
             <span>{symbologyMode === 'rkap' ? 'Tema: Status & Luas' : 'Tema: Normal'}</span>
@@ -3140,14 +3139,14 @@ export function MonitoringMap({
             onClick={() => setIsOutlineOnly((prev) => !prev)}
             className={`px-2 py-1 rounded-md text-[10px] font-bold border transition-colors cursor-pointer flex items-center gap-1 ${
               isOutlineOnly
-                ? 'bg-[#0E3A5D] border-[#00B4D8] text-[#7DD3FC] shadow-xs'
-                : 'bg-[#12192B] border-[#1E2942] text-[#8B9BB4] hover:text-[#F0F6FC]'
+                ? 'bg-emerald-950/60 border-emerald-500/35 text-sky-600 shadow-xs'
+                : 'bg-(--map-chrome-elevated) border-(--map-chrome-border) text-(--map-text-muted) hover:text-(--map-text)'
             }`}
             title="Alihkan antara mode Garis Batas Saja (Outline) dan Isian Berwarna (Fill + Outline) agar citra satelit tembus pandang"
           >
             <span
               className={`w-2 h-2 rounded-xs border ${
-                isOutlineOnly ? 'border-[#7DD3FC] bg-transparent' : 'border-[#00D2FF] bg-[#00D2FF]'
+                isOutlineOnly ? 'border-sky-300 bg-transparent' : 'border-emerald-500/50 bg-emerald-500'
               }`}
             />
             <span>{isOutlineOnly ? 'Outline Saja' : 'Fill + Outline'}</span>
@@ -3159,8 +3158,8 @@ export function MonitoringMap({
             onClick={() => setShowLabels((prev) => !prev)}
             className={`px-2 py-1 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
               showLabels
-                ? 'bg-[#132238] border-[#00D2FF] text-[#00D2FF]'
-                : 'bg-[#12192B] border-[#1E2942] text-[#566680]'
+                ? 'bg-slate-100 border-emerald-500/50 text-emerald-400'
+                : 'bg-(--map-chrome-elevated) border-(--map-chrome-border) text-(--map-text-muted)'
             }`}
             title="Tampilkan / Sembunyikan Label Teks pada Peta"
           >
@@ -3172,15 +3171,15 @@ export function MonitoringMap({
             <button
               type="button"
               onClick={() => setIsBasemapMenuOpen((prev) => !prev)}
-              className="p-1.5 rounded-md hover:bg-[#12192B] text-[#8B9BB4] hover:text-[#00D2FF] transition-colors flex items-center gap-1 cursor-pointer"
+              className="p-1.5 rounded-md hover:bg-(--map-chrome-elevated) text-(--map-text-muted) hover:text-emerald-400 transition-colors flex items-center gap-1 cursor-pointer"
               title="Pilih Peta Dasar (Basemap)"
             >
               <IconBasemap className="w-4 h-4" />
             </button>
 
             {isBasemapMenuOpen && (
-              <div className="absolute right-0 mt-1.5 w-52 bg-[#0D1322] border border-[#1E2942] rounded-xl shadow-2xl p-1 z-[1010] space-y-1">
-                <div className="text-[10px] font-bold text-[#8B9BB4] px-2 py-1 uppercase tracking-wider">
+              <div className="absolute right-0 mt-1.5 w-52 bg-(--map-chrome) border border-(--map-chrome-border) rounded-xl shadow-2xl p-1 z-1010 space-y-1">
+                <div className="text-[10px] font-bold text-(--map-text-muted) px-2 py-1">
                   Peta Dasar (Basemap)
                 </div>
                 {(Object.keys(BASEMAP_STYLES) as LeafletBasemapKey[]).map((key) => {
@@ -3193,15 +3192,15 @@ export function MonitoringMap({
                       onClick={() => handleSelectBasemap(key)}
                       className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-colors flex items-center justify-between cursor-pointer ${
                         isActive
-                          ? 'bg-[#132238] text-[#00D2FF] font-semibold'
-                          : 'hover:bg-[#12192B] text-[#8B9BB4] hover:text-[#F0F6FC]'
+                          ? 'bg-slate-100 text-emerald-400 font-semibold'
+                          : 'hover:bg-(--map-chrome-elevated) text-(--map-text-muted) hover:text-(--map-text)'
                       }`}
                     >
                       <div className="min-w-0 pr-2">
                         <div className="truncate font-medium">{s.name}</div>
-                        <div className="text-[10px] text-[#566680] truncate">{s.description}</div>
+                        <div className="text-[10px] text-(--map-text-muted) truncate">{s.description}</div>
                       </div>
-                      {isActive && <span className="text-[#00D2FF] font-bold shrink-0">✓</span>}
+                      {isActive && <span className="text-emerald-400 font-bold shrink-0">✓</span>}
                     </button>
                   );
                 })}
@@ -3213,7 +3212,7 @@ export function MonitoringMap({
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="p-1.5 rounded-md hover:bg-[#12192B] text-[#8B9BB4] hover:text-[#00D2FF] transition-colors cursor-pointer"
+            className="p-1.5 rounded-md hover:bg-(--map-chrome-elevated) text-(--map-text-muted) hover:text-emerald-400 transition-colors cursor-pointer"
             title="Fullscreen Mode"
           >
             <IconFullscreen className="w-4 h-4" />
@@ -3226,7 +3225,7 @@ export function MonitoringMap({
               setIsToolbarOpen(false);
               setIsBasemapMenuOpen(false);
             }}
-            className="px-2 py-1 rounded-md hover:bg-[#12192B] text-[#8B9BB4] hover:text-[#EF4444] transition-colors cursor-pointer border-l border-[#1E2942] ml-0.5 flex items-center gap-1 text-[11px] font-semibold"
+            className="px-2 py-1 rounded-md hover:bg-(--map-chrome-elevated) text-(--map-text-muted) hover:text-status-danger transition-colors cursor-pointer border-l border-(--map-chrome-border) ml-0.5 flex items-center gap-1 text-[11px] font-semibold"
             title="Tutup Toolbar Kontrol"
             aria-label="Tutup Toolbar Kontrol"
           >
@@ -3238,18 +3237,18 @@ export function MonitoringMap({
 
       {/* Floating Layer & Contents Panel */}
       {isLayersPanelOpen && (
-        <div className="absolute top-14 left-2.5 right-2.5 sm:left-auto sm:right-3 z-[1000] sm:w-84 bg-[#0D1322]/95 backdrop-blur-md border border-[#1E2942] rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[60dvh] sm:max-h-[75vh] animate-in fade-in slide-in-from-top-2 duration-150">
-          <div className="h-10 px-3.5 bg-[#0D1322] border-b border-[#1E2942] flex items-center justify-between">
+        <div className="absolute top-14 left-2.5 right-2.5 sm:left-auto sm:right-3 z-1000 sm:w-84 bg-(--map-chrome)/95 border border-(--map-chrome-border) rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[60dvh] sm:max-h-[75vh] animate-in fade-in slide-in-from-top-2 duration-150">
+          <div className="h-10 px-3.5 bg-(--map-chrome) border-b border-(--map-chrome-border) flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <IconLayers className="w-4 h-4 text-[#00D2FF]" />
-              <span className="text-xs font-bold text-[#F0F6FC] uppercase tracking-wider">
+              <IconLayers className="w-4 h-4 text-emerald-400" />
+              <span className="text-xs font-bold text-(--map-text)">
                 Manajemen Layer GIS
               </span>
             </div>
             <button
               type="button"
               onClick={() => setIsLayersPanelOpen(false)}
-              className="p-1 rounded text-[#8B9BB4] hover:text-[#F0F6FC] hover:bg-[#12192B] cursor-pointer"
+              className="p-1 rounded text-(--map-text-muted) hover:text-(--map-text) hover:bg-(--map-chrome-elevated) cursor-pointer"
             >
               <IconClose className="w-3.5 h-3.5" />
             </button>
@@ -3258,17 +3257,17 @@ export function MonitoringMap({
           <div className="flex-1 overflow-y-auto p-3 space-y-4">
             {/* Seksi Layer Vektor */}
             <div>
-              <div className="text-[10px] font-bold text-[#8B9BB4] uppercase tracking-wider mb-2 flex items-center justify-between">
+              <div className="text-[10px] font-bold text-(--map-text-muted) mb-2 flex items-center justify-between">
                 <span>Daftar Peta ({layers.length})</span>
               </div>
               {layers.length === 0 ? (
-                <div className="text-[11px] text-[#566680] py-2 text-center">Belum ada layer vektor</div>
+                <div className="text-[11px] text-(--map-text-muted) py-2 text-center">Belum ada layer vektor</div>
               ) : (
                 <div className="space-y-2">
                   {layers.map((l) => (
                     <div
                       key={l.id}
-                      className="bg-[#12192B] border border-[#1E2942] rounded-lg p-2.5 space-y-1.5 text-xs shadow-xs"
+                      className="bg-(--map-chrome-elevated) border border-(--map-chrome-border) rounded-lg p-2.5 space-y-1.5 text-xs shadow-xs"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2 min-w-0 pr-2">
@@ -3276,25 +3275,25 @@ export function MonitoringMap({
                             type="checkbox"
                             checked={l.terlihat}
                             onChange={(e) => onToggleLayerVisibility?.(l.id, e.target.checked)}
-                            className="rounded text-[#00D2FF] focus:ring-[#00D2FF] bg-[#0A0E1A] border-[#1E2942] cursor-pointer accent-[#00D2FF]"
+                            className="rounded text-emerald-400 focus:ring-emerald-500 bg-(--map-canvas) border-(--map-chrome-border) cursor-pointer accent-emerald-500"
                           />
                           <span
                             className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: l.warna || '#00D2FF' }}
                           />
-                          <span className="truncate text-[#F0F6FC] font-semibold" title={l.nama_layer}>
+                          <span className="truncate text-(--map-text) font-semibold" title={l.nama_layer}>
                             {l.nama_layer}
                           </span>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
-                          <span className="text-[10px] font-mono text-[#8B9BB4] bg-[#0A0E1A] border border-[#1E2942] px-1.5 py-0.5 rounded tabular-nums">
+                          <span className="text-[10px] font-mono text-(--map-text-muted) bg-(--map-canvas) border border-(--map-chrome-border) px-1.5 py-0.5 rounded tabular-nums">
                             {l.jumlah_fitur} fitur
                           </span>
                           {l.bbox && (
                             <button
                               type="button"
                               onClick={() => zoomToBounds(l.bbox!)}
-                              className="p-1 text-[#8B9BB4] hover:text-[#00D2FF] hover:bg-[#19233A] rounded cursor-pointer"
+                              className="p-1 text-(--map-text-muted) hover:text-emerald-400 hover:bg-white/10 rounded cursor-pointer nusa-focus"
                               title="Zoom ke Layer"
                             >
                               <IconFullExtent className="w-3 h-3" />
@@ -3304,14 +3303,14 @@ export function MonitoringMap({
                       </div>
 
                       {/* Export Baris Layer */}
-                      <div className="flex items-center justify-between pt-1 border-t border-[#1E2942] text-[10px]">
-                        <span className="text-[#8B9BB4]">Ekspor Layer:</span>
+                      <div className="flex items-center justify-between pt-1 border-t border-(--map-chrome-border) text-[10px]">
+                        <span className="text-(--map-text-muted)">Ekspor Layer:</span>
                         <div className="flex items-center gap-1.5">
                           <a
                             href={`/api/gis/export?layer_id=${l.id}&format=geojson`}
                             target="_blank"
                             download={`${l.nama_layer}.geojson`}
-                            className="px-2 py-0.5 rounded bg-[#0E3A5D] hover:bg-[#0E3A5D]/80 text-[#00D2FF] border border-[#00B4D8]/50 font-semibold transition-colors flex items-center gap-1"
+                            className="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 font-semibold transition-colors flex items-center gap-1"
                           >
                             <IconDownload className="w-3 h-3" />
                             <span>GeoJSON</span>
@@ -3320,7 +3319,7 @@ export function MonitoringMap({
                             href={`/api/gis/export?layer_id=${l.id}&format=kml`}
                             target="_blank"
                             download={`${l.nama_layer}.kml`}
-                            className="px-2 py-0.5 rounded bg-[#132238] hover:bg-[#19233A] text-[#7DD3FC] border border-[#1E2942] font-semibold transition-colors flex items-center gap-1"
+                            className="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 font-semibold transition-colors flex items-center gap-1"
                           >
                             <IconDownload className="w-3 h-3" />
                             <span>KML</span>
@@ -3335,14 +3334,14 @@ export function MonitoringMap({
 
             {/* Seksi Layer Raster */}
             <div>
-              <div className="text-[10px] font-bold text-[#F59E0B] uppercase tracking-wider mb-2 flex items-center justify-between">
+              <div className="text-[10px] font-bold text-status-warning mb-2 flex items-center justify-between">
                 <span>Layer Raster ({rasterLayers.length})</span>
                 <span className="text-[9px] bg-amber-950/80 text-amber-300 border border-amber-800/60 px-1.5 py-0.5 rounded font-mono">
                   GeoTIFF
                 </span>
               </div>
               {rasterLayers.length === 0 ? (
-                <div className="text-[11px] text-[#566680] py-2 text-center">
+                <div className="text-[11px] text-(--map-text-muted) py-2 text-center">
                   Belum ada layer raster GeoTIFF
                 </div>
               ) : (
@@ -3350,7 +3349,7 @@ export function MonitoringMap({
                   {rasterLayers.map((r) => (
                     <div
                       key={r.id}
-                      className="bg-[#12192B] border border-[#1E2942] rounded-lg p-2.5 space-y-2 shadow-xs"
+                      className="bg-(--map-chrome-elevated) border border-(--map-chrome-border) rounded-lg p-2.5 space-y-2 shadow-xs"
                     >
                       <div className="flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2 min-w-0 pr-2">
@@ -3358,9 +3357,9 @@ export function MonitoringMap({
                             type="checkbox"
                             checked={r.terlihat}
                             onChange={(e) => onToggleRasterVisibility?.(r.id, e.target.checked)}
-                            className="rounded text-amber-500 focus:ring-amber-500 bg-[#0A0E1A] border-[#1E2942] cursor-pointer"
+                            className="rounded text-amber-500 focus:ring-amber-500 bg-(--map-canvas) border-(--map-chrome-border) cursor-pointer"
                           />
-                          <span className="truncate text-[#F0F6FC] font-semibold" title={r.nama_layer}>
+                          <span className="truncate text-(--map-text) font-semibold" title={r.nama_layer}>
                             {r.nama_layer}
                           </span>
                         </div>
@@ -3372,7 +3371,7 @@ export function MonitoringMap({
                             <button
                               type="button"
                               onClick={() => zoomToBounds(r.bbox!)}
-                              className="p-1 text-[#8B9BB4] hover:text-[#00D2FF] hover:bg-[#19233A] rounded cursor-pointer"
+                              className="p-1 text-(--map-text-muted) hover:text-emerald-400 hover:bg-slate-100 rounded cursor-pointer"
                               title="Zoom ke Citra Raster"
                             >
                               <IconFullExtent className="w-3 h-3" />
@@ -3382,7 +3381,7 @@ export function MonitoringMap({
                       </div>
 
                       {/* Slider Opasitas Transparansi */}
-                      <div className="flex items-center gap-2 text-[10px] text-[#8B9BB4] pt-1">
+                      <div className="flex items-center gap-2 text-[10px] text-(--map-text-muted) pt-1">
                         <span className="shrink-0">Opasitas:</span>
                         <input
                           type="range"
@@ -3391,9 +3390,9 @@ export function MonitoringMap({
                           step="0.05"
                           value={r.transparansi ?? 0.85}
                           onChange={(e) => onChangeRasterOpacity?.(r.id, parseFloat(e.target.value))}
-                          className="flex-1 accent-[#00D2FF] h-1 bg-[#0A0E1A] rounded-lg cursor-pointer"
+                          className="flex-1 accent-emerald-500 h-1 bg-(--map-canvas) rounded-lg cursor-pointer"
                         />
-                        <span className="font-mono w-7 text-right tabular-nums text-[#F0F6FC]">
+                        <span className="font-mono w-7 text-right tabular-nums text-(--map-text)">
                           {Math.round((r.transparansi ?? 0.85) * 100)}%
                         </span>
                       </div>
@@ -3408,9 +3407,9 @@ export function MonitoringMap({
 
       {/* Kartu Ringkasan Sebaran Lokasi / Wilayah Perusahaan Terpilih */}
       {selectedPerusahaan && !isDrawingMode && (
-        <div className="absolute bottom-9 left-2.5 sm:bottom-10 sm:left-3 z-[990] w-[calc(100%-20px)] max-w-[310px] bg-[#0D1322]/95 backdrop-blur-md border border-[#1E2942] rounded-xl shadow-2xl overflow-hidden text-xs">
+        <div className="absolute bottom-9 left-2.5 sm:bottom-10 sm:left-3 z-990 w-[calc(100%-20px)] max-w-77.5 bg-(--map-chrome)/95 border border-(--map-chrome-border) rounded-xl shadow-2xl overflow-hidden text-xs">
           <div
-            className="px-3 py-2 bg-[#12192B] border-b border-[#1E2942] flex items-center justify-between gap-2"
+            className="px-3 py-2 bg-(--map-chrome-elevated) border-b border-(--map-chrome-border) flex items-center justify-between gap-2"
             style={{ borderTopWidth: 2, borderTopColor: companyAccentColor }}
           >
             <div className="min-w-0 flex-1">
@@ -3419,13 +3418,13 @@ export function MonitoringMap({
                   className="w-2 h-2 rounded-full shrink-0"
                   style={{ backgroundColor: companyAccentColor }}
                 />
-                <span className="font-bold text-[#F0F6FC] truncate">
+                <span className="font-bold text-(--map-text) truncate">
                   {selectedEntityInfo
                     ? `${selectedEntityInfo.code} · ${selectedEntityInfo.commodityLabel}`
                     : selectedPerusahaan}
                 </span>
               </div>
-              <div className="text-[10px] text-[#8B9BB4] truncate mt-0.5">
+              <div className="text-[10px] text-(--map-text-muted) truncate mt-0.5">
                 {selectedEntityInfo ? `${selectedEntityInfo.fullName} (PT RPN)` : 'Lingkup PT RPN'}
               </div>
             </div>
@@ -3434,7 +3433,7 @@ export function MonitoringMap({
                 type="button"
                 onClick={() => setIsCompanyCardCollapsed((prev) => !prev)}
                 aria-label={isCompanyCardCollapsed ? 'Perluas daftar lokasi' : 'Ringkas daftar lokasi'}
-                className="px-1.5 py-0.5 rounded text-[10px] text-[#8B9BB4] hover:text-[#F0F6FC] hover:bg-[#19233A] transition-colors cursor-pointer"
+                className="px-1.5 py-0.5 rounded text-[10px] text-(--map-text-muted) hover:text-(--map-text) hover:bg-white/10 transition-colors cursor-pointer"
               >
                 {isCompanyCardCollapsed ? 'Buka' : 'Tutup'}
               </button>
@@ -3443,7 +3442,7 @@ export function MonitoringMap({
                   type="button"
                   onClick={onClearPerusahaan}
                   aria-label="Hapus filter perusahaan"
-                  className="p-1 rounded text-[#8B9BB4] hover:text-[#EF4444] hover:bg-[#19233A] transition-colors cursor-pointer"
+                  className="p-1 rounded text-(--map-text-muted) hover:text-status-danger hover:bg-white/10 transition-colors cursor-pointer"
                   title="Tampilkan semua perusahaan PT RPN"
                 >
                   <IconClose className="w-3.5 h-3.5" />
@@ -3453,26 +3452,26 @@ export function MonitoringMap({
           </div>
 
           {/* Ringkasan Angka Wilayah & Lokasi */}
-          <div className="grid grid-cols-3 divide-x divide-[#1E2942] bg-[#0A0E1A]/80 border-b border-[#1E2942] text-center py-1.5">
+          <div className="grid grid-cols-3 divide-x divide-slate-200 bg-(--map-canvas)/80 border-b border-(--map-chrome-border) text-center py-1.5">
             <div className="px-1.5">
               <div className="text-sm font-black font-mono tabular-nums" style={{ color: companyAccentColor }}>
                 {companyUniqueWilayah.length}
               </div>
-              <div className="text-[9.5px] text-[#8B9BB4]">Wilayah</div>
+              <div className="text-[9.5px] text-(--map-text-muted)">Wilayah</div>
             </div>
             <div className="px-1.5">
-              <div className="text-sm font-black text-[#F0F6FC] font-mono tabular-nums">
+              <div className="text-sm font-black text-(--map-text) font-mono tabular-nums">
                 {companyLocations.length}
               </div>
-              <div className="text-[9.5px] text-[#8B9BB4]">Kebun / Lokasi</div>
+              <div className="text-[9.5px] text-(--map-text-muted)">Kebun / Lokasi</div>
             </div>
             <div className="px-1.5">
-              <div className="text-sm font-black text-[#10B981] font-mono tabular-nums">
+              <div className="text-sm font-black text-status-success font-mono tabular-nums">
                 {stats?.total_luas_ha
                   ? `${Number(stats.total_luas_ha).toLocaleString('id-ID', { maximumFractionDigits: 1 })} Ha`
                   : `${companyTotalLayersCount} Lyr`}
               </div>
-              <div className="text-[9.5px] text-[#8B9BB4]">
+              <div className="text-[9.5px] text-(--map-text-muted)">
                 {stats?.total_luas_ha ? 'Total Luas' : 'Layer SHP'}
               </div>
             </div>
@@ -3481,8 +3480,8 @@ export function MonitoringMap({
           {!isCompanyCardCollapsed && (
             <div className="max-h-36 overflow-y-auto p-2 space-y-1">
               {companyLocations.length === 0 ? (
-                <div className="p-2 text-[11px] text-[#8B9BB4] leading-relaxed text-center">
-                  Belum ada peta lokasi untuk <strong className="text-[#F0F6FC]">{selectedPerusahaan}</strong>. Unggah folder SHP dari Drive melalui tombol <strong className="text-[#00D2FF]">Upload Data</strong>.
+                <div className="p-2 text-[11px] text-(--map-text-muted) leading-relaxed text-center">
+                  Belum ada peta lokasi untuk <strong className="text-(--map-text)">{selectedPerusahaan}</strong>. Unggah folder SHP dari Drive melalui tombol <strong className="text-emerald-400">Upload Data</strong>.
                 </div>
               ) : (
                 companyLocations.map((loc, idx) => (
@@ -3493,23 +3492,23 @@ export function MonitoringMap({
                       if (loc.bbox) zoomToBounds(loc.bbox);
                       onSelectCompanyLocation?.(loc.kebunId);
                     }}
-                    className="w-full text-left px-2 py-1.5 rounded-lg bg-[#12192B] hover:bg-[#19233A] border border-[#1E2942] hover:border-[#00D2FF] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                    className="w-full text-left px-2 py-1.5 rounded-lg bg-(--map-chrome-elevated) hover:bg-white/10 border border-(--map-chrome-border) hover:border-emerald-500/50 transition-colors flex items-center justify-between gap-2 cursor-pointer"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className="w-5 h-5 rounded-full text-[10px] font-extrabold font-mono flex items-center justify-center shrink-0 text-[#0A0E1A]"
+                        className="w-5 h-5 rounded-full text-[10px] font-extrabold font-mono flex items-center justify-center shrink-0 text-bg-ground"
                         style={{ backgroundColor: companyAccentColor }}
                       >
                         {idx + 1}
                       </span>
                       <div className="min-w-0">
-                        <div className="font-semibold text-[#F0F6FC] text-[11px] truncate">
+                        <div className="font-semibold text-(--map-text) text-[11px] truncate">
                           {loc.namaKebun}
                         </div>
-                        <div className="text-[10px] text-[#8B9BB4] truncate">{loc.wilayah}</div>
+                        <div className="text-[10px] text-(--map-text-muted) truncate">{loc.wilayah}</div>
                       </div>
                     </div>
-                    <span className="text-[9.5px] font-mono text-[#00D2FF] shrink-0">
+                    <span className="text-[9.5px] font-mono text-emerald-400 shrink-0">
                       {loc.layerCount} SHP
                     </span>
                   </button>
@@ -3520,66 +3519,72 @@ export function MonitoringMap({
         </div>
       )}
 
-      {/* Legenda Peta Interaktif 4 Tingkat Risiko Produksi (Bisa Ditutup & Diklik untuk Filter Warna) */}
+      {/* Legenda status blok — ringkas; klik item untuk filter warna */}
       {!isDrawingMode && !isSplitMode && currentBasemap !== 'bmkg_weather' && (
-        <div className="absolute bottom-24 right-2.5 sm:bottom-24 sm:right-3 z-[994] w-56 bg-[#0D1322]/95 backdrop-blur-md border border-[#1E2942] rounded-xl shadow-2xl overflow-hidden text-xs">
-          <div className="px-3 py-2 bg-[#12192B] border-b border-[#1E2942] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-[#10B981] shrink-0" />
-              <span className="font-bold text-[#F0F6FC] text-[10.5px] truncate">
-                Layer Aktif: Risiko Produksi
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsLegendCollapsed((prev) => !prev)}
-              className="px-1.5 py-0.5 rounded bg-[#0D1322] hover:bg-[#19233A] border border-[#1E2942] text-[9.5px] font-semibold text-[#00D2FF] cursor-pointer shrink-0"
-              title={isLegendCollapsed ? 'Buka Legenda Risiko' : 'Tutup Legenda agar tidak menghalangi peta'}
-            >
-              {isLegendCollapsed ? 'Buka ▴' : 'Tutup ▾'}
-            </button>
-          </div>
+        <div
+          className="absolute bottom-14 left-3 z-994 max-w-[calc(100%-5.5rem)] nusa-glass-control overflow-hidden text-xs"
+          role="region"
+          aria-label="Legenda warna status blok"
+        >
+          <button
+            type="button"
+            onClick={() => setIsLegendCollapsed((prev) => !prev)}
+            className="w-full px-2.5 py-2 flex items-center gap-2 text-left hover:bg-slate-50 cursor-pointer nusa-focus min-h-10"
+            aria-expanded={!isLegendCollapsed}
+          >
+            <span className="font-medium text-(--map-text) shrink-0">Legenda</span>
+            <span className="flex items-center gap-1" aria-hidden>
+              {(['normal', 'moderate', 'high', 'critical'] as RiskTier[]).map((tierKey) => (
+                <span
+                  key={tierKey}
+                  className="w-3 h-3 rounded-sm border border-slate-300"
+                  style={{ backgroundColor: RISK_TIER_META[tierKey].color }}
+                />
+              ))}
+            </span>
+            <span className="ml-auto text-slate-500 text-[10px]" aria-hidden>
+              {isLegendCollapsed ? '▾' : '▴'}
+            </span>
+          </button>
 
           {!isLegendCollapsed && (
-            <div className="p-2 space-y-1">
-              {(['normal', 'moderate', 'high', 'critical'] as RiskTier[]).map((tierKey) => {
-                const meta = RISK_TIER_META[tierKey];
-                const isSelected = selectedRiskFilter === tierKey;
-                const count = riskCounts[tierKey] || 0;
-                return (
-                  <button
-                    key={tierKey}
-                    type="button"
-                    onClick={() =>
-                      setSelectedRiskFilter((prev) => (prev === tierKey ? 'all' : tierKey))
-                    }
-                    className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between gap-2 transition-all cursor-pointer border ${
-                      isSelected
-                        ? 'bg-[#19233A] border-[#00D2FF] text-white shadow-xs'
-                        : 'bg-transparent border-transparent hover:bg-[#12192B] text-[#CBD5E1]'
-                    }`}
-                    title={`Klik untuk menyaring hanya blok berstatus ${meta.label}`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
+            <div className="px-2 pb-2 pt-0.5 border-t border-(--map-chrome-border)">
+              <div className="grid grid-cols-2 gap-1">
+                {(['normal', 'moderate', 'high', 'critical'] as RiskTier[]).map((tierKey) => {
+                  const meta = RISK_TIER_META[tierKey];
+                  const isSelected = selectedRiskFilter === tierKey;
+                  return (
+                    <button
+                      key={tierKey}
+                      type="button"
+                      onClick={() =>
+                        setSelectedRiskFilter((prev) => (prev === tierKey ? 'all' : tierKey))
+                      }
+                      className={`flex items-center gap-1.5 px-2 py-1.5 rounded-md cursor-pointer nusa-focus transition-colors ${
+                        isSelected
+                          ? 'bg-emerald-50 ring-1 ring-emerald-500/45'
+                          : 'hover:bg-slate-50'
+                      }`}
+                      title={`Saring blok: ${meta.shortLabel}`}
+                      aria-pressed={isSelected}
+                    >
                       <span
-                        className="w-3.5 h-2.5 rounded-xs shrink-0 border border-white/20"
+                        className="w-3 h-3 rounded-sm shrink-0 border border-slate-300"
                         style={{ backgroundColor: meta.color }}
+                        aria-hidden
                       />
-                      <span className="text-[10px] font-semibold truncate">{meta.rangeText}</span>
-                    </div>
-                    <span className="text-[9.5px] font-mono font-bold text-[#8B9BB4] bg-[#0A0E1A] px-1.5 py-0.2 rounded border border-[#1E2942] shrink-0">
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
+                      <span className="text-(--map-text) font-medium truncate">{meta.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
               {selectedRiskFilter !== 'all' && (
                 <button
                   type="button"
                   onClick={() => setSelectedRiskFilter('all')}
-                  className="w-full mt-1 py-1 rounded bg-[#0E3A5D] hover:bg-[#0E3A5D]/80 text-[#00D2FF] text-[10px] font-bold text-center cursor-pointer"
+                  className="mt-1.5 w-full py-1 text-[11px] text-emerald-700 hover:text-emerald-800 font-medium text-center cursor-pointer nusa-focus"
                 >
-                  Tampilkan Semua Blok
+                  Tampilkan semua
                 </button>
               )}
             </div>
@@ -3589,15 +3594,15 @@ export function MonitoringMap({
 
       {/* Panel Kontrol & Switch Radar Hujan saat Mode "Peta Cuaca & Suhu BMKG" Aktif */}
       {currentBasemap === 'bmkg_weather' && !isDrawingMode && (
-        <div className="absolute bottom-9 right-14 sm:bottom-10 sm:right-14 z-[995] w-[calc(100%-70px)] max-w-[300px] bg-[#0D1322]/95 backdrop-blur-md border border-[#00D2FF]/50 rounded-xl shadow-2xl overflow-hidden text-xs">
-          <div className="px-3 py-2 bg-[#12192B] border-b border-[#1E2942] flex items-center justify-between gap-2">
+        <div className="absolute bottom-9 right-14 sm:bottom-10 sm:right-14 z-995 w-[calc(100%-70px)] max-w-75 bg-(--map-chrome)/95 border border-emerald-500/50 rounded-xl shadow-2xl overflow-hidden text-xs">
+          <div className="px-3 py-2 bg-(--map-chrome-elevated) border-b border-(--map-chrome-border) flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="text-sm">⛅</span>
               <div className="min-w-0">
-                <div className="font-extrabold text-[#F0F6FC] text-[11px] truncate">
+                <div className="font-extrabold text-(--map-text) text-[11px] truncate">
                   Peta Cuaca &amp; Suhu BMKG
                 </div>
-                <div className="text-[9.5px] text-[#00D2FF] truncate">
+                <div className="text-[9.5px] text-emerald-400 truncate">
                   {kebunWeatherCount} Unit Kebun · Klik Peta Cek Cuaca
                 </div>
               </div>
@@ -3605,7 +3610,7 @@ export function MonitoringMap({
             <button
               type="button"
               onClick={() => handleSelectBasemap('google_sat')}
-              className="px-2 py-0.5 rounded bg-[#0D1322] hover:bg-[#19233A] border border-[#1E2942] text-[10px] font-semibold text-[#8B9BB4] hover:text-white cursor-pointer shrink-0"
+              className="px-2 py-0.5 rounded bg-(--map-chrome) hover:bg-white/10 border border-(--map-chrome-border) text-[10px] font-semibold text-(--map-text-muted) hover:text-(--map-text) cursor-pointer shrink-0 nusa-focus"
               title="Kembali ke Citra Satelit HD"
             >
               Satelit
@@ -3613,12 +3618,12 @@ export function MonitoringMap({
           </div>
 
           <div className="p-2.5 space-y-2">
-            <div className="flex items-center justify-between gap-2 bg-[#0A0E1A] border border-[#1E2942] rounded-lg px-2.5 py-1.5">
+            <div className="flex items-center justify-between gap-2 bg-(--map-canvas) border border-(--map-chrome-border) rounded-lg px-2.5 py-1.5">
               <div className="min-w-0">
-                <div className="text-[11px] font-bold text-[#F0F6FC]">
+                <div className="text-[11px] font-bold text-(--map-text)">
                   Overlay Radar Awan Hujan
                 </div>
-                <div className="text-[9.5px] text-[#8B9BB4]">
+                <div className="text-[9.5px] text-(--map-text-muted)">
                   {isWeatherRadarOn
                     ? `Aktif${radarFrameTime ? ` · Update ${radarFrameTime}` : ''}`
                     : 'Nonaktif (Poligon Jernih)'}
@@ -3631,21 +3636,21 @@ export function MonitoringMap({
                 onClick={() => setIsWeatherRadarOn((prev) => !prev)}
                 className={`w-10 h-5 rounded-full p-0.5 transition-colors shrink-0 flex items-center cursor-pointer ${
                   isWeatherRadarOn
-                    ? 'bg-[#00D2FF] justify-end'
-                    : 'bg-[#12192B] border border-[#1E2942] justify-start'
+                    ? 'bg-emerald-500 justify-end'
+                    : 'bg-(--map-chrome-elevated) border border-(--map-chrome-border) justify-start'
                 }`}
                 title="Tampilkan atau sembunyikan lapisan warna radar hujan di atas peta"
               >
                 <span
                   className={`w-4 h-4 rounded-full ${
-                    isWeatherRadarOn ? 'bg-[#051320]' : 'bg-[#566680]'
+                    isWeatherRadarOn ? 'bg-[#051320]' : 'bg-text-muted'
                   }`}
                 />
               </button>
             </div>
 
-            <div className="text-[10px] text-[#8B9BB4] leading-snug px-0.5">
-              Klik <strong className="text-[#00D2FF]">badge suhu (°C)</strong> di setiap kebun atau <strong className="text-[#F0F6FC]">klik titik mana saja</strong> di peta untuk melihat suhu, kelembapan, angin, dan prakiraan 3 hari.
+            <div className="text-[10px] text-(--map-text-muted) leading-snug px-0.5">
+              Klik <strong className="text-emerald-400">badge suhu (°C)</strong> di setiap kebun atau <strong className="text-(--map-text)">klik titik mana saja</strong> di peta untuk melihat suhu, kelembapan, angin, dan prakiraan 3 hari.
             </div>
           </div>
         </div>
@@ -3653,15 +3658,15 @@ export function MonitoringMap({
 
       {/* Indikator Inspeksi / Sinkronisasi */}
       {loadingLayers && (
-        <div className="absolute top-3 left-3 z-[1000] bg-slate-900/90 border border-slate-800 text-emerald-300 px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-2 shadow-lg">
+        <div className="absolute top-3 left-3 z-1000 bg-slate-900/90 border border-slate-800 text-emerald-300 px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-2 shadow-lg">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
           <span>Memuat peta blok kebun...</span>
         </div>
       )}
 
       {(loadingWeather || inspectingWeatherPoint) && (
-        <div className="absolute top-12 left-3 z-[1000] bg-[#0D1322]/95 border border-[#00D2FF]/50 text-[#00D2FF] px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-2 shadow-lg">
-          <span className="w-2 h-2 rounded-full bg-[#00D2FF] animate-ping" />
+        <div className="absolute top-12 left-3 z-1000 bg-(--map-chrome)/95 border border-emerald-500/50 text-emerald-400 px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-2 shadow-lg">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
           <span>
             {inspectingWeatherPoint
               ? 'Memuat data cuaca & suhu titik koordinat...'
@@ -3671,7 +3676,7 @@ export function MonitoringMap({
       )}
 
       {inspectingPixel && (
-        <div className="absolute top-12 left-3 z-[1000] bg-slate-900/90 border border-amber-800 text-amber-300 px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-2 shadow-lg">
+        <div className="absolute top-12 left-3 z-1000 bg-slate-900/90 border border-amber-800 text-amber-300 px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-2 shadow-lg">
           <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
           <span>Menginspeksi nilai piksel GeoTIFF...</span>
         </div>
@@ -3703,31 +3708,31 @@ export function MonitoringMap({
       />
       {/* Modal Penamaan Hasil Potong Poligon */}
       {isSplitModalOpen && (
-        <div className="fixed inset-0 z-[1300] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#0D1322] border border-amber-500/50 rounded-2xl shadow-2xl max-w-md w-full p-5 text-[#F0F6FC] space-y-4">
+        <div className="fixed inset-0 z-1300 bg-black/75 flex items-center justify-center p-4">
+          <div className="bg-(--map-chrome) border border-amber-500/50 rounded-2xl shadow-2xl max-w-md w-full p-5 text-(--map-text) space-y-4">
             <div>
               <h3 className="text-sm font-bold text-amber-300">Simpan Hasil Potong Poligon</h3>
-              <p className="text-xs text-[#8B9BB4] mt-1">
+              <p className="text-xs text-(--map-text-muted) mt-1">
                 Beri nama untuk masing-masing blok baru. Poligon lama dipindahkan ke Tempat Sampah agar tetap aman.
               </p>
             </div>
             <div className="space-y-3">
               <div>
-                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">Nama Blok Bagian 1</label>
+                <label className="block text-[11px] font-semibold text-(--map-text-muted) mb-1">Nama Blok Bagian 1</label>
                 <input
                   type="text"
                   value={splitPartNames[0]}
                   onChange={(e) => setSplitPartNames([e.target.value, splitPartNames[1]])}
-                  className="w-full bg-[#12192B] border border-[#1E2942] focus:border-amber-400 rounded-lg px-3 py-2 text-xs text-white focus:outline-none"
+                  className="w-full bg-(--map-chrome-elevated) border border-(--map-chrome-border) focus:border-amber-400 rounded-lg px-3 py-2 text-xs text-(--map-text) focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">Nama Blok Bagian 2</label>
+                <label className="block text-[11px] font-semibold text-(--map-text-muted) mb-1">Nama Blok Bagian 2</label>
                 <input
                   type="text"
                   value={splitPartNames[1]}
                   onChange={(e) => setSplitPartNames([splitPartNames[0], e.target.value])}
-                  className="w-full bg-[#12192B] border border-[#1E2942] focus:border-amber-400 rounded-lg px-3 py-2 text-xs text-white focus:outline-none"
+                  className="w-full bg-(--map-chrome-elevated) border border-(--map-chrome-border) focus:border-amber-400 rounded-lg px-3 py-2 text-xs text-(--map-text) focus:outline-none"
                 />
               </div>
               {splitError && (
@@ -3736,12 +3741,12 @@ export function MonitoringMap({
                 </div>
               )}
             </div>
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#1E2942]">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-(--map-chrome-border)">
               <button
                 type="button"
                 disabled={splitLoading}
                 onClick={() => setIsSplitModalOpen(false)}
-                className="px-3 py-1.5 rounded-lg bg-[#12192B] border border-[#1E2942] text-xs font-semibold text-[#8B9BB4] hover:text-white cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg bg-(--map-chrome-elevated) border border-(--map-chrome-border) text-xs font-semibold text-(--map-text-muted) hover:text-(--map-text) cursor-pointer disabled:opacity-50"
               >
                 Kembali
               </button>
@@ -3749,7 +3754,7 @@ export function MonitoringMap({
                 type="button"
                 disabled={splitLoading}
                 onClick={handleSubmitSplit}
-                className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#0A0E1A] text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-bg-ground text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {splitLoading ? 'Memotong...' : 'Simpan & Potong'}
               </button>

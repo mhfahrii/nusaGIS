@@ -77,7 +77,7 @@ function LoginForm() {
 
     const trimmedIdentifier = identifier.trim();
     if (!trimmedIdentifier || !password) {
-      setError('User Name dan Password wajib diisi.');
+      setError('Nama pengguna dan kata sandi wajib diisi.');
       return;
     }
 
@@ -96,7 +96,7 @@ function LoginForm() {
       const json = await res.json().catch(() => null);
 
       if (!res.ok) {
-        setError(json?.message ?? 'Login gagal. Periksa kembali akun Anda.');
+        setError(json?.message ?? 'Masuk gagal. Periksa kembali kredensial Anda.');
         setSubmitting(false);
         return;
       }
@@ -114,16 +114,15 @@ function LoginForm() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-400/45 bg-rose-950/60 backdrop-blur-md px-4 py-2.5 text-xs sm:text-[13px] text-rose-100 text-center shadow-sm"
+          className="rounded-xl border border-rose-400/45 bg-rose-950 px-4 py-2.5 text-xs sm:text-[13px] text-rose-100 text-center"
         >
           {error}
         </div>
       )}
 
-      {/* User Name / Email Input */}
-      <div className="relative flex items-center w-full h-12 rounded-xl border border-white/35 bg-white/[0.08] hover:bg-white/[0.12] focus-within:border-emerald-400 focus-within:bg-white/[0.14] focus-within:ring-2 focus-within:ring-emerald-400/25 transition-all">
+      <div className="relative flex items-center w-full h-12 rounded-xl border border-white/35 bg-white/8 hover:bg-white/12 focus-within:border-emerald-400 focus-within:bg-white/[0.14] focus-within:ring-2 focus-within:ring-emerald-400/25 transition-all">
         <label htmlFor="identifier" className="sr-only">
-          User Name
+          Nama pengguna atau email
         </label>
         <IconUserSolid className="w-5 h-5 text-white/85 ml-4 shrink-0" />
         <input
@@ -134,15 +133,14 @@ function LoginForm() {
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
           className="w-full h-full bg-transparent pl-3.5 pr-4 text-sm text-white placeholder:text-white/80 focus:outline-none"
-          placeholder="User Name"
+          placeholder="Nama pengguna atau email"
           required
         />
       </div>
 
-      {/* Password Input */}
-      <div className="relative flex items-center w-full h-12 rounded-xl border border-white/35 bg-white/[0.08] hover:bg-white/[0.12] focus-within:border-emerald-400 focus-within:bg-white/[0.14] focus-within:ring-2 focus-within:ring-emerald-400/25 transition-all">
+      <div className="relative flex items-center w-full h-12 rounded-xl border border-white/35 bg-white/8 hover:bg-white/12 focus-within:border-emerald-400 focus-within:bg-white/[0.14] focus-within:ring-2 focus-within:ring-emerald-400/25 transition-all">
         <label htmlFor="password" className="sr-only">
-          Password
+          Kata sandi
         </label>
         <IconLockSolid className="w-5 h-5 text-white/85 ml-4 shrink-0" />
         <input
@@ -153,7 +151,7 @@ function LoginForm() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           className="w-full h-full bg-transparent pl-3.5 pr-11 text-sm text-white placeholder:text-white/80 focus:outline-none"
-          placeholder="Password"
+          placeholder="Kata sandi"
           required
         />
         <button
@@ -171,7 +169,6 @@ function LoginForm() {
         </button>
       </div>
 
-      {/* Remember Me Checkbox */}
       <div className="pt-0.5 pb-1">
         <label className="inline-flex items-center gap-2.5 cursor-pointer select-none group">
           <input
@@ -181,9 +178,9 @@ function LoginForm() {
             className="sr-only"
           />
           <span
-            className={`w-5 h-5 rounded-[6px] flex items-center justify-center transition-all ${
+            className={`w-5 h-5 rounded-md flex items-center justify-center transition-all ${
               rememberMe
-                ? 'bg-gradient-to-b from-[#8CE063] to-[#42B35E] border border-white/30 shadow-sm shadow-emerald-950/40'
+                ? 'bg-linear-to-b from-[#8CE063] to-[#42B35E] border border-white/30 shadow-sm shadow-emerald-950/40'
                 : 'border border-white/40 bg-white/10 group-hover:border-white/60'
             }`}
           >
@@ -202,18 +199,17 @@ function LoginForm() {
             )}
           </span>
           <span className="text-xs sm:text-[13px] text-white/90 font-normal">
-            Remember me
+            Ingat perangkat ini
           </span>
         </label>
       </div>
 
-      {/* Login Button */}
       <button
         type="submit"
         disabled={submitting}
-        className="w-full h-12 rounded-xl bg-gradient-to-r from-[#8FE368] via-[#49B963] to-[#238E58] hover:from-[#9AE975] hover:via-[#52C46C] hover:to-[#289D62] text-white font-bold text-base tracking-wide shadow-[0_8px_24px_rgba(35,142,88,0.45),inset_0_1px_1px_rgba(255,255,255,0.4)] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 transition-all cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed"
+        className="w-full h-12 rounded-xl bg-linear-to-r from-[#8FE368] via-[#49B963] to-[#238E58] hover:from-[#9AE975] hover:via-[#52C46C] hover:to-[#289D62] text-white font-bold text-base tracking-wide shadow-[0_8px_24px_rgba(35,142,88,0.45),inset_0_1px_1px_rgba(255,255,255,0.4)] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 transition-all cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed"
       >
-        {submitting ? 'Memproses...' : 'Login'}
+        {submitting ? 'Memproses…' : 'Masuk'}
       </button>
     </form>
   );
@@ -222,7 +218,7 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <main
-      className="relative min-h-dvh w-full flex items-center justify-center px-4 py-8 font-sans antialiased overflow-hidden bg-[#020B10] bg-cover bg-center bg-no-repeat"
+      className="relative min-h-dvh w-full flex items-center justify-center px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] font-sans antialiased overflow-x-hidden bg-[#020B10] bg-cover bg-center bg-no-repeat"
       style={{ backgroundImage: "url('/images/login-bg.jpg')" }}
     >
       {/* Subtle dark vignette overlay agar kontras kartu glassmorphism tetap tajam */}
@@ -232,13 +228,13 @@ export default function LoginPage() {
       />
 
       {/* Glassmorphism Card sesuai layout Gambar 1 */}
-      <div className="relative z-10 w-full max-w-[400px] rounded-[30px] border border-white/25 bg-gradient-to-b from-white/[0.16] via-white/[0.10] to-black/[0.28] backdrop-blur-xl px-8 py-11 sm:px-10 sm:py-12 shadow-[0_24px_64px_rgba(0,0,0,0.65),inset_0_1px_1px_rgba(255,255,255,0.25)]">
+      <div className="relative z-10 w-full max-w-100 rounded-[30px] border border-white/25 bg-linear-to-b from-white/16 via-white/10 to-black/[0.28] backdrop-blur-xl px-5 py-8 sm:px-10 sm:py-12 shadow-[0_24px_64px_rgba(0,0,0,0.65),inset_0_1px_1px_rgba(255,255,255,0.25)]">
         <div className="text-center mb-8">
           <h1 className="text-3xl sm:text-4xl font-bold text-white tracking-tight drop-shadow-xs">
-            Login
+            Masuk
           </h1>
           <p className="text-xs sm:text-[13px] text-white/85 mt-2.5 font-normal">
-            Welcome back please login to your account.
+            Gunakan akun NusaGIS Anda untuk melanjutkan ke portal kebun.
           </p>
         </div>
 

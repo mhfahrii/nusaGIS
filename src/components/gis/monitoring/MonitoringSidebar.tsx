@@ -49,8 +49,6 @@ interface MonitoringSidebarProps {
   onToggle: () => void;
   isMobileOpen?: boolean;
   onCloseMobile?: () => void;
-  selectedStatusFilter?: string;
-  onSelectStatusFilter?: (status: string) => void;
   // Master lists
   kebunList: KebunItem[];
   afdelingList: AfdelingItem[];
@@ -89,8 +87,6 @@ export function MonitoringSidebar({
   onToggle,
   isMobileOpen = false,
   onCloseMobile,
-  selectedStatusFilter = 'all',
-  onSelectStatusFilter,
   kebunList,
   afdelingList,
   selectedPerusahaan,
@@ -216,11 +212,11 @@ export function MonitoringSidebar({
 
   if (!isOpen && !isMobileOpen) {
     return (
-      <div className="hidden lg:flex w-10 bg-[#0D1322] border-r border-[#1E2942] flex-col items-center py-3 select-none shrink-0 z-20">
+      <div className="hidden lg:flex w-11 bg-[var(--map-chrome)] border-r border-[var(--map-chrome-border)] flex-col items-center py-3 select-none shrink-0 z-20">
         <button
           type="button"
           onClick={onToggle}
-          className="p-2 rounded-lg bg-[#12192B] border border-[#1E2942] hover:border-[#00D2FF] text-[#8B9BB4] hover:text-[#00D2FF] transition-colors shadow-md cursor-pointer"
+          className="min-w-10 min-h-10 flex items-center justify-center rounded-lg bg-[var(--map-chrome-elevated)] border border-[var(--map-chrome-border)] text-slate-400 hover:text-emerald-400 hover:border-emerald-500/40 transition-colors cursor-pointer nusa-focus"
           title="Buka Panel Filter"
           aria-label="Buka Panel Filter"
         >
@@ -241,11 +237,11 @@ export function MonitoringSidebar({
       )}
 
       {!isOpen && (
-        <div className="hidden lg:flex w-10 bg-[#0D1322] border-r border-[#1E2942] flex-col items-center py-3 select-none shrink-0 z-20">
+        <div className="hidden lg:flex w-11 bg-[var(--map-chrome)] border-r border-[var(--map-chrome-border)] flex-col items-center py-3 select-none shrink-0 z-20">
           <button
             type="button"
             onClick={onToggle}
-            className="p-2 rounded-lg bg-[#12192B] border border-[#1E2942] hover:border-[#00D2FF] text-[#8B9BB4] hover:text-[#00D2FF] transition-colors shadow-md cursor-pointer"
+            className="min-w-10 min-h-10 flex items-center justify-center rounded-lg bg-[var(--map-chrome-elevated)] border border-[var(--map-chrome-border)] text-slate-400 hover:text-emerald-400 hover:border-emerald-500/40 transition-colors cursor-pointer nusa-focus"
             title="Buka Panel Filter"
             aria-label="Buka Panel Filter"
           >
@@ -261,20 +257,19 @@ export function MonitoringSidebar({
             : 'hidden'
         } ${
           isOpen ? 'lg:static lg:z-20 lg:flex lg:w-64 xl:w-72 lg:shadow-none' : 'lg:hidden'
-        } bg-[#0D1322] border-r border-[#1E2942] flex-col select-none shrink-0 h-full overflow-hidden text-[#F0F6FC]`}
+        } nusa-map-chrome border-r border-[var(--map-chrome-border)] flex-col select-none shrink-0 h-full overflow-hidden text-[var(--map-text)]`}
       >
-        {/* Header Panel Filter */}
-        <div className="h-12 lg:h-11 px-4 bg-[#0D1322] border-b border-[#1E2942] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2 font-bold text-xs text-[#F0F6FC] uppercase tracking-wider">
-            <IconFilter className="w-3.5 h-3.5 text-[#00D2FF]" />
-            <span>Filter Monitoring</span>
+        <div className="min-h-12 px-4 py-2 border-b border-[var(--map-chrome-border)] flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2 font-semibold text-sm text-[var(--map-text)]">
+            <IconFilter className="w-4 h-4 text-emerald-400" />
+            <span>Cari di peta</span>
           </div>
 
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={onResetFilters}
-              className="min-h-9 lg:min-h-0 px-2 lg:p-1 rounded text-[#8B9BB4] hover:text-[#00D2FF] hover:bg-[#12192B] text-[11px] lg:text-[10px] flex items-center gap-1 transition-colors cursor-pointer"
+              className="min-h-9 lg:min-h-0 px-2 lg:p-1 rounded text-[var(--map-text-muted)] hover:text-emerald-400 hover:bg-[var(--map-chrome-elevated)] text-[11px] lg:text-[10px] flex items-center gap-1 transition-colors cursor-pointer"
               title="Reset Seluruh Filter"
             >
               <IconRefresh className="w-3 h-3" />
@@ -283,7 +278,7 @@ export function MonitoringSidebar({
             <button
               type="button"
               onClick={onToggle}
-              className="hidden lg:inline-flex p-1 rounded text-[#8B9BB4] hover:text-[#F0F6FC] hover:bg-[#12192B] transition-colors cursor-pointer"
+              className="hidden lg:inline-flex p-1 rounded text-[var(--map-text-muted)] hover:text-[var(--map-text)] hover:bg-[var(--map-chrome-elevated)] transition-colors cursor-pointer"
               title="Sembunyikan Panel Filter"
               aria-label="Sembunyikan Panel Filter"
             >
@@ -293,7 +288,7 @@ export function MonitoringSidebar({
               <button
                 type="button"
                 onClick={onCloseMobile}
-                className="lg:hidden min-w-10 min-h-10 flex items-center justify-center rounded-lg text-[#8B9BB4] hover:text-[#F0F6FC] hover:bg-[#12192B] transition-colors cursor-pointer"
+                className="lg:hidden min-w-10 min-h-10 flex items-center justify-center rounded-lg text-[var(--map-text-muted)] hover:text-[var(--map-text)] hover:bg-[var(--map-chrome-elevated)] transition-colors cursor-pointer"
                 title="Tutup Panel Filter"
                 aria-label="Tutup Panel Filter"
               >
@@ -304,42 +299,18 @@ export function MonitoringSidebar({
         </div>
 
         {/* Form Cascading Filter */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs">
+        <div className="flex-1 overflow-y-auto p-4 space-y-3 text-sm custom-scrollbar">
           {isMandorLocked && (
-            <div className="p-2.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-[10.5px] text-emerald-200 leading-snug">
-              <div className="font-bold text-emerald-400 uppercase tracking-wider text-[9.5px] mb-0.5">
-                🔒 Wilayah Tugas Mandor
-              </div>
-              Afdeling terkunci pada <strong>{lockedAfdelingName || 'Afdeling Tugas'}</strong>. Silakan pilih petak pada filter <strong>Blok</strong> di bawah.
+            <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-500/40 text-[10.5px] text-emerald-900 dark:text-emerald-200 leading-snug">
+              <div className="font-bold text-emerald-700 dark:text-emerald-400 text-[10px] mb-0.5">Wilayah Anda</div>
+              Anda hanya melihat <strong>{lockedAfdelingName || 'afdeling tugas'}</strong>. Pilih <strong>Blok</strong> di bawah untuk fokus ke petak.
             </div>
           )}
 
-          {/* Status Pengelolaan (khusus mobile/tablet karena header tengah tersembunyi di < lg) */}
-          {onSelectStatusFilter && (
-            <div className="space-y-1.5 lg:hidden">
-              <label className="text-[11px] font-semibold text-[#8B9BB4] block">
-                Status Pengelolaan
-              </label>
-              <select
-                value={selectedStatusFilter}
-                onChange={(e) => onSelectStatusFilter(e.target.value)}
-                className="w-full min-h-10 bg-[#12192B] border border-[#1E2942] hover:border-[#2C3B59] focus:border-[#00D2FF] rounded-md px-2.5 py-2 text-xs text-[#F0F6FC] focus:outline-none transition-colors"
-              >
-                <option value="all" className="bg-[#0D1322]">Semua Status Areal</option>
-                <option value="ktg" className="bg-[#0D1322]">KTG (Kebun Sendiri)</option>
-                <option value="ks_gpa" className="bg-[#0D1322]">KS GPA 2023 (Garapan)</option>
-              </select>
-            </div>
-          )}
           {/* 1. Perusahaan / Puslit (Lingkup PT RPN) */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold text-[#8B9BB4] flex items-center justify-between gap-1">
-              <span>Perusahaan / Puslit</span>
-              {selectedPerusahaan && (
-                <span className="text-[10px] font-mono text-[#00D2FF] tabular-nums">
-                  {availableWilayah.length} Lokasi · {filteredByPerusahaanKebun.length} Kebun
-                </span>
-              )}
+            <label className="text-[11px] font-semibold text-[var(--map-text-muted)] flex items-center justify-between gap-1">
+              <span>Perusahaan</span>
             </label>
             <select
               disabled={isMandorLocked}
@@ -347,11 +318,11 @@ export function MonitoringSidebar({
               onChange={(e) => {
                 onSelectPerusahaan(e.target.value);
               }}
-              className="w-full min-h-10 lg:min-h-0 bg-[#12192B] border border-[#1E2942] hover:border-[#2C3B59] focus:border-[#00D2FF] rounded-md px-2.5 py-2 lg:py-1.5 text-xs text-[#F0F6FC] focus:outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              className="nusa-focus nusa-map-field w-full min-h-10 lg:min-h-0 px-2.5 py-2 lg:py-1.5 text-xs transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <option value="" className="bg-[#0D1322]">Semua Perusahaan (PT RPN)</option>
+              <option value="" className="bg-[var(--map-chrome)]">Semua perusahaan</option>
               {availablePerusahaan.map((p) => (
-                <option key={p} value={p} className="bg-[#0D1322]">
+                <option key={p} value={p} className="bg-[var(--map-chrome)]">
                   {p}
                 </option>
               ))}
@@ -361,7 +332,7 @@ export function MonitoringSidebar({
         {/* 2. Lokasi (Kota / Kabupaten) */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <label className="text-[11px] font-semibold text-[#8B9BB4] block">
+            <label className="text-[11px] font-semibold text-[var(--map-text-muted)] block">
               Lokasi
             </label>
             {selectedWilayah && onDeleteWilayah && !isMandorLocked && (
@@ -387,11 +358,11 @@ export function MonitoringSidebar({
             onChange={(e) => {
               onSelectWilayah(e.target.value);
             }}
-            className="w-full min-h-10 lg:min-h-0 bg-[#12192B] border border-[#1E2942] hover:border-[#2C3B59] focus:border-[#00D2FF] rounded-md px-2.5 py-2 lg:py-1.5 text-xs text-[#F0F6FC] focus:outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="nusa-focus nusa-map-field w-full min-h-10 lg:min-h-0 px-2.5 py-2 lg:py-1.5 text-xs transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            <option value="" className="bg-[#0D1322]">Semua Lokasi</option>
+            <option value="" className="bg-[var(--map-chrome)]">Semua Lokasi</option>
             {availableWilayah.map((w) => (
-              <option key={w} value={w} className="bg-[#0D1322]">
+              <option key={w} value={w} className="bg-[var(--map-chrome)]">
                 {w}
               </option>
             ))}
@@ -400,7 +371,7 @@ export function MonitoringSidebar({
 
         {/* 3. Kebun */}
         <div className="space-y-1.5">
-          <label className="text-[11px] font-semibold text-[#8B9BB4] block">
+          <label className="text-[11px] font-semibold text-[var(--map-text-muted)] block">
             Kebun
           </label>
           <select
@@ -410,11 +381,11 @@ export function MonitoringSidebar({
               const val = e.target.value ? Number(e.target.value) : null;
               onSelectKebun(val);
             }}
-            className="w-full min-h-10 lg:min-h-0 bg-[#12192B] border border-[#1E2942] hover:border-[#2C3B59] focus:border-[#00D2FF] rounded-md px-2.5 py-2 lg:py-1.5 text-xs text-[#F0F6FC] focus:outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="nusa-focus nusa-map-field w-full min-h-10 lg:min-h-0 px-2.5 py-2 lg:py-1.5 text-xs transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            <option value="" className="bg-[#0D1322]">Semua Kebun</option>
+            <option value="" className="bg-[var(--map-chrome)]">Semua Kebun</option>
             {filteredKebun.map((k) => (
-              <option key={k.id} value={k.id} className="bg-[#0D1322]">
+              <option key={k.id} value={k.id} className="bg-[var(--map-chrome)]">
                 {formatKebunOptionLabel(k.nama_kebun, k.kabupaten_kota, k.provinsi, k.wilayah)}
               </option>
             ))}
@@ -461,10 +432,10 @@ export function MonitoringSidebar({
         )}
 
         {/* Info Ringkas Panduan Penggunaan untuk Pemula */}
-        <div className="mt-4 p-3 rounded-xl bg-[#12192B]/70 border border-[#1E2942] text-[11px] text-[#8B9BB4] space-y-1.5 leading-relaxed">
-          <div className="font-bold text-[#E2E8F0] text-[11px]">Panduan Singkat</div>
+        <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 space-y-1.5 leading-relaxed">
+          <div className="font-bold text-slate-800 text-[11px]">Panduan Singkat</div>
           <p>
-            Pilih <strong className="text-[#00D2FF]">Kebun / Blok</strong> di atas atau klik langsung petak lahan di peta untuk melihat informasi detail di panel sebelah kanan.
+            Pilih <strong className="text-emerald-700 font-semibold">Kebun / Blok</strong> di atas atau klik langsung petak lahan di peta untuk melihat informasi detail di panel sebelah kanan.
           </p>
         </div>
       </div>
@@ -472,7 +443,7 @@ export function MonitoringSidebar({
       {/* MODAL KONFIRMASI PENGHAPUSAN (WILAYAH ATAU LAYER TUNGGAL) */}
       {deleteModal && (
         <div className="fixed inset-0 z-[1300] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#0D1322] border border-[#1E2942] rounded-xl shadow-2xl max-w-sm w-full p-5 text-[#F0F6FC] animate-in fade-in duration-200">
+          <div className="bg-[var(--map-chrome)] border border-[var(--map-chrome-border)] rounded-xl shadow-2xl max-w-sm w-full p-5 text-[var(--map-text)] animate-in fade-in duration-200">
             <div className="flex items-start gap-3">
               <div
                 className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
@@ -484,25 +455,25 @@ export function MonitoringSidebar({
                 <IconTrash className="w-5 h-5" />
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="text-sm font-bold text-[#F0F6FC]">
+                <h3 className="text-sm font-bold text-[var(--map-text)]">
                   {deleteModal.type === 'wilayah'
                     ? 'Hapus Seluruh Data Lokasi?'
                     : deleteModal.isLastFile
                     ? 'Hapus File Terakhir & Lokasi?'
                     : 'Hapus File / Layer Spasial?'}
                 </h3>
-                <div className="mt-2 text-xs text-[#8B9BB4] leading-relaxed space-y-2">
+                <div className="mt-2 text-xs text-[var(--map-text-muted)] leading-relaxed space-y-2">
                   {deleteModal.type === 'wilayah' ? (
                     <p>
                       Anda akan menghapus seluruh data pada lokasi{' '}
                       <strong className="text-red-400">{deleteModal.name}</strong>. Data akan dipindahkan ke{' '}
-                      <strong className="text-[#00D2FF]">Backup &amp; Riwayat &gt; Tempat Sampah</strong> pada halaman profil agar dapat dihapus permanen beserta cache-nya atau dipulihkan kembali.
+                      <strong className="text-emerald-400">Backup &amp; Riwayat &gt; Tempat Sampah</strong> pada halaman profil agar dapat dihapus permanen beserta cache-nya atau dipulihkan kembali.
                     </p>
                   ) : deleteModal.isLastFile ? (
                     <>
                       <p>
                         Anda akan menghapus file/layer{' '}
-                        <strong className="text-[#00D2FF]">{deleteModal.name}</strong>.
+                        <strong className="text-emerald-400">{deleteModal.name}</strong>.
                       </p>
                       <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200 text-[11px] leading-normal">
                         <strong>Peringatan File Terakhir:</strong> Ini adalah satu-satunya file/layer aktif di lokasi{' '}
@@ -514,7 +485,7 @@ export function MonitoringSidebar({
                     <p>
                       Anda akan menghapus layer/file{' '}
                       <strong className="text-red-400">{deleteModal.name}</strong> dari lokasi{' '}
-                      <strong className="text-[#00D2FF]">{deleteModal.parentName || 'Terkait'}</strong>.
+                      <strong className="text-emerald-400">{deleteModal.parentName || 'Terkait'}</strong>.
                       File ini akan masuk ke <strong>Backup &amp; Riwayat &gt; Tempat Sampah</strong> untuk dihapus permanen atau dipulihkan.
                     </p>
                   )}
@@ -527,7 +498,7 @@ export function MonitoringSidebar({
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setDeleteModal(null)}
-                className="px-3 py-1.5 rounded-lg bg-[#12192B] border border-[#1E2942] hover:bg-[#19233A] text-xs font-semibold text-[#8B9BB4] hover:text-[#F0F6FC] transition-colors cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg bg-[var(--map-chrome-elevated)] border border-[var(--map-chrome-border)] hover:bg-white/10 text-xs font-semibold text-[var(--map-text-muted)] hover:text-[var(--map-text)] transition-colors cursor-pointer disabled:opacity-50 nusa-focus"
               >
                 Batal
               </button>

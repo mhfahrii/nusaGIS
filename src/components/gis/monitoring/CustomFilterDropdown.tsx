@@ -83,7 +83,7 @@ export function CustomFilterDropdown<T extends number | string = number>({
 
   return (
     <div className="space-y-1.5 relative" ref={containerRef}>
-      <label className="text-[11px] font-semibold text-[#8B9BB4] block">
+      <label className="text-[11px] font-semibold text-[var(--map-text-muted)] block">
         {label}
       </label>
 
@@ -99,22 +99,20 @@ export function CustomFilterDropdown<T extends number | string = number>({
         }}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        className={`w-full min-h-10 lg:min-h-0 bg-[#12192B] border rounded-md px-2.5 py-2 lg:py-1.5 text-xs text-[#F0F6FC] transition-colors flex items-center justify-between text-left cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#00D2FF] ${
-          isOpen
-            ? 'border-[#00D2FF] ring-1 ring-[#00D2FF]'
-            : 'border-[#1E2942] hover:border-[#2C3B59]'
+        className={`w-full min-h-10 lg:min-h-0 nusa-map-field px-2.5 py-2 lg:py-1.5 text-xs transition-colors flex items-center justify-between text-left cursor-pointer nusa-focus ${
+          isOpen ? 'ring-1 ring-emerald-500 border-emerald-500' : ''
         } ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
       >
         <div className="truncate pr-2">
           {selectedOption ? (
-            <span className="font-medium text-[#F0F6FC]">{selectedOption.label}</span>
+            <span className="font-medium text-[var(--map-text)]">{selectedOption.label}</span>
           ) : (
-            <span className="text-[#8B9BB4]">{placeholder}</span>
+            <span className="text-[var(--map-text-muted)]">{placeholder}</span>
           )}
         </div>
         <svg
-          className={`w-3.5 h-3.5 text-[#8B9BB4] shrink-0 transition-transform duration-150 ${
-            isOpen ? 'rotate-180 text-[#00D2FF]' : ''
+          className={`w-3.5 h-3.5 text-[var(--map-text-muted)] shrink-0 transition-transform duration-150 ${
+            isOpen ? 'rotate-180 text-emerald-400' : ''
           }`}
           fill="none"
           stroke="currentColor"
@@ -126,22 +124,22 @@ export function CustomFilterDropdown<T extends number | string = number>({
 
       {/* Floating Dropdown Menu with Max-Height and Smooth Dark Scrollbar */}
       {isOpen && (
-        <div className="absolute z-50 left-0 right-0 mt-1 bg-[#0D1322] border border-[#1E2942] rounded-lg shadow-2xl overflow-hidden backdrop-blur-md">
+        <div className="absolute z-50 left-0 right-0 mt-1 bg-[var(--map-chrome)] border border-[var(--map-chrome-border)] rounded-lg shadow-2xl overflow-hidden backdrop-blur-md">
           {showSearch && (
-            <div className="p-1.5 border-b border-[#1E2942] bg-[#12192B]/90">
+            <div className="p-1.5 border-b border-[var(--map-chrome-border)] bg-[var(--map-chrome-elevated)]">
               <input
                 ref={searchInputRef}
                 type="text"
                 placeholder={`Cari ${label.toLowerCase()}...`}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#0D1322] border border-[#1E2942] focus:border-[#00D2FF] rounded px-2.5 py-1 text-xs text-[#F0F6FC] placeholder-[#566680] focus:outline-none"
+                className="w-full bg-[var(--map-chrome)] border border-[var(--map-chrome-border)] focus:border-emerald-500 rounded px-2.5 py-1 text-xs text-[var(--map-text)] placeholder-[var(--map-text-muted)] focus:outline-none"
               />
             </div>
           )}
 
           {/* Scrollable list */}
-          <div className="max-h-56 overflow-y-auto p-1 space-y-0.5" role="listbox">
+          <div className="max-h-56 overflow-y-auto p-1 space-y-0.5 custom-scrollbar" role="listbox">
             {/* Opsi Reset (Semua) */}
             <button
               type="button"
@@ -153,18 +151,18 @@ export function CustomFilterDropdown<T extends number | string = number>({
               aria-selected={value === null}
               className={`w-full text-left px-2.5 py-1.5 text-xs rounded transition-colors flex items-center justify-between cursor-pointer ${
                 value === null
-                  ? 'bg-[#0E3A5D] text-[#00D2FF] font-semibold'
-                  : 'text-[#8B9BB4] hover:bg-[#12192B] hover:text-[#F0F6FC]'
+                  ? 'bg-emerald-600/20 text-emerald-400 font-semibold'
+                  : 'text-[var(--map-text-muted)] hover:bg-[var(--map-chrome-elevated)] hover:text-[var(--map-text)]'
               }`}
             >
               <span>{placeholder}</span>
               {value === null && (
-                <span className="w-1.5 h-1.5 rounded-full bg-[#00D2FF] shrink-0" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
               )}
             </button>
 
             {filteredOptions.length === 0 ? (
-              <div className="px-2.5 py-3 text-[11px] text-[#566680] text-center italic">
+              <div className="px-2.5 py-3 text-[11px] text-[var(--map-text-muted)] text-center italic">
                 Tidak ada data yang cocok
               </div>
             ) : (
@@ -182,20 +180,20 @@ export function CustomFilterDropdown<T extends number | string = number>({
                     aria-selected={isSelected}
                     className={`w-full text-left px-2.5 py-1.5 text-xs rounded transition-colors flex items-center justify-between cursor-pointer ${
                       isSelected
-                        ? 'bg-[#0E3A5D] text-[#00D2FF] font-semibold'
-                        : 'text-[#F0F6FC] hover:bg-[#12192B]'
+                        ? 'bg-emerald-600/20 text-emerald-400 font-semibold'
+                        : 'text-[var(--map-text)] hover:bg-[var(--map-chrome-elevated)]'
                     }`}
                   >
                     <div className="truncate pr-2 min-w-0">
                       <div className="truncate">{opt.label}</div>
                       {opt.sublabel && (
-                        <div className="text-[10px] text-[#8B9BB4] font-mono truncate">
+                        <div className="text-[10px] text-[var(--map-text-muted)] font-mono truncate">
                           {opt.sublabel}
                         </div>
                       )}
                     </div>
                     {isSelected && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#00D2FF] shrink-0" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                     )}
                   </button>
                 );

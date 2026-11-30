@@ -13,7 +13,7 @@ import { catatAktivitas, KOLOM_PENGGUNA_PUBLIK } from '@/lib/auth/guard';
 import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from '@/lib/auth/rate-limit';
 import { normalizeHakAkses, type PenggunaPublik } from '@/types/auth';
 
-const PESAN_KREDENSIAL_SALAH = 'User Name / Email atau password salah.';
+const PESAN_KREDENSIAL_SALAH = 'Nama pengguna atau email, serta kata sandi tidak cocok.';
 
 function errorResponse(status: number, message: string, headers?: HeadersInit) {
   return NextResponse.json({ status: 'error', message }, { status, headers });
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   const rememberMe = Boolean(body?.rememberMe);
 
   if (!identifier || !password) {
-    return errorResponse(400, 'User Name dan password wajib diisi.');
+    return errorResponse(400, 'Nama pengguna dan kata sandi wajib diisi.');
   }
   if (identifier.length > 254 || password.length > 1024) {
     return errorResponse(400, 'Input terlalu panjang.');
@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
     const token = await createSessionToken(user.id, user.peran, maxAge);
     await catatAktivitas(user.id, 'login', null);
 
-    const response = NextResponse.json({ status: 'success', message: 'Login berhasil.', data: user });
+    const response = NextResponse.json({ status: 'success', message: 'Masuk berhasil.', data: user });
     response.cookies.set(SESSION_COOKIE, token, sessionCookieOptions(maxAge));
     return response;
   } catch (err) {

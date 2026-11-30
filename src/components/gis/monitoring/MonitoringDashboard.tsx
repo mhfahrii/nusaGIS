@@ -84,8 +84,24 @@ function computeUnionBbox(layerList: LayerPeta[]): [number, number, number, numb
   return found ? [minX, minY, maxX, maxY] : null;
 }
 
-export function MonitoringDashboard() {
+export interface MonitoringDashboardProps {
+  /** Ditanam di portal satu halaman (sidebar navigasi utama di luar komponen ini) */
+  embedded?: boolean;
+  onOpenAnalisa?: () => void;
+  onOpenHakAkses?: () => void;
+  isUploadModalOpen?: boolean;
+  onUploadModalOpenChange?: (open: boolean) => void;
+}
+
+export function MonitoringDashboard({
+  embedded = false,
+  onOpenAnalisa,
+  onOpenHakAkses,
+  isUploadModalOpen: isUploadModalOpenProp,
+  onUploadModalOpenChange,
+}: MonitoringDashboardProps = {}) {
   const { user, loading: authLoading } = useAuth();
+  const shellHeight = embedded ? 'h-full min-h-0' : 'h-dvh';
   const isMandorLocked = Boolean(user && user.peran !== 'admin' && user.afdeling_id);
   const lockedAfdelingId = isMandorLocked && user?.afdeling_id ? Number(user.afdeling_id) : null;
   const canViewMap = hasPermission(user, 'lihat_peta');
@@ -98,9 +114,21 @@ export function MonitoringDashboard() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
   const [mobileDrawer, setMobileDrawer] = useState<'none' | 'filter' | 'kpi'>('none');
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [internalUploadModalOpen, setInternalUploadModalOpen] = useState(false);
+  const isUploadModalOpen = isUploadModalOpenProp !== undefined ? isUploadModalOpenProp : internalUploadModalOpen;
+  const setIsUploadModalOpen = (open: boolean) => {
+    if (onUploadModalOpenChange) onUploadModalOpenChange(open);
+    setInternalUploadModalOpen(open);
+  };
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [deletedCount, setDeletedCount] = useState<number>(0);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   // Time & Period state
   const selectedYear = '2026';
@@ -118,7 +146,6 @@ export function MonitoringDashboard() {
   const [selectedWilayah, setSelectedWilayah] = useState('');
   const [selectedKebunId, setSelectedKebunId] = useState<number | null>(null);
   const [selectedAfdelingId, setSelectedAfdelingId] = useState<number | null>(null);
-  const [selectedStatusFilter, setSelectedStatusFilter] = useState<'all' | 'ktg' | 'ks_gpa'>('all');
 
   // Active map and selection states
   const [selectedLayerId, setSelectedLayerId] = useState<number | null>(null);
@@ -863,14 +890,18 @@ export function MonitoringDashboard() {
         }
 
         refreshStatsAndLayers();
+        setToast({ type: 'success', message: `Layer "${layerName}" berhasil dihapus.` });
         return true;
       } else {
-        alert(json.detail || json.message || `Gagal menghapus layer "${layerName}".`);
+        setToast({
+          type: 'error',
+          message: json.detail || json.message || `Gagal menghapus layer "${layerName}".`,
+        });
         return false;
       }
     } catch (err) {
       console.error('Delete layer error:', err);
-      alert(`Terjadi kesalahan saat menghapus layer "${layerName}".`);
+      setToast({ type: 'error', message: `Terjadi kesalahan saat menghapus layer "${layerName}".` });
       return false;
     }
   };
@@ -911,14 +942,21 @@ export function MonitoringDashboard() {
           setSelectedLayerId(null);
         }
         refreshStatsAndLayers();
+        setToast({ type: 'success', message: `Data wilayah "${wilayahName}" berhasil dihapus.` });
         return true;
       } else {
-        alert(json.detail || json.message || `Gagal menghapus data wilayah "${wilayahName}".`);
+        setToast({
+          type: 'error',
+          message: json.detail || json.message || `Gagal menghapus data wilayah "${wilayahName}".`,
+        });
         return false;
       }
     } catch (err) {
       console.error('Delete wilayah error:', err);
-      alert(`Terjadi kesalahan saat menghapus data wilayah "${wilayahName}".`);
+      setToast({
+        type: 'error',
+        message: `Terjadi kesalahan saat menghapus data wilayah "${wilayahName}".`,
+      });
       return false;
     }
   };
@@ -961,49 +999,53 @@ export function MonitoringDashboard() {
     (selectedWilayah ? 1 : 0) +
     (selectedKebunId ? 1 : 0) +
     (selectedAfdelingId ? 1 : 0) +
-    (selectedBlokValue ? 1 : 0) +
-    (selectedStatusFilter !== 'all' ? 1 : 0);
-
-  const isFilteredByHierarchy = Boolean(
-    selectedPerusahaan || selectedWilayah || selectedKebunId || selectedAfdelingId
-  );
-  const headerCommodityLabel = isFilteredByHierarchy
-    ? stats?.komoditas || 'Semua Komoditas'
-    : 'Semua Komoditas';
+    (selectedBlokValue ? 1 : 0);
 
   if (!authLoading && user && !canViewMap) {
     return (
-      <div className="h-dvh w-full overflow-hidden flex flex-col bg-[#0A0E1A] text-[#F0F6FC] font-sans antialiased select-none">
-        <MonitoringHeader
-          kebunList={kebunList}
-          selectedKebunId={selectedKebunId}
-          selectedStatusFilter={selectedStatusFilter}
-          onSelectStatusFilter={(val) => setSelectedStatusFilter(val as 'all' | 'ktg' | 'ks_gpa')}
-          activeCommodity={headerCommodityLabel}
-          onOpenUpload={() => {
-            if (canUpload) setIsUploadModalOpen(true);
-          }}
-        />
+      <div
+        className={`${shellHeight} w-full overflow-hidden flex flex-col bg-(--map-shell) text-(--map-text) font-sans antialiased select-none`}
+      >
+        {!embedded && (
+          <MonitoringHeader
+            kebunList={kebunList}
+            selectedKebunId={selectedKebunId}
+            onOpenUpload={() => {
+              if (canUpload) setIsUploadModalOpen(true);
+            }}
+            embedded={embedded}
+          />
+        )}
         <div className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-[#0D1322] border border-[#1E2942] rounded-2xl p-6 text-center shadow-2xl space-y-4">
+          <div className="max-w-md w-full bg-(--map-chrome) border border-(--map-chrome-border) rounded-2xl p-6 text-center shadow-2xl space-y-4">
             <div className="w-12 h-12 mx-auto rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
               <IconMap className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
-              <h2 className="text-base font-bold text-[#F0F6FC]">
+              <h2 className="text-base font-bold text-text-primary">
                 Akses Lihat Peta Belum Diaktifkan
               </h2>
-              <p className="text-xs text-[#8B9BB4] leading-relaxed">
-                Akun Anda ({user.nama}) saat ini tidak memiliki hak akses <strong className="text-[#00D2FF]">Lihat Peta &amp; Statistik Spasial</strong>. Hubungi Administrator untuk mengaktifkan izin akses peta pada akun Anda.
+              <p className="text-xs text-text-secondary leading-relaxed">
+                Akun Anda ({user.nama}) saat ini tidak memiliki hak akses <strong className="text-emerald-400">Lihat Peta &amp; Statistik Spasial</strong>. Hubungi Administrator untuk mengaktifkan izin akses peta pada akun Anda.
               </p>
             </div>
             <div className="pt-2 flex items-center justify-center gap-3">
-              <Link
-                href="/dashboard"
-                className="px-4 py-2 rounded-lg bg-[#00D2FF] hover:bg-[#38BDF8] text-[#0A0E1A] font-bold text-xs transition-colors shadow-md shadow-[#00D2FF]/20"
-              >
-                Buka Halaman Profil &amp; Hak Akses
-              </Link>
+              {onOpenHakAkses ? (
+                <button
+                  type="button"
+                  onClick={onOpenHakAkses}
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-colors shadow-md shadow-emerald-900/30 cursor-pointer"
+                >
+                  Ajukan / Kelola Hak Akses
+                </button>
+              ) : (
+                <Link
+                  href="/dashboard"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-colors shadow-md shadow-emerald-900/30"
+                >
+                  Buka Halaman Profil &amp; Hak Akses
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -1012,18 +1054,20 @@ export function MonitoringDashboard() {
   }
 
   return (
-    <div className="h-dvh w-full overflow-hidden flex flex-col bg-[#0A0E1A] text-[#F0F6FC] font-sans antialiased select-none">
-      {/* 1. TOP HEADER (RPN Monitoring Dashboard Style) */}
-      <MonitoringHeader
-        kebunList={kebunList}
-        selectedKebunId={selectedKebunId}
-        selectedStatusFilter={selectedStatusFilter}
-        onSelectStatusFilter={(val) => setSelectedStatusFilter(val as 'all' | 'ktg' | 'ks_gpa')}
-        activeCommodity={headerCommodityLabel}
-        onOpenUpload={() => {
-          if (canUpload) setIsUploadModalOpen(true);
-        }}
-      />
+    <div
+      className={`${shellHeight} w-full overflow-hidden flex flex-col bg-(--map-shell) text-(--map-text) font-sans antialiased select-none`}
+    >
+      {/* 1. TOP HEADER (hanya tampil jika standalone; saat embedded di portal, PortalTopBar menggantikannya) */}
+      {!embedded && (
+        <MonitoringHeader
+          kebunList={kebunList}
+          selectedKebunId={selectedKebunId}
+          onOpenUpload={() => {
+            if (canUpload) setIsUploadModalOpen(true);
+          }}
+          embedded={embedded}
+        />
+      )}
 
       {/* 2. MAIN WORKSPACE BODY */}
       <div className="flex-1 flex min-h-0 relative overflow-hidden">
@@ -1033,8 +1077,6 @@ export function MonitoringDashboard() {
           onToggle={() => setIsSidebarOpen((prev) => !prev)}
           isMobileOpen={mobileDrawer === 'filter'}
           onCloseMobile={() => setMobileDrawer('none')}
-          selectedStatusFilter={selectedStatusFilter}
-          onSelectStatusFilter={(val) => setSelectedStatusFilter(val as 'all' | 'ktg' | 'ks_gpa')}
           kebunList={kebunList}
           afdelingList={effectiveAfdelingList}
           selectedPerusahaan={selectedPerusahaan}
@@ -1086,7 +1128,7 @@ export function MonitoringDashboard() {
               onClearPerusahaan={() => handleSelectPerusahaan('')}
               selectedWilayah={selectedWilayah}
               selectedLayerId={selectedLayerId}
-              statusFilter={selectedStatusFilter}
+              statusFilter="all"
               selectedAfdelingId={selectedAfdelingId}
               afdelingList={effectiveAfdelingList}
               onSelectFeature={(featId, layerId) => {
@@ -1156,21 +1198,22 @@ export function MonitoringDashboard() {
             },
             { normal: 0, moderate: 0, high: 0, critical: 0 }
           )}
+          onOpenAnalisa={onOpenAnalisa}
         />
       </div>
 
       {/* Mobile & Tablet Bottom Navigation Bar (< lg) */}
       <nav
         aria-label="Navigasi Mobile GIS"
-        className="lg:hidden shrink-0 bg-[#0D1322] border-t border-[#1E2942] grid grid-cols-3 pb-[env(safe-area-inset-bottom)] z-[1160]"
+        className="lg:hidden shrink-0 bg-white border-t border-slate-200 grid grid-cols-3 pb-[env(safe-area-inset-bottom)] z-1160"
       >
         <button
           type="button"
           onClick={() => setMobileDrawer('none')}
-          className={`min-h-[56px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+          className={`min-h-14 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
             mobileDrawer === 'none'
-              ? 'text-[#00D2FF] bg-[#12192B]/80'
-              : 'text-[#8B9BB4] active:bg-[#12192B]'
+              ? 'text-emerald-700 bg-emerald-50'
+              : 'text-slate-500 active:bg-slate-100'
           }`}
         >
           <IconMap className="w-5 h-5" />
@@ -1180,16 +1223,16 @@ export function MonitoringDashboard() {
         <button
           type="button"
           onClick={() => setMobileDrawer((prev) => (prev === 'filter' ? 'none' : 'filter'))}
-          className={`min-h-[56px] relative flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+          className={`min-h-14 relative flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
             mobileDrawer === 'filter'
-              ? 'text-[#00D2FF] bg-[#12192B]/80'
-              : 'text-[#8B9BB4] active:bg-[#12192B]'
+              ? 'text-emerald-700 bg-emerald-50'
+              : 'text-slate-500 active:bg-slate-100'
           }`}
         >
           <div className="relative">
             <IconFilter className="w-5 h-5" />
             {activeFilterCount > 0 && (
-              <span className="absolute -top-1.5 -right-2 min-w-4 h-4 px-1 rounded-full bg-[#00D2FF] text-[#0A0E1A] text-[9px] font-extrabold flex items-center justify-center tabular-nums">
+              <span className="absolute -top-1.5 -right-2 min-w-4 h-4 px-1 rounded-full bg-emerald-500 text-(--map-canvas) text-[9px] font-extrabold flex items-center justify-center tabular-nums">
                 {activeFilterCount}
               </span>
             )}
@@ -1200,14 +1243,14 @@ export function MonitoringDashboard() {
         <button
           type="button"
           onClick={() => setMobileDrawer((prev) => (prev === 'kpi' ? 'none' : 'kpi'))}
-          className={`min-h-[56px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+          className={`min-h-14 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
             mobileDrawer === 'kpi'
-              ? 'text-[#00D2FF] bg-[#12192B]/80'
-              : 'text-[#8B9BB4] active:bg-[#12192B]'
+              ? 'text-emerald-700 bg-emerald-50'
+              : 'text-slate-500 active:bg-slate-100'
           }`}
         >
           <IconDashboard className="w-5 h-5" />
-          <span>KPI</span>
+          <span>Ringkasan</span>
         </button>
       </nav>
 
@@ -1227,6 +1270,29 @@ export function MonitoringDashboard() {
           refreshStatsAndLayers();
         }}
       />
+
+      {/* Toast Feedback Banner */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed top-4 left-4 right-4 sm:left-auto z-1500 sm:max-w-sm rounded-xl px-4 py-2.5 text-xs font-medium shadow-xl flex items-center justify-between gap-3 border ${
+            toast.type === 'error'
+              ? 'bg-rose-950/90 border-rose-500/50 text-rose-100'
+              : 'bg-emerald-950/90 border-emerald-500/50 text-emerald-100'
+          }`}
+        >
+          <span>{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="p-1 rounded text-white/70 hover:text-white cursor-pointer"
+            aria-label="Tutup notifikasi"
+          >
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 }
