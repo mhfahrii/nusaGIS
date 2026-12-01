@@ -744,7 +744,7 @@ export function GisUploadModal({
       >
         <div className="min-h-12 px-3.5 sm:px-5 py-2 bg-(--map-chrome) border-b border-(--map-chrome-border) flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-emerald-600/20 border border-emerald-500/40 flex items-center justify-center text-emerald-600 shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-emerald-600/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
               <IconAddData className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -767,8 +767,8 @@ export function GisUploadModal({
         </div>
 
         {errorMessage && (
-          <div className="mx-3.5 sm:mx-5 mt-3 sm:mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-800 text-xs flex items-start gap-2">
-            <span className="font-bold text-rose-600 shrink-0">Pemberitahuan:</span>
+          <div className="mx-3.5 sm:mx-5 mt-3 sm:mt-4 p-3 bg-rose-500/15 border border-rose-500/35 rounded-lg text-rose-300 text-xs flex items-start gap-2">
+            <span className="font-bold text-rose-400 shrink-0">Pemberitahuan:</span>
             <span>{errorMessage}</span>
           </div>
         )}
@@ -786,12 +786,12 @@ export function GisUploadModal({
                   files.length === 0 ? 'cursor-pointer' : ''
                 } ${
                   isDragging
-                    ? 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/20'
+                    ? 'border-emerald-500 bg-emerald-500/15 ring-2 ring-emerald-500/20'
                     : files.length > 0
                     ? fileSummary?.type === 'unsupported'
-                      ? 'border-rose-500/70 bg-slate-50'
-                      : 'border-emerald-500/70 bg-slate-50'
-                    : 'border-emerald-400/45 hover:border-emerald-500/65 bg-slate-50/90'
+                      ? 'border-rose-500/70 bg-[#12192B]'
+                      : 'border-emerald-500/70 bg-[#12192B]'
+                    : 'border-emerald-400/45 hover:border-emerald-500/65 bg-[#12192B]'
                 }`}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -862,7 +862,7 @@ export function GisUploadModal({
 
                 {files.length === 0 ? (
                   <div className="space-y-3">
-                    <div className="w-12 h-12 mx-auto rounded-full bg-(--map-chrome-elevated) group-hover:bg-emerald-50 border border-(--map-chrome-border) group-hover:border-emerald-400/60 flex items-center justify-center text-(--map-text-muted) group-hover:text-emerald-600 transition-colors">
+                    <div className="w-12 h-12 mx-auto rounded-full bg-(--map-chrome-elevated) group-hover:bg-emerald-500/20 border border-(--map-chrome-border) group-hover:border-emerald-400/60 flex items-center justify-center text-(--map-text-muted) group-hover:text-emerald-400 transition-colors">
                       <IconLayers className="w-6 h-6" aria-hidden="true" />
                     </div>
 
@@ -882,7 +882,7 @@ export function GisUploadModal({
                           e.stopPropagation();
                           document.getElementById('gis-file-input')?.click();
                         }}
-                        className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
+                        className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500/200 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
                       >
                         <IconAddData className="w-4 h-4 text-white" aria-hidden="true" />
                         <span>Pilih berkas atau ZIP</span>
@@ -894,9 +894,9 @@ export function GisUploadModal({
                           e.stopPropagation();
                           document.getElementById('gis-folder-input')?.click();
                         }}
-                        className="text-xs font-semibold text-amber-600 hover:text-amber-500 underline underline-offset-4 px-2 py-1.5 rounded-lg hover:bg-amber-50 transition-colors flex items-center gap-1.5 cursor-pointer"
+                        className="text-xs font-semibold text-amber-400 hover:text-amber-500 underline underline-offset-4 px-2 py-1.5 rounded-lg hover:bg-amber-500/20 transition-colors flex items-center gap-1.5 cursor-pointer"
                       >
-                        <IconFolder className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+                        <IconFolder className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
                         <span>atau pilih satu folder lengkap</span>
                       </button>
                     </div>
@@ -978,7 +978,7 @@ export function GisUploadModal({
                         className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold flex items-center gap-1 ${
                           fileSummary.prjCount > 0
                             ? 'bg-emerald-950 text-emerald-300 border border-emerald-700'
-                            : 'bg-slate-100 text-(--map-text-muted) border border-(--map-chrome-border)'
+                            : 'bg-[#19233A] text-(--map-text-muted) border border-(--map-chrome-border)'
                         }`}
                       >
                         {fileSummary.prjCount > 0 ? '✓' : '-'} .prj ({fileSummary.prjCount})
@@ -987,7 +987,7 @@ export function GisUploadModal({
                         className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold flex items-center gap-1 ${
                           fileSummary.shxCount > 0
                             ? 'bg-sky-950 text-sky-300 border border-sky-800'
-                            : 'bg-slate-100 text-(--map-text-muted) border border-(--map-chrome-border)'
+                            : 'bg-[#19233A] text-(--map-text-muted) border border-(--map-chrome-border)'
                         }`}
                       >
                         {fileSummary.shxCount > 0 ? '✓' : '-'} .shx ({fileSummary.shxCount})
@@ -997,7 +997,7 @@ export function GisUploadModal({
                     {fileSummary.shpList && fileSummary.shpList.length > 0 && (
                       <div className="text-[10px] text-(--map-text-muted) pt-1 border-t border-(--map-chrome-border) flex items-center gap-1.5">
                         <span className="text-(--map-text-muted) font-medium">Layer terdeteksi:</span>
-                        <span className="text-slate-600 font-mono truncate">
+                        <span className="text-slate-300 font-mono truncate">
                           {fileSummary.shpList.slice(0, 3).join(', ')}
                           {fileSummary.shpList.length > 3 && ` +${fileSummary.shpList.length - 3} lainnya`}
                         </span>
@@ -1020,7 +1020,7 @@ export function GisUploadModal({
                           setFiles([]);
                           setErrorMessage(null);
                         }}
-                        className="px-3 py-1 rounded-lg bg-(--map-chrome-elevated) hover:bg-slate-100 border border-(--map-chrome-border) text-xs text-(--map-text) cursor-pointer"
+                        className="px-3 py-1 rounded-lg bg-(--map-chrome-elevated) hover:bg-[#19233A] border border-(--map-chrome-border) text-xs text-(--map-text) cursor-pointer"
                       >
                         Ubah sumber data
                       </button>
@@ -1052,7 +1052,7 @@ export function GisUploadModal({
                           e.stopPropagation();
                           document.getElementById('gis-file-input')?.click();
                         }}
-                        className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-500 underline cursor-pointer"
+                        className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-500 underline cursor-pointer"
                       >
                         Ganti berkas
                       </button>
@@ -1072,7 +1072,7 @@ export function GisUploadModal({
                 )}
               </div>
 
-              <div className="p-3.5 bg-emerald-50/90 border border-(--map-chrome-border) rounded-lg space-y-2.5">
+              <div className="p-3.5 bg-emerald-500/15 border border-(--map-chrome-border) rounded-lg space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
                     <div>
@@ -1087,7 +1087,7 @@ export function GisUploadModal({
                   <button
                     type="button"
                     onClick={() => setShowManualCrs((prev) => !prev)}
-                    className="text-[10px] text-emerald-600 hover:text-emerald-500 hover:underline cursor-pointer shrink-0 ml-2"
+                    className="text-[10px] text-emerald-400 hover:text-emerald-500 hover:underline cursor-pointer shrink-0 ml-2"
                   >
                     {showManualCrs ? 'Sembunyikan pengaturan' : 'Pengaturan lanjutan'}
                   </button>
@@ -1095,7 +1095,7 @@ export function GisUploadModal({
 
                 {showManualCrs && (
                   <div className="pt-2 border-t border-(--map-chrome-border) space-y-1.5">
-                    <label className="text-[11px] font-semibold text-slate-600 flex items-center justify-between">
+                    <label className="text-[11px] font-semibold text-slate-300 flex items-center justify-between">
                       <span>Sistem koordinat cadangan (pengguna ahli):</span>
                       <span className="text-[10px] text-slate-500 font-mono">WGS84 / UTM</span>
                     </label>
@@ -1116,11 +1116,11 @@ export function GisUploadModal({
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="p-3 bg-emerald-500/15 border border-emerald-500/35 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="w-2 h-2 rounded-full bg-emerald-600" />
                   <span className="text-(--map-text-muted)">Sumber data:</span>
-                  <span className="font-bold text-emerald-600">{fileName}</span>
+                  <span className="font-bold text-emerald-400">{fileName}</span>
                   <span className="text-(--map-text-muted) font-mono text-[11px]">
                     ({detectedDatasets.length} layer spasial terdeteksi)
                   </span>
@@ -1128,7 +1128,7 @@ export function GisUploadModal({
                 <button
                   type="button"
                   onClick={() => setStep('select')}
-                  className="text-[11px] text-emerald-600 hover:underline cursor-pointer shrink-0"
+                  className="text-[11px] text-emerald-400 hover:underline cursor-pointer shrink-0"
                 >
                   ← Ubah sumber data
                 </button>
@@ -1137,7 +1137,7 @@ export function GisUploadModal({
               <div className="p-4 bg-(--map-chrome-elevated) border border-(--map-chrome-border) rounded-xl space-y-3 shadow-md">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-(--map-chrome-border) pb-2.5">
                   <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded bg-emerald-500/10 border border-emerald-400/30 flex items-center justify-center text-emerald-600 text-xs">
+                    <div className="w-6 h-6 rounded bg-emerald-500/10 border border-emerald-400/30 flex items-center justify-center text-emerald-400 text-xs">
                       <IconLayers className="w-3.5 h-3.5" aria-hidden="true" />
                     </div>
                     <div>
@@ -1209,7 +1209,7 @@ export function GisUploadModal({
                               setNewKebunPerusahaan('');
                             }
                           }}
-                          className="text-[10px] font-semibold text-emerald-600 hover:text-emerald-500 hover:underline cursor-pointer"
+                          className="text-[10px] font-semibold text-emerald-400 hover:text-emerald-500 hover:underline cursor-pointer"
                         >
                           {isNewPerusahaan ? '← Pilih dari daftar' : '+ Tambah perusahaan baru'}
                         </button>
@@ -1245,7 +1245,7 @@ export function GisUploadModal({
                               {p}
                             </option>
                           ))}
-                          <option value="__NEW__" className="bg-(--map-chrome) text-emerald-600 font-semibold">
+                          <option value="__NEW__" className="bg-(--map-chrome) text-emerald-400 font-semibold">
                             + Tambah perusahaan baru...
                           </option>
                         </select>
@@ -1261,7 +1261,7 @@ export function GisUploadModal({
                             <span>
                               Nama unit kebun baru <span className="text-rose-400">*</span>
                             </span>
-                            <span className="text-[9px] text-emerald-600">Terdeteksi otomatis</span>
+                            <span className="text-[9px] text-emerald-400">Terdeteksi otomatis</span>
                           </label>
                           <input
                             type="text"
@@ -1363,7 +1363,7 @@ export function GisUploadModal({
                       </div>
 
                       {curKebun && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-(--map-text-muted) bg-slate-50 rounded-lg px-3 py-1.5 border border-(--map-chrome-border)">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-(--map-text-muted) bg-[#12192B] rounded-lg px-3 py-1.5 border border-(--map-chrome-border)">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-(--map-text) font-semibold">
                               {curKebun.nama_kebun}
@@ -1377,7 +1377,7 @@ export function GisUploadModal({
                             </span>
                           </div>
                           {isPerusahaanChanged && (
-                            <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-400/40 text-emerald-600 text-[10px] font-semibold">
+                            <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-400/40 text-emerald-400 text-[10px] font-semibold">
                               Perusahaan akan diperbarui menjadi: {newKebunPerusahaan.trim()}
                             </span>
                           )}
@@ -1394,7 +1394,7 @@ export function GisUploadModal({
                     <span className="text-xs font-bold text-(--map-text)">
                       Layer spasial terdeteksi
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/10 text-emerald-600 border border-emerald-400/30">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-400/30">
                       {mappings.filter((m) => m.selected !== false).length} dari{' '}
                       {mappings.length} dipilih untuk impor
                     </span>
@@ -1404,14 +1404,14 @@ export function GisUploadModal({
                     <button
                       type="button"
                       onClick={() => toggleAllSelection(true)}
-                      className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 border border-slate-200 text-(--map-text-muted) hover:text-(--map-text) text-[10px] font-semibold transition-colors cursor-pointer"
+                      className="px-2.5 py-1 rounded bg-[#19233A] hover:bg-[#1E2942] border border-[#1E2942] text-(--map-text-muted) hover:text-(--map-text) text-[10px] font-semibold transition-colors cursor-pointer"
                     >
                       Pilih semua
                     </button>
                     <button
                       type="button"
                       onClick={() => toggleAllSelection(false)}
-                      className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 border border-slate-200 text-(--map-text-muted) hover:text-(--map-text) text-[10px] font-semibold transition-colors cursor-pointer"
+                      className="px-2.5 py-1 rounded bg-[#19233A] hover:bg-[#1E2942] border border-[#1E2942] text-(--map-text-muted) hover:text-(--map-text) text-[10px] font-semibold transition-colors cursor-pointer"
                     >
                       Kosongkan pilihan
                     </button>
@@ -1420,7 +1420,7 @@ export function GisUploadModal({
 
                 <div className="overflow-x-auto max-h-95">
                   <table className="w-full text-left border-collapse text-xs">
-                    <thead className="bg-slate-100 text-[10px] uppercase font-bold text-(--map-text-muted) tracking-wider sticky top-0 z-10 border-b border-(--map-chrome-border)">
+                    <thead className="bg-[#19233A] text-[10px] uppercase font-bold text-(--map-text-muted) tracking-wider sticky top-0 z-10 border-b border-(--map-chrome-border)">
                       <tr>
                         <th className="py-2.5 px-3 w-12 text-center">Pilih</th>
                         <th className="py-2.5 px-3 min-w-52.5">Berkas sumber dan geometri</th>
@@ -1444,8 +1444,8 @@ export function GisUploadModal({
                             key={ds.index}
                             className={`transition-colors ${
                               isChecked
-                                ? 'bg-white hover:bg-slate-50'
-                                : 'bg-slate-50/80 opacity-40 hover:opacity-70'
+                                ? 'bg-[#0D1322] hover:bg-[#19233A]'
+                                : 'bg-[#12192B] opacity-40 hover:opacity-70'
                             }`}
                           >
                             <td className="py-3 px-3 text-center align-middle">
@@ -1453,7 +1453,7 @@ export function GisUploadModal({
                                 type="checkbox"
                                 checked={isChecked}
                                 onChange={(e) => updateMapping(idx, 'selected', e.target.checked)}
-                                className="w-4 h-4 rounded border-(--map-chrome-border) text-emerald-600 focus:ring-0 focus:ring-offset-0 bg-(--map-chrome) cursor-pointer"
+                                className="w-4 h-4 rounded border-(--map-chrome-border) text-emerald-400 focus:ring-0 focus:ring-offset-0 bg-(--map-chrome) cursor-pointer"
                               />
                             </td>
 
@@ -1557,7 +1557,7 @@ export function GisUploadModal({
                                     type="button"
                                     disabled={!isChecked}
                                     onClick={() => updateMapping(idx, 'new_afdeling_nama', 'Afdeling Baru')}
-                                    className="text-[9px] text-emerald-600 hover:underline px-1 shrink-0"
+                                    className="text-[9px] text-emerald-400 hover:underline px-1 shrink-0"
                                     title="Daftarkan afdeling baru"
                                   >
                                     + Baru
@@ -1589,7 +1589,7 @@ export function GisUploadModal({
           <button
             type="button"
             onClick={handleClose}
-            className="px-3.5 py-1.5 rounded-lg border border-(--map-chrome-border) bg-white hover:bg-slate-50 text-xs text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+            className="px-3.5 py-1.5 rounded-lg border border-(--map-chrome-border) bg-[#0D1322] hover:bg-[#19233A] text-xs text-slate-300 hover:text-white transition-colors cursor-pointer"
           >
             Batal
           </button>
@@ -1599,7 +1599,7 @@ export function GisUploadModal({
               type="button"
               onClick={handleInspectFile}
               disabled={files.length === 0 || isInspecting}
-              className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-bold text-white shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500/200 disabled:opacity-50 text-xs font-bold text-white shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
             >
               {isInspecting ? (
                 <>
@@ -1622,7 +1622,7 @@ export function GisUploadModal({
                 type="button"
                 onClick={handleConfirmImport}
                 disabled={isImporting || mappings.filter((m) => m.selected !== false).length === 0}
-                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-xs font-bold text-white shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500/200 disabled:opacity-40 text-xs font-bold text-white shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 {isImporting ? (
                   <>

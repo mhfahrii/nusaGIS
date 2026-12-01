@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useMemo } from 'react';
 import type { MasterAktivitas } from '@/types/perkebunan';
@@ -174,47 +174,47 @@ export default function MasterAktivitasSection({
   const getKomoditasBadgeColor = (kom: string) => {
     switch (kom) {
       case 'Teh':
-        return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+        return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
       case 'Kelapa Sawit':
-        return 'bg-amber-50 text-amber-800 border-amber-200';
+        return 'bg-amber-500/15 text-amber-400 border-amber-500/30';
       case 'Tebu':
-        return 'bg-lime-50 text-lime-800 border-lime-200';
+        return 'bg-lime-500/15 text-lime-400 border-lime-500/30';
       case 'Karet':
-        return 'bg-sky-50 text-sky-800 border-sky-200';
+        return 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30';
       default:
-        return 'bg-blue-50 text-blue-800 border-blue-200';
+        return 'bg-blue-500/15 text-blue-400 border-blue-500/30';
     }
   };
 
   const getKategoriBadgeColor = (kat: string) => {
     switch (kat) {
       case 'panen':
-        return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+        return 'bg-green-500/10 text-green-300 border-green-500/20';
       case 'pemupukan':
-        return 'bg-purple-50 text-purple-800 border-purple-200';
+        return 'bg-purple-500/10 text-purple-300 border-purple-500/20';
       case 'hama_penyakit':
-        return 'bg-rose-50 text-rose-800 border-rose-200';
+        return 'bg-rose-500/10 text-rose-300 border-rose-500/20';
       case 'pangkas':
-        return 'bg-orange-50 text-orange-800 border-orange-200';
+        return 'bg-orange-500/10 text-orange-300 border-orange-500/20';
       default:
-        return 'bg-slate-100 text-slate-800 border-slate-200';
+        return 'bg-slate-500/10 text-slate-300 border-slate-500/20';
     }
   };
 
   return (
     <div className="space-y-5">
       {/* Header & Deskripsi Mandat */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+      <div className="bg-[#101726] border border-[#1E2942] rounded-2xl p-5 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-600 border border-emerald-300/30">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#00D2FF]/15 text-[#00D2FF] border border-[#00D2FF]/30">
                 Unified Master Data
               </span>
-              <span className="text-xs text-slate-500">Katalog Agronomi Terpadu PT RPN</span>
+              <span className="text-xs text-[#8B9BB4]">Katalog Agronomi Terpadu PT RPN</span>
             </div>
-            <h2 className="text-lg font-bold text-slate-900 mt-1">Master Data Aktivitas Perkebunan</h2>
-            <p className="text-xs text-slate-500 mt-0.5 max-w-2xl leading-relaxed">
+            <h2 className="text-lg font-bold text-white mt-1">Master Data Aktivitas Perkebunan</h2>
+            <p className="text-xs text-[#8B9BB4] mt-0.5 max-w-2xl leading-relaxed">
               Seluruh perlakuan agronomi lintas komoditas (Teh Gamboeng, Sawit, Tebu, Karet) disatukan dalam satu pintu master data terpadu untuk kebutuhan pencatatan harian mandor dan analisis produktivitas.
             </p>
           </div>
@@ -223,7 +223,7 @@ export default function MasterAktivitasSection({
             <button
               type="button"
               onClick={openAddModal}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-linear-to-r from-emerald-600 to-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-900/10 hover:opacity-95 transition-all cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#00D2FF] to-[#0099FF] text-[#0A0E1A] font-bold text-xs shadow-md shadow-[#00D2FF]/20 hover:opacity-95 transition-all cursor-pointer whitespace-nowrap"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" />
@@ -234,8 +234,8 @@ export default function MasterAktivitasSection({
         </div>
 
         {/* Filter Komoditas (Pill Buttons) */}
-        <div className="flex items-center gap-2 mt-5 pt-4 border-t border-slate-200 overflow-x-auto pb-1">
-          <span className="text-xs text-slate-500 font-medium mr-1 whitespace-nowrap">Komoditas:</span>
+        <div className="flex items-center gap-2 mt-5 pt-4 border-t border-[#1E2942] overflow-x-auto pb-1">
+          <span className="text-xs text-[#8B9BB4] font-medium mr-1 whitespace-nowrap">Komoditas:</span>
           {KOMODITAS_OPTIONS.map((kom) => {
             const isSelected = selectedKomoditas === kom;
             const count =
@@ -250,12 +250,12 @@ export default function MasterAktivitasSection({
                 onClick={() => setSelectedKomoditas(kom)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap border flex items-center gap-1.5 ${
                   isSelected
-                    ? 'bg-emerald-600/20 text-emerald-600 border-emerald-300/60 shadow-sm'
-                    : 'bg-white border border-slate-200 text-slate-500 hover:text-slate-900 hover:border-slate-300'
+                    ? 'bg-[#00D2FF]/20 text-[#00D2FF] border-[#00D2FF]/50 shadow-sm'
+                    : 'bg-[#131D31] text-[#8B9BB4] border-[#1E2942] hover:text-white hover:border-[#2D3F66]'
                 }`}
               >
                 <span>{kom}</span>
-                <span className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono ${isSelected ? 'bg-emerald-100 text-emerald-800' : 'bg-white text-slate-500'}`}>
+                <span className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono ${isSelected ? 'bg-[#00D2FF]/30 text-white' : 'bg-[#0D1322] text-[#8B9BB4]'}`}>
                   {count}
                 </span>
               </button>
@@ -269,7 +269,7 @@ export default function MasterAktivitasSection({
         <div className="flex items-center gap-2 flex-1 max-w-md">
           <div className="relative w-full">
             <svg
-              className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-4 h-4 text-[#8B9BB4] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -281,14 +281,14 @@ export default function MasterAktivitasSection({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari aktivitas atau kode (misal: Petik, Pangkas, TEH-PTK)..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#101726] border border-[#1E2942] text-xs text-white placeholder-[#566680] focus:outline-none focus:border-[#00D2FF]"
             />
           </div>
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="text-xs text-slate-500 hover:text-slate-900 px-2 py-1"
+              className="text-xs text-[#8B9BB4] hover:text-white px-2 py-1"
             >
               Reset
             </button>
@@ -299,7 +299,7 @@ export default function MasterAktivitasSection({
           <select
             value={selectedKategori}
             onChange={(e) => setSelectedKategori(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+            className="px-3 py-2 rounded-xl bg-[#101726] border border-[#1E2942] text-xs text-white focus:outline-none focus:border-[#00D2FF]"
           >
             {KATEGORI_OPTIONS.map((k) => (
               <option key={k.value} value={k.value}>
@@ -311,11 +311,11 @@ export default function MasterAktivitasSection({
       </div>
 
       {/* Table Data */}
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm min-w-0">
-        <div className="overflow-x-auto overscroll-x-contain max-w-full">
-          <table className="w-full min-w-4xl text-left border-collapse text-xs">
+      <div className="bg-[#101726] border border-[#1E2942] rounded-2xl overflow-hidden shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-white text-slate-500 font-semibold text-[10px] border-b border-slate-200">
+              <tr className="bg-[#131D31] text-[#8B9BB4] font-semibold uppercase tracking-wider text-[10px] border-b border-[#1E2942]">
                 <th className="py-3 px-4">Kode</th>
                 <th className="py-3 px-4">Nama Aktivitas</th>
                 <th className="py-3 px-4">Komoditas</th>
@@ -326,26 +326,26 @@ export default function MasterAktivitasSection({
                 {canEdit && <th className="py-3 px-4 text-right">Aksi</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-[#1E2942]">
               {loading ? (
                 <tr>
-                  <td colSpan={canEdit ? 8 : 7} className="py-12 text-center text-slate-500">
+                  <td colSpan={canEdit ? 8 : 7} className="py-12 text-center text-[#8B9BB4]">
                     Memuat daftar master data aktivitas...
                   </td>
                 </tr>
               ) : filteredList.length === 0 ? (
                 <tr>
-                  <td colSpan={canEdit ? 8 : 7} className="py-12 text-center text-slate-500">
+                  <td colSpan={canEdit ? 8 : 7} className="py-12 text-center text-[#8B9BB4]">
                     Tidak ada aktivitas yang sesuai dengan filter.
                   </td>
                 </tr>
               ) : (
                 filteredList.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="py-3 px-4 font-mono font-bold text-emerald-600">
+                  <tr key={item.id} className="hover:bg-[#131E33] transition-colors">
+                    <td className="py-3 px-4 font-mono font-bold text-[#00D2FF]">
                       {item.kode_aktivitas}
                     </td>
-                    <td className="py-3 px-4 font-semibold text-slate-900">
+                    <td className="py-3 px-4 font-semibold text-white">
                       {item.nama_aktivitas}
                     </td>
                     <td className="py-3 px-4">
@@ -358,18 +358,18 @@ export default function MasterAktivitasSection({
                         {item.kategori.replace('_', ' ')}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-mono text-slate-800">
+                    <td className="py-3 px-4 font-mono text-[#E2E8F0]">
                       {item.satuan_hasil}
                     </td>
-                    <td className="py-3 px-4 text-slate-500 max-w-xs truncate" title={item.deskripsi || ''}>
+                    <td className="py-3 px-4 text-[#8B9BB4] max-w-xs truncate" title={item.deskripsi || ''}>
                       {item.deskripsi || '-'}
                     </td>
                     <td className="py-3 px-4 text-center">
                       <span
                         className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                           item.is_aktif
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : 'bg-rose-50 text-rose-800 border-rose-200'
+                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                            : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
                         }`}
                       >
                         {item.is_aktif ? 'Aktif' : 'Nonaktif'}
@@ -381,7 +381,7 @@ export default function MasterAktivitasSection({
                           <button
                             type="button"
                             onClick={() => openEditModal(item)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200 transition-colors"
+                            className="p-1.5 rounded-lg text-[#8B9BB4] hover:text-white hover:bg-[#1E2942] transition-colors"
                             title="Edit Aktivitas"
                           >
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -393,8 +393,8 @@ export default function MasterAktivitasSection({
                             onClick={() => handleToggleStatus(item)}
                             className={`p-1.5 rounded-lg transition-colors ${
                               item.is_aktif
-                                ? 'text-amber-700 hover:bg-amber-50'
-                                : 'text-emerald-700 hover:bg-emerald-50'
+                                ? 'text-amber-400 hover:bg-amber-500/200/10'
+                                : 'text-emerald-400 hover:bg-emerald-500/200/10'
                             }`}
                             title={item.is_aktif ? 'Nonaktifkan' : 'Aktifkan'}
                           >
@@ -415,7 +415,7 @@ export default function MasterAktivitasSection({
             </tbody>
           </table>
         </div>
-        <div className="py-2.5 px-4 bg-white border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
+        <div className="py-2.5 px-4 bg-[#131D31] border-t border-[#1E2942] flex items-center justify-between text-[11px] text-[#8B9BB4]">
           <span>Menampilkan {filteredList.length} dari {aktivitasList.length} aktivitas terdaftar</span>
           <span>Komoditas aktif: {selectedKomoditas}</span>
         </div>
@@ -424,20 +424,20 @@ export default function MasterAktivitasSection({
       {/* Modal Tambah / Edit Aktivitas */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
-            <div className="p-5 border-b border-slate-200 flex items-center justify-between">
+          <div className="bg-[#101726] border border-[#1E2942] rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
+            <div className="p-5 border-b border-[#1E2942] flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-white">
                   {editingItem ? 'Edit Master Data Aktivitas' : 'Tambah Master Data Aktivitas Baru'}
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-[11px] text-[#8B9BB4] mt-0.5">
                   Lengkapi spesifikasi agronomi aktivitas perkebunan
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="text-slate-500 hover:text-slate-900 p-1 rounded-lg hover:bg-slate-200"
+                className="text-[#8B9BB4] hover:text-white p-1 rounded-lg hover:bg-[#1E2942]"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
@@ -448,13 +448,13 @@ export default function MasterAktivitasSection({
             <form onSubmit={handleSave} className="p-5 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Komoditas
                   </label>
                   <select
                     value={formKomoditas}
                     onChange={(e) => setFormKomoditas(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white focus:outline-none focus:border-[#00D2FF]"
                   >
                     <option value="Teh">Teh (PPTK Gamboeng)</option>
                     <option value="Kelapa Sawit">Kelapa Sawit (PPKS)</option>
@@ -465,13 +465,13 @@ export default function MasterAktivitasSection({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Kategori Perlakuan
                   </label>
                   <select
                     value={formKategori}
                     onChange={(e) => setFormKategori(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white focus:outline-none focus:border-[#00D2FF]"
                   >
                     <option value="panen">Panen / Pemetikan</option>
                     <option value="pemupukan">Pemupukan</option>
@@ -485,7 +485,7 @@ export default function MasterAktivitasSection({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                   Nama Aktivitas <span className="text-rose-400">*</span>
                 </label>
                 <input
@@ -494,13 +494,13 @@ export default function MasterAktivitasSection({
                   value={formNama}
                   onChange={(e) => setFormNama(e.target.value)}
                   placeholder="Contoh: Petik Halus (P+1, P+2), Pemupukan NPK..."
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                  className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white placeholder-[#566680] focus:outline-none focus:border-[#00D2FF]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Kode Aktivitas (Opsional)
                   </label>
                   <input
@@ -509,12 +509,12 @@ export default function MasterAktivitasSection({
                     value={formKode}
                     onChange={(e) => setFormKode(e.target.value)}
                     placeholder="Auto-generate jika kosong"
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500 font-mono disabled:opacity-60"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white placeholder-[#566680] focus:outline-none focus:border-[#00D2FF] font-mono disabled:opacity-60"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Satuan Hasil <span className="text-rose-400">*</span>
                   </label>
                   <input
@@ -523,13 +523,13 @@ export default function MasterAktivitasSection({
                     value={formSatuan}
                     onChange={(e) => setFormSatuan(e.target.value)}
                     placeholder="Contoh: Kg Pucuk Basah, Ton TBS, Hektar..."
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white placeholder-[#566680] focus:outline-none focus:border-[#00D2FF]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                   Deskripsi / Keterangan Teknis
                 </label>
                 <textarea
@@ -537,22 +537,22 @@ export default function MasterAktivitasSection({
                   value={formDeskripsi}
                   onChange={(e) => setFormDeskripsi(e.target.value)}
                   placeholder="Keterangan standar operasional atau target mutu..."
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                  className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white placeholder-[#566680] focus:outline-none focus:border-[#00D2FF]"
                 />
               </div>
 
-              <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+              <div className="pt-3 border-t border-[#1E2942] flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-900 text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[#131D31] text-[#8B9BB4] hover:text-white border border-[#1E2942] text-xs font-semibold cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 rounded-xl bg-linear-to-r from-emerald-600 to-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-900/10 hover:opacity-95 cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#00D2FF] to-[#0099FF] text-[#0A0E1A] font-bold text-xs shadow-md shadow-[#00D2FF]/20 hover:opacity-95 cursor-pointer disabled:opacity-50"
                 >
                   {submitting ? 'Menyimpan...' : editingItem ? 'Simpan Perubahan' : 'Tambah Aktivitas'}
                 </button>

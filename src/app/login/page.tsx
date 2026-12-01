@@ -120,53 +120,63 @@ function LoginForm() {
         </div>
       )}
 
-      <div className="relative flex items-center w-full h-12 rounded-xl border border-white/35 bg-white/8 hover:bg-white/12 focus-within:border-emerald-400 focus-within:bg-white/[0.14] focus-within:ring-2 focus-within:ring-emerald-400/25 transition-all">
-        <label htmlFor="identifier" className="sr-only">
-          Nama pengguna atau email
+      <div className="space-y-1.5">
+        <label
+          htmlFor="identifier"
+          className="block text-xs font-medium text-emerald-100/90 pl-1"
+        >
+          Nama Pengguna / Email
         </label>
-        <IconUserSolid className="w-5 h-5 text-white/85 ml-4 shrink-0" />
-        <input
-          id="identifier"
-          name="identifier"
-          type="text"
-          autoComplete="username"
-          value={identifier}
-          onChange={(e) => setIdentifier(e.target.value)}
-          className="w-full h-full bg-transparent pl-3.5 pr-4 text-sm text-white placeholder:text-white/80 focus:outline-none"
-          placeholder="Nama pengguna atau email"
-          required
-        />
+        <div className="relative flex items-center w-full h-12 rounded-xl overflow-hidden border border-white/25 bg-[#041417]/55 hover:bg-[#041417]/70 hover:border-white/35 focus-within:border-emerald-400 focus-within:bg-[#041417]/80 focus-within:ring-2 focus-within:ring-emerald-400/25 transition-all shadow-inner">
+          <IconUserSolid className="w-4.5 h-4.5 text-emerald-300/85 ml-3.5 shrink-0 pointer-events-none" />
+          <input
+            id="identifier"
+            name="identifier"
+            type="text"
+            autoComplete="username"
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            className="login-glass-input w-full h-full bg-transparent pl-3 pr-4 text-sm text-white placeholder:text-emerald-100/45 focus:outline-none"
+            placeholder="Masukkan username atau email"
+            required
+          />
+        </div>
       </div>
 
-      <div className="relative flex items-center w-full h-12 rounded-xl border border-white/35 bg-white/8 hover:bg-white/12 focus-within:border-emerald-400 focus-within:bg-white/[0.14] focus-within:ring-2 focus-within:ring-emerald-400/25 transition-all">
-        <label htmlFor="password" className="sr-only">
-          Kata sandi
-        </label>
-        <IconLockSolid className="w-5 h-5 text-white/85 ml-4 shrink-0" />
-        <input
-          id="password"
-          name="password"
-          type={showPassword ? 'text' : 'password'}
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="w-full h-full bg-transparent pl-3.5 pr-11 text-sm text-white placeholder:text-white/80 focus:outline-none"
-          placeholder="Kata sandi"
-          required
-        />
-        <button
-          type="button"
-          onClick={() => setShowPassword((prev) => !prev)}
-          className="absolute right-3 p-1.5 rounded-lg text-white/80 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 transition-colors cursor-pointer"
-          aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-          title={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+      <div className="space-y-1.5">
+        <label
+          htmlFor="password"
+          className="block text-xs font-medium text-emerald-100/90 pl-1"
         >
-          {showPassword ? (
-            <IconEyeOutline className="w-5 h-5" />
-          ) : (
-            <IconEyeOffOutline className="w-5 h-5" />
-          )}
-        </button>
+          Kata Sandi
+        </label>
+        <div className="relative flex items-center w-full h-12 rounded-xl overflow-hidden border border-white/25 bg-[#041417]/55 hover:bg-[#041417]/70 hover:border-white/35 focus-within:border-emerald-400 focus-within:bg-[#041417]/80 focus-within:ring-2 focus-within:ring-emerald-400/25 transition-all shadow-inner">
+          <IconLockSolid className="w-4.5 h-4.5 text-emerald-300/85 ml-3.5 shrink-0 pointer-events-none" />
+          <input
+            id="password"
+            name="password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="login-glass-input w-full h-full bg-transparent pl-3 pr-11 text-sm text-white placeholder:text-emerald-100/45 focus:outline-none"
+            placeholder="Masukkan kata sandi"
+            required
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            className="absolute right-2.5 p-1.5 rounded-lg text-emerald-100/80 hover:text-white hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 transition-colors cursor-pointer"
+            aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+            title={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+          >
+            {showPassword ? (
+              <IconEyeOutline className="w-5 h-5" />
+            ) : (
+              <IconEyeOffOutline className="w-5 h-5" />
+            )}
+          </button>
+        </div>
       </div>
 
       <div className="pt-0.5 pb-1">

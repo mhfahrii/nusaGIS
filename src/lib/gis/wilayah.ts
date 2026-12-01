@@ -156,19 +156,50 @@ export function parseWilayahHierarchy(raw?: string | null): ParsedWilayah {
 }
 
 /**
- * Ambil label Lokasi (Kota/Kabupaten) untuk dropdown & pengelompokan layer.
- * Jika kabupaten/kota kosong, jatuh ke provinsi/teks wilayah agar data lama tidak hilang.
+ * Bersihkan prefix administratif ("Kabupaten ", "Kab. ", "Kota ") agar nama lokasi singkat & seragam.
+ * Contoh: "Kabupaten Bandung" -> "Bandung", "Gamboeng, Kabupaten Bandung" -> "Bandung".
+ */
+export function normalizeShortLokasi(raw?: string | null): string {
+  const cleaned = cleanText(raw);
+  if (!cleaned) return '';
+
+  // Jika ada pemisah koma (misal "Gamboeng, Kabupaten Bandung" atau "Kabupaten Bandung, Jawa Barat"):
+  // prioritaskan segmen yang mengandung "Kabupaten" / "Kota", atau segmen yang bukan nama provinsi.
+  if (cleaned.includes(',')) {
+    const parts = cleaned.split(',').map((p) => cleanText(p)).filter(Boolean);
+    const kabOrKotaPart = parts.find((p) => /^(kabupaten|kab\.?|kota)\s+/i.test(p));
+    if (kabOrKotaPart) {
+      return kabOrKotaPart.replace(/^(kabupaten|kab\.?|kota)\s+/i, '').trim();
+    }
+    const nonProvPart = parts.find(
+      (p) => !PROVINSI_INDONESIA.some((prov) => prov.toLowerCase() === p.toLowerCase())
+    );
+    if (nonProvPart) {
+      return nonProvPart.replace(/^(kabupaten|kab\.?|kota)\s+/i, '').trim();
+    }
+  }
+
+  return cleaned.replace(/^(kabupaten|kab\.?|kota)\s+/i, '').trim();
+}
+
+/**
+ * Ambil label Lokasi (Kota/Kabupaten singkat & bersih) untuk dropdown & pengelompokan layer.
+ * Contoh: "Bandung", "Pasuruan", "Cianjur", "Pekalongan", "Deli Serdang", "Asahan".
  */
 export function resolveLokasiLabel(
   kabupatenKota?: string | null,
   wilayah?: string | null,
   provinsi?: string | null
 ): string {
-  const directKab = cleanText(kabupatenKota);
+  const directKab = normalizeShortLokasi(kabupatenKota);
   if (directKab) return directKab;
 
+  // Periksa teks wilayah langsung dulu (menangkap pola "Gamboeng, Kabupaten Bandung" -> "Bandung")
+  const fromWilayah = normalizeShortLokasi(wilayah);
+  if (fromWilayah) return fromWilayah;
+
   const parsed = parseWilayahHierarchy(wilayah);
-  if (parsed.kabupatenKota) return parsed.kabupatenKota;
+  if (parsed.kabupatenKota) return normalizeShortLokasi(parsed.kabupatenKota);
 
   const directProv = cleanText(provinsi);
   if (directProv) return directProv;
@@ -187,14 +218,14 @@ export function matchWilayahFilter(
 ): boolean {
   if (!filterWilayah || !filterWilayah.trim()) return true;
 
-  const target = filterWilayah.trim().toLowerCase();
+  const target = normalizeShortLokasi(filterWilayah).toLowerCase();
 
   const resolvedLokasi = resolveLokasiLabel(itemKabupatenKota, itemWilayah, itemProvinsi);
   if (resolvedLokasi && resolvedLokasi.toLowerCase() === target) {
     return true;
   }
 
-  if (itemKabupatenKota && itemKabupatenKota.trim().toLowerCase() === target) {
+  if (itemKabupatenKota && normalizeShortLokasi(itemKabupatenKota).toLowerCase() === target) {
     return true;
   }
 
@@ -204,21 +235,13 @@ export function matchWilayahFilter(
 
   if (!itemWilayah || !itemWilayah.trim()) return false;
 
-  const itemParsed = parseWilayahHierarchy(itemWilayah);
-  if (
-    itemParsed.kabupatenKota.toLowerCase() === target ||
-    itemParsed.provinsi.toLowerCase() === target
-  ) {
-    return true;
-  }
-
   const rawItem = itemWilayah.trim().toLowerCase();
   return rawItem === target || rawItem.includes(target);
 }
 
 /**
- * Format label Kebun dengan keterangan Kabupaten/Kota
- * Contoh: "Kebun Teluk Dalan (Kabupaten Asahan)"
+ * Format label Kebun dengan keterangan Kabupaten/Kota singkat
+ * Contoh: "Kebun Gamboeng (Bandung)"
  */
 export function formatKebunOptionLabel(
   namaKebun: string,
@@ -226,15 +249,9 @@ export function formatKebunOptionLabel(
   provinsi?: string | null,
   wilayah?: string | null
 ): string {
-  const parsed = parseWilayahHierarchy(wilayah);
-  const kab = (kabupatenKota || parsed.kabupatenKota || '').trim();
-  const prov = (provinsi || parsed.provinsi || '').trim();
-
-  if (kab) {
-    return `${namaKebun} (${kab})`;
-  }
-  if (prov) {
-    return `${namaKebun} (${prov})`;
+  const lokasi = resolveLokasiLabel(kabupatenKota, wilayah, provinsi);
+  if (lokasi) {
+    return `${namaKebun} (${lokasi})`;
   }
   return namaKebun;
 }

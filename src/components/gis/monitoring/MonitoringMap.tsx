@@ -228,7 +228,7 @@ export function MonitoringMap({
   // ArcGIS Thematic Symbology: Mode Pewarnaan Layer ('default' vs 'rkap') - Default 'rkap' agar tematik status langsung aktif
   const [symbologyMode, setSymbologyMode] = useState<'default' | 'rkap'>('rkap');
   // Legenda Risiko Produksi 4 Warna (Bisa Dibuka-Tutup & Diklik untuk Filter Warna Risiko)
-  const [isLegendCollapsed, setIsLegendCollapsed] = useState<boolean>(true);
+  const [isLegendCollapsed, setIsLegendCollapsed] = useState<boolean>(false);
   const [selectedRiskFilter, setSelectedRiskFilter] = useState<RiskTier | 'all'>('all');
   const [mapReady, setMapReady] = useState(false);
   const [loadingLayers, setLoadingLayers] = useState(false);
@@ -2805,9 +2805,9 @@ export function MonitoringMap({
         ref={searchContainerRef}
         className={`${
           isToolbarOpen || isDrawingMode ? 'hidden sm:block' : 'block'
-        } absolute top-2.5 sm:top-3 left-2.5 sm:left-3 right-28 sm:right-auto sm:w-56 md:w-64 z-1000 select-text max-w-full`}
+        } absolute top-2.5 sm:top-3 left-2.5 sm:left-3 lg:left-36 right-28 sm:right-auto sm:w-56 md:w-64 lg:w-72 z-1000 select-text max-w-full`}
       >
-        <div className="relative flex items-center bg-(--map-chrome)/95 border border-(--map-chrome-border) focus-within:border-emerald-500/50 rounded-lg shadow-xl transition-all min-h-11 sm:min-h-0">
+        <div className="relative flex items-center nusa-glass-control border border-slate-400/25 focus-within:border-emerald-400/60 rounded-xl shadow-xl transition-all min-h-10">
           <div className="pl-2.5 text-emerald-400">
             {isSearching ? (
               <svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
@@ -3048,13 +3048,13 @@ export function MonitoringMap({
           <button
             type="button"
             onClick={() => setIsToolbarOpen(true)}
-            className="min-h-11 sm:min-h-0 flex items-center gap-1.5 sm:gap-2 bg-(--map-chrome)/95 hover:bg-(--map-chrome-elevated) border border-(--map-chrome-border) hover:border-emerald-500/50 text-(--map-text) px-3 sm:px-3 py-1.5 rounded-lg shadow-xl text-xs font-semibold transition-all cursor-pointer group"
+            className="min-h-10 flex items-center gap-1.5 sm:gap-2 nusa-glass-control hover:border-emerald-400/60 text-slate-100 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer group"
             title="Buka Toolbar Kontrol Peta & Gambar Lahan"
           >
             <IconPencil className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform" />
             <span className="sm:hidden">Kontrol</span>
             <span className="hidden sm:inline">Kontrol Peta</span>
-            <span className="hidden sm:inline text-[10px] text-emerald-700 bg-emerald-100 px-1.5 py-0.2 rounded font-mono">Buka ▾</span>
+            <span className="hidden sm:inline text-[10px] text-emerald-300 bg-emerald-500/20 border border-emerald-400/30 px-1.5 py-0.5 rounded font-mono">Buka ▾</span>
           </button>
         </div>
       ) : !isDrawingMode && !isSplitMode ? (
@@ -3377,75 +3377,79 @@ export function MonitoringMap({
         </div>
       )}
 
-      {/* Legenda status blok — ringkas; klik item untuk filter warna */}
+      {/* Legenda status blok horizontal ringkas (Dark Glassmorphism); klik item untuk filter warna */}
       {!isDrawingMode && !isSplitMode && currentBasemap !== 'bmkg_weather' && (
         <div
-          className="absolute bottom-14 left-3 z-994 max-w-[calc(100%-5.5rem)] nusa-glass-control overflow-hidden text-xs"
+          className="absolute bottom-9 left-3 z-994 max-w-[calc(100%-5.5rem)] nusa-glass-control rounded-xl border border-slate-400/25 px-2 py-1.5 text-xs flex flex-wrap items-center gap-1"
           role="region"
           aria-label="Legenda warna status blok"
         >
-          <button
-            type="button"
-            onClick={() => setIsLegendCollapsed((prev) => !prev)}
-            className="w-full px-2.5 py-2 flex items-center gap-2 text-left hover:bg-slate-50 cursor-pointer nusa-focus min-h-10"
-            aria-expanded={!isLegendCollapsed}
-          >
-            <span className="font-medium text-(--map-text) shrink-0">Legenda</span>
-            <span className="flex items-center gap-1" aria-hidden>
-              {(['normal', 'moderate', 'high', 'critical'] as RiskTier[]).map((tierKey) => (
-                <span
-                  key={tierKey}
-                  className="w-3 h-3 rounded-sm border border-slate-300"
-                  style={{ backgroundColor: RISK_TIER_META[tierKey].color }}
-                />
-              ))}
-            </span>
-            <span className="ml-auto text-slate-500 text-[10px]" aria-hidden>
-              {isLegendCollapsed ? '▾' : '▴'}
-            </span>
-          </button>
-
-          {!isLegendCollapsed && (
-            <div className="px-2 pb-2 pt-0.5 border-t border-(--map-chrome-border)">
-              <div className="grid grid-cols-2 gap-1">
-                {(['normal', 'moderate', 'high', 'critical'] as RiskTier[]).map((tierKey) => {
-                  const meta = RISK_TIER_META[tierKey];
-                  const isSelected = selectedRiskFilter === tierKey;
-                  return (
-                    <button
-                      key={tierKey}
-                      type="button"
-                      onClick={() =>
-                        setSelectedRiskFilter((prev) => (prev === tierKey ? 'all' : tierKey))
-                      }
-                      className={`flex items-center gap-1.5 px-2 py-1.5 rounded-md cursor-pointer nusa-focus transition-colors ${
-                        isSelected
-                          ? 'bg-emerald-50 ring-1 ring-emerald-500/45'
-                          : 'hover:bg-slate-50'
-                      }`}
-                      title={`Saring blok: ${meta.shortLabel}`}
-                      aria-pressed={isSelected}
-                    >
-                      <span
-                        className="w-3 h-3 rounded-sm shrink-0 border border-slate-300"
-                        style={{ backgroundColor: meta.color }}
-                        aria-hidden
-                      />
-                      <span className="text-(--map-text) font-medium truncate">{meta.shortLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
+          {isLegendCollapsed ? (
+            <button
+              type="button"
+              onClick={() => setIsLegendCollapsed(false)}
+              className="flex items-center gap-1.5 px-1.5 py-0.5 text-slate-200 hover:text-white cursor-pointer"
+              title="Tampilkan legenda status blok"
+            >
+              <span className="font-semibold text-[11px]">Legenda</span>
+              <span className="flex items-center gap-1" aria-hidden>
+                {(['normal', 'moderate', 'high', 'critical'] as RiskTier[]).map((tierKey) => (
+                  <span
+                    key={tierKey}
+                    className="w-2.5 h-2.5 rounded-xs"
+                    style={{ backgroundColor: RISK_TIER_META[tierKey].color }}
+                  />
+                ))}
+              </span>
+            </button>
+          ) : (
+            <>
+              {(['normal', 'moderate', 'high', 'critical'] as RiskTier[]).map((tierKey) => {
+                const meta = RISK_TIER_META[tierKey];
+                const isSelected = selectedRiskFilter === tierKey;
+                return (
+                  <button
+                    key={tierKey}
+                    type="button"
+                    onClick={() =>
+                      setSelectedRiskFilter((prev) => (prev === tierKey ? 'all' : tierKey))
+                    }
+                    className={`flex items-center gap-1.5 px-2 py-1 rounded-lg cursor-pointer transition-all text-[11px] ${
+                      isSelected
+                        ? 'bg-emerald-500/25 ring-1 ring-emerald-400/60 text-white font-bold'
+                        : 'hover:bg-white/10 text-slate-200 font-medium'
+                    }`}
+                    title={`Saring blok: ${meta.rangeText}`}
+                    aria-pressed={isSelected}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-xs shrink-0"
+                      style={{ backgroundColor: meta.color }}
+                      aria-hidden
+                    />
+                    <span>{meta.shortLabel}</span>
+                  </button>
+                );
+              })}
               {selectedRiskFilter !== 'all' && (
                 <button
                   type="button"
                   onClick={() => setSelectedRiskFilter('all')}
-                  className="mt-1.5 w-full py-1 text-[11px] text-emerald-700 hover:text-emerald-800 font-medium text-center cursor-pointer nusa-focus"
+                  className="px-2 py-1 rounded-lg text-[10px] font-semibold text-emerald-300 hover:bg-white/10 cursor-pointer"
                 >
-                  Tampilkan semua
+                  Semua
                 </button>
               )}
-            </div>
+              <button
+                type="button"
+                onClick={() => setIsLegendCollapsed(true)}
+                className="px-1.5 py-0.5 text-[10px] text-slate-400 hover:text-white cursor-pointer"
+                title="Kecilkan legenda"
+                aria-label="Kecilkan legenda"
+              >
+                −
+              </button>
+            </>
           )}
         </div>
       )}

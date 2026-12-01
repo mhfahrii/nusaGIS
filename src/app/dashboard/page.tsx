@@ -21,7 +21,12 @@ import {
   matchPerusahaanFilter,
   normalizePerusahaanName,
 } from '@/lib/gis/rpnEntities';
-import { PROVINSI_INDONESIA } from '@/lib/gis/wilayah';
+import {
+  PROVINSI_INDONESIA,
+  formatKebunOptionLabel,
+  matchWilayahFilter,
+  resolveLokasiLabel,
+} from '@/lib/gis/wilayah';
 import {
   DAFTAR_PERAN,
   DEFAULT_HAK_AKSES_ADMIN,
@@ -43,7 +48,7 @@ import MasterAktivitasSection from './MasterAktivitasSection';
 import CatatanHarianSection from './CatatanHarianSection';
 import DataMakroKepalaKebunSection from './DataMakroKepalaKebunSection';
 import ExecutiveRcaSection from './ExecutiveRcaSection';
-import { MonitoringDashboard } from '@/components/gis/monitoring/MonitoringDashboard';
+import { MonitoringDashboard, type SharedPortalFilters } from '@/components/gis/monitoring/MonitoringDashboard';
 import { PortalNav } from './PortalNav';
 import { PortalTopBar } from '@/components/portal/PortalTopBar';
 import {
@@ -106,13 +111,36 @@ function DashboardContent() {
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
   const [stats, setStats] = useState<MonitoringStats | null>(null);
   const [loadingData, setLoadingData] = useState<boolean>(true);
+  const [isDesktopNavExpanded, setIsDesktopNavExpanded] = useState<boolean>(false);
 
-  // Filter State pada Menu Hasil & Analisa
+  // Filter State bersama (sinkron 2 arah antara Peta Monitoring dan Dashboard Statistik)
   const [analisaPerusahaan, setAnalisaPerusahaan] = useState<string>('');
+  const [analisaWilayah, setAnalisaWilayah] = useState<string>('');
   const [analisaKebunId, setAnalisaKebunId] = useState<number | null>(null);
   const [analisaAfdelingId, setAnalisaAfdelingId] = useState<number | null>(null);
   const [analisaLayerId, setAnalisaLayerId] = useState<number | null>(null);
   const [analisaFeatureId, setAnalisaFeatureId] = useState<number | null>(null);
+
+  const sharedPortalFilters = useMemo<SharedPortalFilters>(
+    () => ({
+      perusahaan: analisaPerusahaan,
+      wilayah: analisaWilayah,
+      kebunId: analisaKebunId,
+      afdelingId: analisaAfdelingId,
+      layerId: analisaLayerId,
+      featureId: analisaFeatureId,
+    }),
+    [analisaPerusahaan, analisaWilayah, analisaKebunId, analisaAfdelingId, analisaLayerId, analisaFeatureId]
+  );
+
+  const handleSharedFiltersChange = useCallback((next: SharedPortalFilters) => {
+    setAnalisaPerusahaan(next.perusahaan);
+    setAnalisaWilayah(next.wilayah);
+    setAnalisaKebunId(next.kebunId);
+    setAnalisaAfdelingId(next.afdelingId);
+    setAnalisaLayerId(next.layerId);
+    setAnalisaFeatureId(next.featureId);
+  }, []);
 
   // State Menu Data Kebun & Afdeling
   const [expandedKebunId, setExpandedKebunId] = useState<number | null>(null);
@@ -378,8 +406,9 @@ function DashboardContent() {
       try {
         const params: string[] = [];
         if (analisaKebunId) params.push(`kebun_id=${analisaKebunId}`);
-        else if (analisaPerusahaan) {
-          params.push(`perusahaan=${encodeURIComponent(analisaPerusahaan)}`);
+        else {
+          if (analisaPerusahaan) params.push(`perusahaan=${encodeURIComponent(analisaPerusahaan)}`);
+          if (analisaWilayah) params.push(`wilayah=${encodeURIComponent(analisaWilayah)}`);
         }
         if (analisaLayerId) params.push(`layer_id=${analisaLayerId}`);
         const q = params.length > 0 ? `?${params.join('&')}` : '';
@@ -388,7 +417,31 @@ function DashboardContent() {
           const j = await res.json();
           setStats(j.data || null);
         }
-        const targetLayer = analisaLayerId || layersList[0]?.id;
+        const matchingLayers = layersList.filter((l) => {
+          const k = kebunList.find((item) => item.id === Number(l.kebun_id));
+          if (analisaPerusahaan && !matchPerusahaanFilter(l.perusahaan || k?.perusahaan, analisaPerusahaan)) {
+            return false;
+          }
+          if (
+            analisaWilayah &&
+            !matchWilayahFilter(
+              l.wilayah || k?.wilayah,
+              analisaWilayah,
+              l.provinsi || k?.provinsi,
+              l.kabupaten_kota || k?.kabupaten_kota
+            )
+          ) {
+            return false;
+          }
+          if (analisaKebunId && Number(l.kebun_id) !== analisaKebunId) {
+            return false;
+          }
+          return true;
+        });
+        const targetLayer =
+          (analisaLayerId && matchingLayers.some((l) => l.id === analisaLayerId) ? analisaLayerId : null) ||
+          matchingLayers[0]?.id ||
+          layersList[0]?.id;
         if (targetLayer) {
           const fRes = await fetch(`/api/gis/features?layer_id=${targetLayer}&limit=200`, {
             cache: 'no-store',
@@ -412,7 +465,7 @@ function DashboardContent() {
     return () => {
       ignore = true;
     };
-  }, [analisaPerusahaan, analisaKebunId, analisaLayerId, layersList]);
+  }, [analisaPerusahaan, analisaWilayah, analisaKebunId, analisaLayerId, layersList, kebunList]);
 
   useEffect(() => {
     if (!banner) return;
@@ -420,11 +473,29 @@ function DashboardContent() {
     return () => clearTimeout(t);
   }, [banner]);
 
+  // Daftar opsi Lokasi singkat & bersih (Bandung, Pasuruan, Cianjur, dll.) untuk filter Dashboard
+  const analisaLokasiOptions = useMemo(() => {
+    const set = new Set<string>();
+    const sourceKebun = analisaPerusahaan
+      ? kebunList.filter((k) => matchPerusahaanFilter(k.perusahaan, analisaPerusahaan))
+      : kebunList;
+    for (const k of sourceKebun) {
+      const loc = resolveLokasiLabel(k.kabupaten_kota, k.wilayah, k.provinsi);
+      if (loc) set.add(loc);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'id'));
+  }, [kebunList, analisaPerusahaan]);
+
   // Filter Layers untuk Hasil & Analisa
   const filteredAnalisaKebun = useMemo(() => {
-    if (!analisaPerusahaan) return kebunList;
-    return kebunList.filter((k) => matchPerusahaanFilter(k.perusahaan, analisaPerusahaan));
-  }, [kebunList, analisaPerusahaan]);
+    return kebunList.filter((k) => {
+      if (analisaPerusahaan && !matchPerusahaanFilter(k.perusahaan, analisaPerusahaan)) return false;
+      if (analisaWilayah && !matchWilayahFilter(k.wilayah, analisaWilayah, k.provinsi, k.kabupaten_kota)) {
+        return false;
+      }
+      return true;
+    });
+  }, [kebunList, analisaPerusahaan, analisaWilayah]);
 
   const filteredAnalisaLayers = useMemo(() => {
     return layersList.filter((l) => {
@@ -432,12 +503,23 @@ function DashboardContent() {
       if (analisaPerusahaan && !matchPerusahaanFilter(l.perusahaan || k?.perusahaan, analisaPerusahaan)) {
         return false;
       }
+      if (
+        analisaWilayah &&
+        !matchWilayahFilter(
+          l.wilayah || k?.wilayah,
+          analisaWilayah,
+          l.provinsi || k?.provinsi,
+          l.kabupaten_kota || k?.kabupaten_kota
+        )
+      ) {
+        return false;
+      }
       if (analisaKebunId && Number(l.kebun_id) !== analisaKebunId) {
         return false;
       }
       return true;
     });
-  }, [layersList, kebunList, analisaPerusahaan, analisaKebunId]);
+  }, [layersList, kebunList, analisaPerusahaan, analisaWilayah, analisaKebunId]);
 
   const effectiveAnalisaAfdeling = useMemo(() => {
     const base = analisaKebunId
@@ -1092,7 +1174,7 @@ function DashboardContent() {
   };
 
   return (
-    <div className="h-dvh w-full overflow-hidden flex flex-col lg:flex-row font-sans antialiased bg-[#eef1f6] text-slate-900">
+    <div className="h-dvh w-full overflow-hidden flex flex-col lg:flex-row font-sans antialiased bg-[#060D17] text-slate-100">
       <input
         ref={selfPhotoInputRef}
         type="file"
@@ -1100,51 +1182,77 @@ function DashboardContent() {
         onChange={handleSelfPhotoChange}
         className="hidden"
       />
-      {/* Desktop Sidebar (Pinned) */}
-      <aside className="hidden lg:flex lg:w-60 xl:w-64 bg-bg-nav border-r border-border-subtle flex-col justify-between shrink-0 select-none text-slate-200">
-        <div className="min-h-0 flex flex-col">
-          <div className="px-4 py-4 border-b border-white/10">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center text-white shrink-0">
-                <IconTree className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-bold text-white text-sm tracking-tight">NusaGIS</p>
-                <p className="text-[10px] text-slate-400 leading-snug">Monitoring produksi perkebunan</p>
+      {/* Desktop Sidebar Auto-Expand (menyusut ke rail ikon 64px saat kursor menjauh, melebar 240px saat hover tanpa menggeser peta) */}
+      <div className="hidden lg:block lg:w-16 shrink-0 relative z-1200">
+        <aside
+          onMouseEnter={() => setIsDesktopNavExpanded(true)}
+          onMouseLeave={() => setIsDesktopNavExpanded(false)}
+          className={`fixed lg:absolute inset-y-0 left-0 bg-[#08121C]/95 backdrop-blur-xl border-r border-slate-700/40 flex flex-col justify-between select-none text-slate-200 transition-[width,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] will-change-[width] ${
+            isDesktopNavExpanded ? 'w-60 shadow-[14px_0_40px_rgba(0,0,0,0.65)]' : 'w-16 shadow-none'
+          }`}
+        >
+          <div className="min-h-0 flex flex-col">
+            <div className="h-16 px-3.5 border-b border-white/10 flex items-center overflow-hidden shrink-0">
+              <div className="flex items-center">
+                <div className="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center text-white shrink-0 shadow-md shadow-emerald-950/50">
+                  <IconTree className="w-5 h-5" />
+                </div>
+                <div
+                  className={`min-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
+                    isDesktopNavExpanded
+                      ? 'max-w-[150px] opacity-100 translate-x-0 ml-3'
+                      : 'max-w-0 opacity-0 -translate-x-2 ml-0 pointer-events-none'
+                  }`}
+                >
+                  <p className="font-bold text-white text-sm tracking-tight truncate">NusaGIS</p>
+                  <p className="text-[10px] text-slate-400 leading-snug truncate">Monitoring perkebunan</p>
+                </div>
               </div>
             </div>
+
+            <PortalNav
+              activeMenu={activeMenu}
+              setActiveMenu={setActiveMenu}
+              canManage={canManage}
+              canAccessBackup={canAccessBackup}
+              pendingHakCount={pendingHakCount}
+              dataMenuOpen={dataMenuOpen}
+              setDataMenuOpen={setDataMenuOpen}
+              adminNavOpen={adminNavOpen}
+              setAdminNavOpen={setAdminNavOpen}
+              canSeeHasilAnalisa={canSeeHasilAnalisa}
+              canSeeDataMakro={canSeeDataMakro}
+              canSeeDataKebun={canSeeDataKebun}
+              canSeeDataPerusahaan={canSeeDataPerusahaan}
+              canSeeMasterAktivitas={canSeeMasterAktivitas}
+              canSeeHakSementara={canSeeHakSementara}
+              collapsed={!isDesktopNavExpanded}
+            />
           </div>
 
-          <PortalNav
-            activeMenu={activeMenu}
-            setActiveMenu={setActiveMenu}
-            canManage={canManage}
-            canAccessBackup={canAccessBackup}
-            pendingHakCount={pendingHakCount}
-            dataMenuOpen={dataMenuOpen}
-            setDataMenuOpen={setDataMenuOpen}
-            adminNavOpen={adminNavOpen}
-            setAdminNavOpen={setAdminNavOpen}
-            canSeeHasilAnalisa={canSeeHasilAnalisa}
-            canSeeDataMakro={canSeeDataMakro}
-            canSeeDataKebun={canSeeDataKebun}
-            canSeeDataPerusahaan={canSeeDataPerusahaan}
-            canSeeMasterAktivitas={canSeeMasterAktivitas}
-            canSeeHakSementara={canSeeHakSementara}
-          />
-        </div>
-
-        <div className="p-3 border-t border-white/10 shrink-0">
-          <button
-            type="button"
-            onClick={() => logout()}
-            className="w-full py-2 px-3 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-white/5 flex items-center justify-center gap-2 cursor-pointer nusa-focus"
-          >
-            <IconLogoutExit className="w-4 h-4" />
-            Keluar
-          </button>
-        </div>
-      </aside>
+          <div className="p-2 border-t border-white/10 shrink-0">
+            <button
+              type="button"
+              onClick={() => logout()}
+              title={!isDesktopNavExpanded ? 'Keluar' : undefined}
+              className="group/logout w-full h-10 flex items-center rounded-lg text-sm font-medium text-slate-400 hover:text-white hover:bg-white/6 cursor-pointer nusa-focus px-2 transition-colors duration-200"
+            >
+              <span className="w-7 h-7 flex items-center justify-center shrink-0 text-slate-400 group-hover/logout:text-white transition-colors duration-200">
+                <IconLogoutExit className="w-4 h-4" />
+              </span>
+              <span
+                className={`min-w-0 overflow-hidden whitespace-nowrap text-left text-xs font-semibold leading-snug transition-all duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
+                  isDesktopNavExpanded
+                    ? 'max-w-[150px] opacity-100 translate-x-0 ml-2.5 flex-1'
+                    : 'max-w-0 opacity-0 -translate-x-2 pointer-events-none'
+                }`}
+              >
+                Keluar
+              </span>
+            </button>
+          </div>
+        </aside>
+      </div>
 
       {/* Mobile Drawer Backdrop & Drawer (< lg) */}
       {mobileNavOpen && (
@@ -1215,32 +1323,41 @@ function DashboardContent() {
       </aside>
 
       <main
-        className={`flex-1 min-w-0 min-h-0 flex flex-col bg-[#eef1f6] ${
-          activeMenu === 'peta_monitoring' ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'
+        className={`flex-1 min-w-0 min-h-0 flex flex-col ${
+          activeMenu === 'peta_monitoring'
+            ? 'overflow-hidden bg-[#060D14] nusa-map-dark-glass'
+            : 'overflow-x-hidden overflow-y-auto bg-[#070E1A]'
         }`}
       >
         <PortalTopBar
           title={PORTAL_PAGE_COPY[activeMenu].title}
           subtitle={PORTAL_PAGE_COPY[activeMenu].subtitle || undefined}
           user={user}
-          kebunList={kebunList.map((k) => ({ id: k.id, nama_kebun: k.nama_kebun }))}
+          kebunList={
+            user && user.peran !== 'admin' && (user.afdeling_id || user.kebun_id)
+              ? []
+              : kebunList.map((k) => ({ id: k.id, nama_kebun: k.nama_kebun }))
+          }
           selectedKebunId={headerKebunId}
           onSelectKebun={setHeaderKebunId}
           notificationCount={pendingHakCount}
           onAvatarClick={() => selfPhotoInputRef.current?.click()}
-          variant="light"
+          variant="map"
           onToggleMobileNav={() => setMobileNavOpen((prev) => !prev)}
           onOpenUpload={activeMenu === 'peta_monitoring' && canUploadLayer ? () => setIsGisUploadOpen(true) : undefined}
+          onOpenMap={activeMenu !== 'peta_monitoring' ? () => setActiveMenu('peta_monitoring') : undefined}
         />
 
         {activeMenu === 'peta_monitoring' ? (
-          <div className="portal-map-shell nusa-map-light flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div className="portal-map-shell nusa-map-dark-glass flex-1 min-h-0 flex flex-col overflow-hidden">
             <MonitoringDashboard
               embedded
               isUploadModalOpen={isGisUploadOpen}
               onUploadModalOpenChange={setIsGisUploadOpen}
               onOpenAnalisa={() => setActiveMenu('hasil_analisa')}
               onOpenHakAkses={() => setActiveMenu(canManage ? 'manajemen_pengguna' : 'hak_sementara')}
+              sharedFilters={sharedPortalFilters}
+              onSharedFiltersChange={handleSharedFiltersChange}
             />
           </div>
         ) : (
@@ -1250,7 +1367,7 @@ function DashboardContent() {
             <button
               type="button"
               onClick={openCreateKebunModal}
-              className="min-h-11 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium shadow-sm cursor-pointer"
+              className="min-h-11 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500/200 text-white text-sm font-medium shadow-sm cursor-pointer"
             >
               + Tambah kebun
             </button>
@@ -1259,7 +1376,7 @@ function DashboardContent() {
             <button
               type="button"
               onClick={() => setActiveMenu('create_account')}
-              className="min-h-11 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium flex items-center gap-1.5 cursor-pointer"
+              className="min-h-11 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500/200 text-white text-sm font-medium flex items-center gap-1.5 cursor-pointer"
             >
               <IconUserPlus className="w-4 h-4" />
               Buat akun
@@ -1273,8 +1390,8 @@ function DashboardContent() {
               role="alert"
               className={`p-3.5 rounded-xl border text-xs sm:text-sm flex items-center justify-between gap-3 ${
                 banner.type === 'success'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-rose-50 border-rose-200 text-rose-800'
+                  ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                  : 'bg-rose-500/15 border-rose-500/35 text-rose-300'
               }`}
             >
               <span>{banner.text}</span>
@@ -1292,10 +1409,10 @@ function DashboardContent() {
           {/* VIEW 1: HASIL & ANALISA (DIAGRAM & TABEL ATRIBUT SHAPEFILE) */}
           {activeMenu === 'hasil_analisa' && (
             <div className="space-y-4">
-              {/* Filter Bar Hasil & Analisa */}
-              <div className="p-4 rounded-2xl bg-white border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {/* Filter Bar Hasil & Analisa (Sinkron 2 arah dengan Peta Monitoring) */}
+              <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 shadow-sm">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                     Perusahaan / Puslit
                   </label>
                   <select
@@ -1303,6 +1420,7 @@ function DashboardContent() {
                     onChange={(e) => {
                       const val = e.target.value;
                       setAnalisaPerusahaan(val);
+                      setAnalisaWilayah('');
                       setAnalisaKebunId(null);
                       setAnalisaAfdelingId(null);
                       const matching = layersList.filter((l) => {
@@ -1311,11 +1429,11 @@ function DashboardContent() {
                       });
                       setAnalisaLayerId(matching[0]?.id ?? null);
                     }}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none cursor-pointer"
+                    className="w-full bg-[#131D31] border border-[#23334D] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-sm text-white focus:outline-none cursor-pointer transition-colors"
                   >
-                    <option value="" className="bg-white">Semua Perusahaan (PT RPN)</option>
+                    <option value="">Semua Perusahaan (PT RPN)</option>
                     {RPN_ENTITY_OPTIONS.map((p) => (
-                      <option key={p} value={p} className="bg-white">
+                      <option key={p} value={p}>
                         {p}
                       </option>
                     ))}
@@ -1323,7 +1441,46 @@ function DashboardContent() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    Lokasi
+                  </label>
+                  <select
+                    value={analisaWilayah}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setAnalisaWilayah(val);
+                      setAnalisaKebunId(null);
+                      setAnalisaAfdelingId(null);
+                      const matching = layersList.filter((l) => {
+                        const k = kebunList.find((item) => item.id === Number(l.kebun_id));
+                        if (analisaPerusahaan && !matchPerusahaanFilter(l.perusahaan || k?.perusahaan, analisaPerusahaan)) {
+                          return false;
+                        }
+                        return (
+                          !val ||
+                          matchWilayahFilter(
+                            l.wilayah || k?.wilayah,
+                            val,
+                            l.provinsi || k?.provinsi,
+                            l.kabupaten_kota || k?.kabupaten_kota
+                          )
+                        );
+                      });
+                      setAnalisaLayerId(matching[0]?.id ?? null);
+                    }}
+                    className="w-full bg-[#131D31] border border-[#23334D] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-sm text-white focus:outline-none cursor-pointer transition-colors"
+                  >
+                    <option value="">Semua Lokasi</option>
+                    {analisaLokasiOptions.map((loc) => (
+                      <option key={loc} value={loc}>
+                        {loc}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                     Unit Kebun
                   </label>
                   <select
@@ -1337,20 +1494,20 @@ function DashboardContent() {
                       );
                       setAnalisaLayerId(matching[0]?.id ?? null);
                     }}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none cursor-pointer"
+                    className="w-full bg-[#131D31] border border-[#23334D] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-sm text-white focus:outline-none cursor-pointer transition-colors"
                   >
-                    <option value="" className="bg-white">Semua Kebun</option>
+                    <option value="">Semua Kebun</option>
                     {filteredAnalisaKebun.map((k) => (
-                      <option key={k.id} value={k.id} className="bg-white">
-                        {k.nama_kebun} ({k.provinsi || k.wilayah || '-'})
+                      <option key={k.id} value={k.id}>
+                        {formatKebunOptionLabel(k.nama_kebun, k.kabupaten_kota, k.provinsi, k.wilayah)}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                    Layer Spasial (.shp)
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    Kode Kebun
                   </label>
                   <select
                     value={analisaLayerId || ''}
@@ -1358,22 +1515,30 @@ function DashboardContent() {
                       setAnalisaLayerId(e.target.value ? Number(e.target.value) : null);
                       setAnalisaFeatureId(null);
                     }}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none cursor-pointer"
+                    className="w-full bg-[#131D31] border border-[#23334D] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-sm text-white focus:outline-none cursor-pointer transition-colors"
                   >
                     {filteredAnalisaLayers.length === 0 ? (
-                      <option value="" className="bg-white">Tidak ada layer</option>
+                      <option value="">Tidak ada data kebun</option>
                     ) : (
-                      filteredAnalisaLayers.map((l) => (
-                        <option key={l.id} value={l.id} className="bg-white">
-                          {l.nama_layer} ({l.jumlah_fitur} poligon)
-                        </option>
-                      ))
+                      filteredAnalisaLayers.map((l, idx) => {
+                        const k = kebunList.find((item) => item.id === Number(l.kebun_id));
+                        const sameKebunCount = filteredAnalisaLayers.filter(
+                          (x) => Number(x.kebun_id) === Number(l.kebun_id)
+                        ).length;
+                        const codeLabel = k?.kode_kebun || `KBN-${l.kebun_id || l.id}`;
+                        const suffix = sameKebunCount > 1 ? ` #${idx + 1}` : '';
+                        return (
+                          <option key={l.id} value={l.id}>
+                            {codeLabel}{suffix} ({l.jumlah_fitur} blok)
+                          </option>
+                        );
+                      })
                     )}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                     Filter Klaster Afdeling
                   </label>
                   <select
@@ -1381,11 +1546,11 @@ function DashboardContent() {
                     onChange={(e) =>
                       setAnalisaAfdelingId(e.target.value ? Number(e.target.value) : null)
                     }
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none cursor-pointer"
+                    className="w-full bg-[#131D31] border border-[#23334D] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-sm text-white focus:outline-none cursor-pointer transition-colors"
                   >
-                    <option value="" className="bg-white">Semua Afdeling</option>
+                    <option value="">Semua Afdeling</option>
                     {effectiveAnalisaAfdeling.map((a) => (
-                      <option key={a.id} value={a.id} className="bg-white">
+                      <option key={a.id} value={a.id}>
                         {a.nama_afdeling} ({a.kode_afdeling})
                       </option>
                     ))}
@@ -1395,59 +1560,59 @@ function DashboardContent() {
 
               {/* Ringkasan KPI Spasial & Produksi */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="p-4 rounded-xl bg-white border border-slate-200">
-                  <div className="text-[11px] text-slate-500 font-semibold">Luas Ukur GIS (PostGIS)</div>
-                  <div className="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1 font-mono">
+                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs hover:border-[#00D2FF]/40 transition-all">
+                  <div className="text-[11px] text-[#8B9BB4] font-semibold">Luas Ukur GIS (PostGIS)</div>
+                  <div className="text-xl sm:text-2xl font-black text-[#00D2FF] mt-1 font-mono">
                     {(stats?.total_luas_ha || 0).toLocaleString('id-ID', {
                       maximumFractionDigits: 2,
                     })}{' '}
                     Ha
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-1">
+                  <div className="text-[10px] text-[#8B9BB4] mt-1 font-mono">
                     {stats?.total_fitur || 0} Poligon Blok Aktif
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-white border border-slate-200">
-                  <div className="text-[11px] text-slate-500 font-semibold">Luas Baku Dokumen</div>
-                  <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-mono">
+                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs hover:border-[#00D2FF]/40 transition-all">
+                  <div className="text-[11px] text-[#8B9BB4] font-semibold">Luas Baku Dokumen</div>
+                  <div className="text-xl sm:text-2xl font-black text-white mt-1 font-mono">
                     {(stats?.total_luas_baku_ha || stats?.total_luas_ha || 0).toLocaleString(
                       'id-ID',
                       { maximumFractionDigits: 2 }
                     )}{' '}
                     Ha
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-1">
-                    Komoditas: <span className="text-emerald-700 font-semibold">{stats?.komoditas || 'Perkebunan'}</span>
+                  <div className="text-[10px] text-[#8B9BB4] mt-1">
+                    Komoditas: <span className="text-emerald-400 font-semibold">{stats?.komoditas || 'Perkebunan'}</span>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-white border border-slate-200">
-                  <div className="text-[11px] text-slate-500 font-semibold">
+                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs hover:border-[#00D2FF]/40 transition-all">
+                  <div className="text-[11px] text-[#8B9BB4] font-semibold">
                     Estimasi Hasil Panen ({stats?.commodity_profile?.yieldUnit || 'Ton'})
                   </div>
-                  <div className="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-1 font-mono">
+                  <div className="text-xl sm:text-2xl font-black text-emerald-400 mt-1 font-mono">
                     {(stats?.estimasi_panen_ton || 0).toLocaleString('id-ID', {
                       maximumFractionDigits: 1,
                     })}{' '}
                     Ton
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-1">
+                  <div className="text-[10px] text-[#8B9BB4] mt-1">
                     Standar Produktivitas {stats?.commodity_profile?.yieldPerHa || '-'} Ton/Ha
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-white border border-slate-200">
-                  <div className="text-[11px] text-slate-500 font-semibold">
+                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs hover:border-[#00D2FF]/40 transition-all">
+                  <div className="text-[11px] text-[#8B9BB4] font-semibold">
                     {stats?.commodity_profile?.processedLabel || 'Proyeksi Hasil Olahan'}
                   </div>
-                  <div className="text-xl sm:text-2xl font-extrabold text-amber-700 mt-1 font-mono">
+                  <div className="text-xl sm:text-2xl font-black text-amber-400 mt-1 font-mono">
                     {(stats?.estimasi_olahan_ton || 0).toLocaleString('id-ID', {
                       maximumFractionDigits: 2,
                     })}{' '}
                     Ton
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-1">
+                  <div className="text-[10px] text-[#8B9BB4] mt-1">
                     Total {stats?.total_kebun || kebunList.length} Kebun · {stats?.total_layer || layersList.length} Layer
                   </div>
                 </div>
@@ -1463,12 +1628,12 @@ function DashboardContent() {
 
               {/* Panel Diagram Visualisasi & Tabel Atribut */}
               {!canViewMap ? (
-                <div className="p-8 rounded-2xl bg-white border border-slate-200 text-center space-y-3">
-                  <div className="text-sm font-bold text-slate-900">
+                <div className="p-8 rounded-2xl bg-[#0D1322] border border-[#1E2942] text-center space-y-3">
+                  <div className="text-sm font-bold text-white">
                     Akses Lihat Peta &amp; Statistik Spasial Belum Diaktifkan
                   </div>
-                  <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-                    Akun Anda belum memiliki izin <strong className="text-emerald-600">Lihat Peta &amp; Statistik Spasial</strong>. Hubungi Administrator untuk mengaktifkan hak akses ini.
+                  <p className="text-xs text-[#8B9BB4] max-w-md mx-auto leading-relaxed">
+                    Akun Anda belum memiliki izin <strong className="text-emerald-400">Lihat Peta &amp; Statistik Spasial</strong>. Hubungi Administrator untuk mengaktifkan hak akses ini.
                   </p>
                 </div>
               ) : (
@@ -1486,6 +1651,7 @@ function DashboardContent() {
                   afdelingList={effectiveAnalisaAfdeling}
                   stats={stats}
                   onFeatureDeleted={canDeleteData ? () => fetchAllData() : undefined}
+                  onOpenMonitoring={() => setActiveMenu('peta_monitoring')}
                 />
               )}
             </div>
@@ -1498,46 +1664,46 @@ function DashboardContent() {
                 {perusahaanSummaries.map((ent) => (
                   <div
                     key={ent.code}
-                    className="p-5 rounded-2xl bg-white border border-slate-200 flex flex-col justify-between space-y-4"
+                    className="p-5 rounded-2xl bg-[#0D1322] border border-[#1E2942] hover:border-[#00D2FF]/40 transition-all flex flex-col justify-between space-y-4 shadow-sm"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
                           <div
-                            className="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-xs text-white shrink-0"
+                            className="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-xs text-white shrink-0 shadow-md"
                             style={{ backgroundColor: ent.color }}
                           >
                             {ent.code}
                           </div>
                           <div>
-                            <h3 className="text-sm font-bold text-slate-900">{ent.label}</h3>
-                            <p className="text-[11px] text-slate-500">
+                            <h3 className="text-sm font-bold text-white">{ent.label}</h3>
+                            <p className="text-[11px] text-[#8B9BB4]">
                               {ent.fullName} · Komoditas:{' '}
-                              <span className="text-slate-800 font-semibold">{ent.commodityLabel}</span>
+                              <span className="text-slate-200 font-semibold">{ent.commodityLabel}</span>
                             </p>
                           </div>
                         </div>
-                        <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[10px] font-mono text-emerald-600">
+                        <span className="px-2.5 py-1 rounded-lg bg-[#12192B] border border-[#1E2942] text-[10px] font-mono text-[#00D2FF]">
                           {ent.kebunCount} Unit Kebun
                         </span>
                       </div>
 
                       <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2.5 pt-1">
-                        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                          <div className="text-[10px] text-slate-500">Wilayah Provinsi</div>
-                          <div className="text-sm font-bold text-slate-900 font-mono mt-0.5">
+                        <div className="p-2.5 rounded-xl bg-[#131D31] border border-[#1E2942]">
+                          <div className="text-[10px] text-[#8B9BB4]">Wilayah Provinsi</div>
+                          <div className="text-sm font-bold text-white font-mono mt-0.5">
                             {ent.provinsiList.length || 0}
                           </div>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                          <div className="text-[10px] text-slate-500">Layer GIS</div>
-                          <div className="text-sm font-bold text-emerald-600 font-mono mt-0.5">
+                        <div className="p-2.5 rounded-xl bg-[#131D31] border border-[#1E2942]">
+                          <div className="text-[10px] text-[#8B9BB4]">Layer GIS</div>
+                          <div className="text-sm font-bold text-[#00D2FF] font-mono mt-0.5">
                             {ent.layerCount} SHP
                           </div>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                          <div className="text-[10px] text-slate-500">Poligon Blok</div>
-                          <div className="text-sm font-bold text-emerald-700 font-mono mt-0.5">
+                        <div className="p-2.5 rounded-xl bg-[#131D31] border border-[#1E2942]">
+                          <div className="text-[10px] text-[#8B9BB4]">Poligon Blok</div>
+                          <div className="text-sm font-bold text-emerald-400 font-mono mt-0.5">
                             {ent.totalFitur}
                           </div>
                         </div>
@@ -1545,11 +1711,11 @@ function DashboardContent() {
 
                       {/* Daftar Kebun di bawah Perusahaan ini */}
                       <div className="space-y-1.5 pt-1">
-                        <div className="text-[11px] font-semibold text-slate-500">
+                        <div className="text-[11px] font-semibold text-[#8B9BB4]">
                           Unit Kebun di bawah {ent.code}:
                         </div>
                         {ent.kebunItems.length === 0 ? (
-                          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 italic">
+                          <div className="p-2.5 rounded-xl bg-[#131D31] border border-[#1E2942] text-[11px] text-[#8B9BB4] italic">
                             Belum ada unit kebun yang terdaftar pada {ent.code}.
                           </div>
                         ) : (
@@ -1557,15 +1723,15 @@ function DashboardContent() {
                             {ent.kebunItems.map((k) => (
                               <div
                                 key={k.id}
-                                className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs"
+                                className="px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] flex items-center justify-between text-xs"
                               >
                                 <div className="min-w-0">
-                                  <span className="font-bold text-slate-900">{k.nama_kebun}</span>
-                                  <span className="text-[10px] text-slate-500 ml-2">
+                                  <span className="font-bold text-white">{k.nama_kebun}</span>
+                                  <span className="text-[10px] text-[#8B9BB4] ml-2">
                                     ({k.wilayah || k.provinsi || '-'})
                                   </span>
                                 </div>
-                                <span className="text-[10px] font-mono text-emerald-700 shrink-0">
+                                <span className="text-[10px] font-mono text-emerald-400 shrink-0">
                                   {k.komoditas || ent.commodityLabel}
                                 </span>
                               </div>
@@ -1575,14 +1741,14 @@ function DashboardContent() {
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-2">
+                    <div className="pt-3 border-t border-[#1E2942] flex items-center justify-between gap-2">
                       <button
                         type="button"
                         onClick={() => {
                           setKebunPerusahaanFilter(ent.label);
                           setActiveMenu('data_kebun');
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-emerald-600 transition-colors cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-[#131D31] hover:bg-[#1E2942] border border-[#1E2942] text-[11px] font-semibold text-[#00D2FF] transition-colors cursor-pointer"
                       >
                         Kelola Kebun &amp; Afdeling ({ent.kebunCount})
                       </button>
@@ -1593,7 +1759,7 @@ function DashboardContent() {
                           setAnalisaKebunId(null);
                           setActiveMenu('hasil_analisa');
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[11px] font-bold text-emerald-600 transition-colors cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/200/25 border border-emerald-500/30 text-[11px] font-bold text-emerald-400 transition-colors cursor-pointer"
                       >
                         Lihat Diagram Analisa
                       </button>
@@ -1608,15 +1774,15 @@ function DashboardContent() {
           {activeMenu === 'data_kebun' && (
             <div className="space-y-4">
               {/* Filter Bar Data Kebun */}
-              <div className="p-4 rounded-2xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
                 <div className="relative flex-1 max-w-md">
-                  <IconSearch className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <IconSearch className="w-4 h-4 text-[#8B9BB4] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={kebunSearch}
                     onChange={(e) => setKebunSearch(e.target.value)}
                     placeholder="Cari nama kebun, kode kebun, provinsi, kabupaten, atau komoditas..."
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none"
+                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder:text-[#566680] focus:outline-none transition-colors"
                   />
                 </div>
 
@@ -1624,11 +1790,11 @@ function DashboardContent() {
                   <select
                     value={kebunPerusahaanFilter}
                     onChange={(e) => setKebunPerusahaanFilter(e.target.value)}
-                    className="bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none cursor-pointer"
+                    className="bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none cursor-pointer transition-colors"
                   >
-                    <option value="" className="bg-white">Semua Perusahaan</option>
+                    <option value="" className="bg-[#12192B]">Semua Perusahaan</option>
                     {RPN_ENTITY_OPTIONS.map((p) => (
-                      <option key={p} value={p} className="bg-white">
+                      <option key={p} value={p} className="bg-[#12192B]">
                         {p}
                       </option>
                     ))}
@@ -1637,7 +1803,7 @@ function DashboardContent() {
                     <button
                       type="button"
                       onClick={() => setKebunPerusahaanFilter('')}
-                      className="px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-500 hover:text-slate-900 cursor-pointer"
+                      className="px-2.5 py-2 rounded-xl bg-[#12192B] hover:bg-[#1E2942] border border-[#1E2942] text-xs text-[#8B9BB4] hover:text-white cursor-pointer"
                     >
                       Reset
                     </button>
@@ -1647,7 +1813,7 @@ function DashboardContent() {
 
               {/* Daftar Kartu Unit Kebun + Data Afdeling di dalamnya */}
               {filteredKebunRecords.length === 0 ? (
-                <div className="p-10 rounded-2xl bg-white border border-slate-200 text-center text-xs text-slate-500">
+                <div className="p-10 rounded-2xl bg-[#0D1322] border border-[#1E2942] text-center text-xs text-[#8B9BB4]">
                   Tidak ada data unit kebun yang ditemukan.
                 </div>
               ) : (
@@ -1664,40 +1830,40 @@ function DashboardContent() {
                     return (
                       <div
                         key={k.id}
-                        className="rounded-2xl bg-white border border-slate-200 overflow-hidden"
+                        className="rounded-2xl bg-[#0D1322] border border-[#1E2942] hover:border-[#00D2FF]/30 transition-all overflow-hidden shadow-xs"
                       >
                         {/* Header Baris Kebun */}
                         <div
                           onClick={() => setExpandedKebunId(isExpanded ? null : k.id)}
-                          className="p-4 hover:bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer transition-colors"
+                          className="p-4 hover:bg-[#12192B]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer transition-colors"
                         >
                           <div className="flex items-start sm:items-center gap-3 min-w-0">
-                            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-extrabold text-xs flex items-center justify-center shrink-0 font-mono">
+                            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-extrabold text-xs flex items-center justify-center shrink-0 font-mono">
                               #{k.id}
                             </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <h3 className="text-sm font-bold text-slate-900">{k.nama_kebun}</h3>
-                                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-50 border border-slate-200 text-emerald-600">
+                                <h3 className="text-sm font-bold text-white">{k.nama_kebun}</h3>
+                                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-[#12192B] border border-[#1E2942] text-[#00D2FF]">
                                   {k.kode_kebun}
                                 </span>
                                 {k.komoditas && (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 border border-emerald-200 text-emerald-800">
+                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-400">
                                     {k.komoditas}
                                   </span>
                                 )}
                               </div>
-                              <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                              <div className="text-xs text-[#8B9BB4] mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                                 <span>
                                   Perusahaan:{' '}
-                                  <strong className="text-slate-800">
+                                  <strong className="text-slate-200">
                                     {k.perusahaan || 'PT RPN'}
                                   </strong>
                                 </span>
                                 <span>·</span>
                                 <span>
                                   Provinsi:{' '}
-                                  <strong className="text-emerald-600">
+                                  <strong className="text-emerald-400">
                                     {k.provinsi || k.wilayah || '-'}
                                   </strong>
                                 </span>
@@ -1706,7 +1872,7 @@ function DashboardContent() {
                                     <span>·</span>
                                     <span>
                                       Kab/Kota:{' '}
-                                      <strong className="text-slate-800">{k.kabupaten_kota}</strong>
+                                      <strong className="text-slate-200">{k.kabupaten_kota}</strong>
                                     </span>
                                   </>
                                 )}
@@ -1721,7 +1887,7 @@ function DashboardContent() {
                             <button
                               type="button"
                               onClick={() => setExpandedKebunId(isExpanded ? null : k.id)}
-                              className="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-emerald-600 cursor-pointer"
+                              className="px-3 py-1.5 rounded-lg bg-[#12192B] hover:bg-[#1E2942] border border-[#1E2942] text-xs font-semibold text-[#00D2FF] cursor-pointer"
                             >
                               {kebunAfdelings.length} Afdeling · {kebunLayers.length} Layer ({totalPoligon} Blok)
                             </button>
@@ -1730,7 +1896,7 @@ function DashboardContent() {
                               <button
                                 type="button"
                                 onClick={() => openEditKebunModal(k)}
-                                className="p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-emerald-600 cursor-pointer"
+                                className="p-1.5 rounded-lg bg-[#12192B] hover:bg-[#1E2942] border border-[#1E2942] text-[#8B9BB4] hover:text-[#00D2FF] cursor-pointer"
                                 title="Edit Data Kebun"
                               >
                                 <IconPencil className="w-3.5 h-3.5" />
@@ -1740,7 +1906,7 @@ function DashboardContent() {
                               <button
                                 type="button"
                                 onClick={() => handleDeleteKebun(k)}
-                                className="p-1.5 rounded-lg bg-slate-50 hover:bg-rose-500/20 border border-slate-200 text-slate-500 hover:text-rose-400 cursor-pointer"
+                                className="p-1.5 rounded-lg bg-[#12192B] hover:bg-rose-500/200/20 border border-[#1E2942] text-[#8B9BB4] hover:text-rose-400 cursor-pointer"
                                 title="Hapus Unit Kebun"
                               >
                                 <IconTrash className="w-3.5 h-3.5" />
@@ -1751,13 +1917,13 @@ function DashboardContent() {
 
                         {/* Bagian Dalam: Data Afdeling Setiap Kebun */}
                         {isExpanded && (
-                          <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-4">
+                          <div className="p-4 bg-[#12192B] border-t border-[#1E2942] space-y-4">
                             <div className="flex items-center justify-between">
                               <div>
-                                <h4 className="text-xs font-bold text-emerald-600">
+                                <h4 className="text-xs font-bold text-[#00D2FF]">
                                   Daftar Afdeling pada {k.nama_kebun}
                                 </h4>
-                                <p className="text-[11px] text-slate-500">
+                                <p className="text-[11px] text-[#8B9BB4]">
                                   Data afdeling yang terdaftar di database untuk unit kebun ini.
                                 </p>
                               </div>
@@ -1768,14 +1934,14 @@ function DashboardContent() {
                                   setAnalisaLayerId(kebunLayers[0]?.id ?? null);
                                   setActiveMenu('hasil_analisa');
                                 }}
-                                className="px-3 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[11px] font-bold text-emerald-600 cursor-pointer"
+                                className="px-3 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-[11px] font-bold text-[#00D2FF] cursor-pointer"
                               >
                                 Buka Analisa Kebun Ini
                               </button>
                             </div>
 
                             {kebunAfdelings.length === 0 ? (
-                              <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-500">
+                              <div className="p-3 rounded-xl bg-[#0D1322] border border-[#1E2942] text-xs text-[#8B9BB4]">
                                 Belum ada afdeling di tabel database untuk {k.nama_kebun}. Anda dapat menambahkan afdeling di bawah ini.
                               </div>
                             ) : (
@@ -1783,17 +1949,17 @@ function DashboardContent() {
                                 {kebunAfdelings.map((afd) => (
                                   <div
                                     key={afd.id}
-                                    className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2"
+                                    className="p-3 rounded-xl bg-[#0D1322] border border-[#1E2942] flex items-center justify-between gap-2"
                                   >
                                     <div className="min-w-0">
-                                      <div className="text-xs font-bold text-slate-900 truncate">
+                                      <div className="text-xs font-bold text-white truncate">
                                         {afd.nama_afdeling}
                                       </div>
-                                      <div className="text-[10px] font-mono text-emerald-600 mt-0.5">
+                                      <div className="text-[10px] font-mono text-[#00D2FF] mt-0.5">
                                         Kode: {afd.kode_afdeling}
                                       </div>
                                       {afd.keterangan && (
-                                        <div className="text-[10px] text-slate-500 truncate mt-0.5">
+                                        <div className="text-[10px] text-[#8B9BB4] truncate mt-0.5">
                                           {afd.keterangan}
                                         </div>
                                       )}
@@ -1802,7 +1968,7 @@ function DashboardContent() {
                                       <button
                                         type="button"
                                         onClick={() => handleDeleteAfdeling(afd)}
-                                        className="p-1.5 rounded-lg bg-slate-50 hover:bg-rose-500/20 border border-slate-200 text-slate-500 hover:text-rose-400 shrink-0 cursor-pointer"
+                                        className="p-1.5 rounded-lg bg-[#12192B] hover:bg-rose-500/200/20 border border-[#1E2942] text-[#8B9BB4] hover:text-rose-400 shrink-0 cursor-pointer"
                                         title={`Hapus ${afd.nama_afdeling}`}
                                       >
                                         <IconTrash className="w-3.5 h-3.5" />
@@ -1817,10 +1983,10 @@ function DashboardContent() {
                             {canEditData && (
                               <form
                                 onSubmit={(e) => handleAddAfdeling(e, k.id)}
-                                className="p-3.5 rounded-xl bg-white border border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end"
+                                className="p-3.5 rounded-xl bg-[#0D1322] border border-[#1E2942] grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end"
                               >
                                 <div>
-                                  <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                  <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
                                     Nama Afdeling Baru *
                                   </label>
                                   <input
@@ -1828,12 +1994,12 @@ function DashboardContent() {
                                     value={newAfdNama}
                                     onChange={(e) => setNewAfdNama(e.target.value)}
                                     placeholder="Contoh: Afdeling I / Rayon A"
-                                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none"
+                                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"
                                     required
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                  <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
                                     Kode Afdeling (Opsional)
                                   </label>
                                   <input
@@ -1841,11 +2007,11 @@ function DashboardContent() {
                                     value={newAfdKode}
                                     onChange={(e) => setNewAfdKode(e.target.value)}
                                     placeholder="Otomatis jika kosong"
-                                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none"
+                                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                  <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
                                     Keterangan
                                   </label>
                                   <input
@@ -1853,7 +2019,7 @@ function DashboardContent() {
                                     value={newAfdKeterangan}
                                     onChange={(e) => setNewAfdKeterangan(e.target.value)}
                                     placeholder="Keterangan afdeling"
-                                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none"
+                                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"
                                   />
                                 </div>
                                 <button
@@ -1870,18 +2036,18 @@ function DashboardContent() {
                             {(() => {
                               const kebunBloks = blokList.filter((b) => b.kebun_id === k.id);
                               return (
-                                <div className="pt-3 border-t border-slate-200 space-y-3">
+                                <div className="pt-3 border-t border-[#1E2942] space-y-3">
                                   <div>
-                                    <h4 className="text-xs font-bold text-emerald-700">
+                                    <h4 className="text-xs font-bold text-emerald-400">
                                       Daftar Blok pada {k.nama_kebun} ({kebunBloks.length})
                                     </h4>
-                                    <p className="text-[11px] text-slate-500">
+                                    <p className="text-[11px] text-[#8B9BB4]">
                                       Kelola blok di bawah afdeling atau langsung di bawah kebun (tanpa afdeling).
                                     </p>
                                   </div>
 
                                   {kebunBloks.length === 0 ? (
-                                    <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-500">
+                                    <div className="p-3 rounded-xl bg-[#0D1322] border border-[#1E2942] text-xs text-[#8B9BB4]">
                                       Belum ada master blok di database untuk {k.nama_kebun}.
                                     </div>
                                   ) : (
@@ -1889,24 +2055,24 @@ function DashboardContent() {
                                       {kebunBloks.map((blk) => (
                                         <div
                                           key={blk.id}
-                                          className="p-3 rounded-xl bg-white border border-slate-200 flex items-start justify-between gap-2"
+                                          className="p-3 rounded-xl bg-[#0D1322] border border-[#1E2942] flex items-start justify-between gap-2"
                                         >
                                           <div className="min-w-0 space-y-0.5">
-                                            <div className="text-xs font-bold text-slate-900 truncate">
+                                            <div className="text-xs font-bold text-white truncate">
                                               {blk.nama_blok}
                                             </div>
-                                            <div className="text-[10px] font-mono text-emerald-700">
+                                            <div className="text-[10px] font-mono text-emerald-400">
                                               Kode: {blk.kode_blok} · {blk.nama_afdeling || 'Tanpa Afdeling'}
                                             </div>
                                             {(blk.komoditas || blk.tahun_tanam) && (
-                                              <div className="text-[10px] text-slate-500 truncate">
+                                              <div className="text-[10px] text-[#8B9BB4] truncate">
                                                 {[blk.komoditas, blk.tahun_tanam ? `Tanam ${blk.tahun_tanam}` : '']
                                                   .filter(Boolean)
                                                   .join(' · ')}
                                               </div>
                                             )}
                                             {(blk.aktivitas_terakhir || blk.tanggal_aktivitas_terakhir) && (
-                                              <div className="text-[10px] text-emerald-600 truncate">
+                                              <div className="text-[10px] text-[#00D2FF] truncate">
                                                 Aktivitas: {blk.aktivitas_terakhir || '-'}
                                                 {blk.tanggal_aktivitas_terakhir ? ` (${blk.tanggal_aktivitas_terakhir})` : ''}
                                               </div>
@@ -1916,7 +2082,7 @@ function DashboardContent() {
                                             <button
                                               type="button"
                                               onClick={() => handleDeleteBlok(blk)}
-                                              className="p-1.5 rounded-lg bg-slate-50 hover:bg-rose-500/20 border border-slate-200 text-slate-500 hover:text-rose-400 shrink-0 cursor-pointer"
+                                              className="p-1.5 rounded-lg bg-[#12192B] hover:bg-rose-500/200/20 border border-[#1E2942] text-[#8B9BB4] hover:text-rose-400 shrink-0 cursor-pointer"
                                               title={`Hapus ${blk.nama_blok}`}
                                             >
                                               <IconTrash className="w-3.5 h-3.5" />
@@ -1930,16 +2096,16 @@ function DashboardContent() {
                                   {canEditData && (
                                     <form
                                       onSubmit={(e) => handleAddBlok(e, k.id)}
-                                      className="p-3.5 rounded-xl bg-white border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end"
+                                      className="p-3.5 rounded-xl bg-[#0D1322] border border-[#1E2942] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end"
                                     >
                                       <div>
-                                        <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                        <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
                                           Afdeling (Opsional)
                                         </label>
                                         <select
                                           value={newBlokAfdelingId}
                                           onChange={(e) => setNewBlokAfdelingId(e.target.value)}
-                                          className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none"
+                                          className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"
                                         >
                                           <option value="">(Tanpa Afdeling - Langsung di Kebun)</option>
                                           {kebunAfdelings.map((afd) => (
@@ -1950,7 +2116,7 @@ function DashboardContent() {
                                         </select>
                                       </div>
                                       <div>
-                                        <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                        <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
                                           Kode Blok *
                                         </label>
                                         <input
@@ -1958,12 +2124,12 @@ function DashboardContent() {
                                           value={newBlokKode}
                                           onChange={(e) => setNewBlokKode(e.target.value)}
                                           placeholder="Contoh: B03"
-                                          className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none"
+                                          className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"
                                           required
                                         />
                                       </div>
                                       <div>
-                                        <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                        <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
                                           Nama Blok *
                                         </label>
                                         <input
@@ -1971,12 +2137,12 @@ function DashboardContent() {
                                           value={newBlokNama}
                                           onChange={(e) => setNewBlokNama(e.target.value)}
                                           placeholder="Contoh: Blok B03"
-                                          className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none"
+                                          className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"
                                           required
                                         />
                                       </div>
                                       <div>
-                                        <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                        <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
                                           Komoditas
                                         </label>
                                         <input
@@ -1984,11 +2150,11 @@ function DashboardContent() {
                                           value={newBlokKomoditas}
                                           onChange={(e) => setNewBlokKomoditas(e.target.value)}
                                           placeholder={k.komoditas || 'Contoh: Teh / Sawit / Tebu'}
-                                          className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none"
+                                          className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"
                                         />
                                       </div>
                                       <div>
-                                        <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                        <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
                                           Tahun Tanam
                                         </label>
                                         <input
@@ -1998,11 +2164,11 @@ function DashboardContent() {
                                           value={newBlokTahunTanam}
                                           onChange={(e) => setNewBlokTahunTanam(e.target.value)}
                                           placeholder="Contoh: 2021"
-                                          className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none"
+                                          className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"
                                         />
                                       </div>
                                       <div>
-                                        <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                        <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
                                           Aktivitas Terakhir
                                         </label>
                                         <input
@@ -2010,24 +2176,24 @@ function DashboardContent() {
                                           value={newBlokAktivitas}
                                           onChange={(e) => setNewBlokAktivitas(e.target.value)}
                                           placeholder="Contoh: Pemupukan NPK / Petik"
-                                          className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none"
+                                          className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"
                                         />
                                       </div>
                                       <div>
-                                        <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                        <label className="block text-[10px] font-semibold text-[#8B9BB4] mb-1">
                                           Tanggal Aktivitas Terakhir
                                         </label>
                                         <input
                                           type="date"
                                           value={newBlokTanggalAktivitas}
                                           onChange={(e) => setNewBlokTanggalAktivitas(e.target.value)}
-                                          className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none"
+                                          className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"
                                         />
                                       </div>
                                       <button
                                         type="submit"
                                         disabled={savingBlok}
-                                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-colors cursor-pointer disabled:opacity-50"
+                                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500/200 text-white font-bold text-xs transition-colors cursor-pointer disabled:opacity-50"
                                       >
                                         {savingBlok ? 'Menyimpan...' : '+ Tambah Blok'}
                                       </button>
@@ -2088,13 +2254,13 @@ function DashboardContent() {
               {!canManage && (
                 <form
                   onSubmit={handleRequestHakSementara}
-                  className="p-5 rounded-2xl bg-white border border-slate-200 space-y-4"
+                  className="p-5 rounded-2xl bg-[#0D1322] border border-[#1E2942] space-y-4"
                 >
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900">
+                    <h3 className="text-sm font-bold text-white">
                       Ajukan Permintaan Hak Akses Sementara kepada Admin
                     </h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-[11px] text-[#8B9BB4] mt-0.5">
                       Pilih salah satu jenis izin di bawah. Setelah disetujui admin, fitur terkait aktif di peta produksi dan dashboard monitoring.
                     </p>
                   </div>
@@ -2105,23 +2271,23 @@ function DashboardContent() {
                       onClick={() => setSelectedJenisHak('upload_layer')}
                       className={`p-4 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
                         selectedJenisHak === 'upload_layer'
-                          ? 'bg-emerald-50 border-emerald-300 shadow-md shadow-emerald-900/10'
-                          : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                          ? 'bg-emerald-500/15 border-emerald-500/40 shadow-md shadow-emerald-900/10'
+                          : 'bg-[#12192B] border-[#1E2942] hover:border-[#283858]'
                       }`}
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-extrabold text-slate-900">
+                          <span className="text-xs font-extrabold text-white">
                             1. Hak Upload Data GIS (Upload Layer)
                           </span>
                           {canUploadLayer && (
-                            <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
                               Sudah Aktif
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-500 leading-relaxed">
-                          Membuka tombol <strong className="text-emerald-600">+ Upload Data</strong> di halaman peta untuk mengunggah arsip ZIP Shapefile (.shp), GeoJSON, atau GeoTIFF baru.
+                        <p className="text-[11px] text-[#8B9BB4] leading-relaxed">
+                          Membuka tombol <strong className="text-[#00D2FF]">+ Upload Data</strong> di halaman peta untuk mengunggah arsip ZIP Shapefile (.shp), GeoJSON, atau GeoTIFF baru.
                         </p>
                       </div>
                       <input
@@ -2137,23 +2303,23 @@ function DashboardContent() {
                       onClick={() => setSelectedJenisHak('edit_data')}
                       className={`p-4 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
                         selectedJenisHak === 'edit_data'
-                          ? 'bg-emerald-50 border-emerald-300 shadow-md shadow-emerald-900/10'
-                          : 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                          ? 'bg-emerald-500/15 border-emerald-500/40 shadow-md shadow-emerald-900/10'
+                          : 'bg-[#12192B] border-[#1E2942] hover:border-[#283858]'
                       }`}
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-extrabold text-slate-900">
+                          <span className="text-xs font-extrabold text-white">
                             2. Hak Edit Data, Poligon &amp; Kebun (Edit Data)
                           </span>
                           {canEditData && (
-                            <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
                               Sudah Aktif
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-500 leading-relaxed">
-                          Membuka fitur <strong className="text-emerald-600">Ganti Nama Layer</strong>, <strong className="text-emerald-600">Digitasi Petak Baru</strong> di peta, serta <strong className="text-emerald-600">Tambah/Edit Kebun &amp; Afdeling</strong>.
+                        <p className="text-[11px] text-[#8B9BB4] leading-relaxed">
+                          Membuka fitur <strong className="text-[#00D2FF]">Ganti Nama Layer</strong>, <strong className="text-[#00D2FF]">Digitasi Petak Baru</strong> di peta, serta <strong className="text-[#00D2FF]">Tambah/Edit Kebun &amp; Afdeling</strong>.
                         </p>
                       </div>
                       <input
@@ -2168,7 +2334,7 @@ function DashboardContent() {
 
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
                     <div className="flex-1">
-                      <label className="block text-xs font-semibold text-slate-800 mb-1">
+                      <label className="block text-xs font-semibold text-slate-200 mb-1">
                         Alasan / Keperluan Pengajuan (Opsional)
                       </label>
                       <input
@@ -2176,7 +2342,7 @@ function DashboardContent() {
                         value={alasanHakSementara}
                         onChange={(e) => setAlasanHakSementara(e.target.value)}
                         placeholder="Contoh: Perlu upload data shapefile kebun baru atau revisi nama layer..."
-                        className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3.5 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none"
+                        className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3.5 py-2 text-xs text-white placeholder:text-[#8B9BB4] focus:outline-none"
                       />
                     </div>
 
@@ -2198,15 +2364,15 @@ function DashboardContent() {
               )}
 
               {/* Tabel Daftar Permintaan Hak Sementara */}
-              <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-3.5">
+              <div className="p-5 rounded-2xl bg-[#0D1322] border border-[#1E2942] space-y-3.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900">
+                    <h3 className="text-sm font-bold text-white">
                       {canManage
                         ? 'Daftar Permintaan Hak Akses Sementara Karyawan'
                         : 'Riwayat Pengajuan Hak Sementara Anda'}
                     </h3>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-[#8B9BB4]">
                       {canManage
                         ? 'Klik "Setujui & Aktifkan" untuk membuka akses karyawan, atau "Cabut Hak" untuk mengembalikan batasan semula.'
                         : 'Status pengajuan Anda akan otomatis berubah menjadi Disetujui & Aktif setelah dikonfirmasi Admin.'}
@@ -2221,7 +2387,7 @@ function DashboardContent() {
                     <button
                       type="button"
                       onClick={() => fetchAllData()}
-                      className="px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-500 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-[#12192B] hover:bg-[#1E2942] border border-[#1E2942] text-xs text-[#8B9BB4] hover:text-white flex items-center gap-1.5 cursor-pointer"
                     >
                       <IconRefresh className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
                       <span>Refresh</span>
@@ -2229,10 +2395,10 @@ function DashboardContent() {
                   </div>
                 </div>
 
-                <div className="overflow-x-auto overscroll-x-contain max-w-full rounded-xl border border-slate-200">
+                <div className="overflow-x-auto overscroll-x-contain max-w-full rounded-xl border border-[#1E2942]">
                   <table className="w-full min-w-4xl text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px]">
+                      <tr className="bg-[#12192B] text-[#8B9BB4] border-b border-[#1E2942] text-[11px]">
                         <th className="py-3 px-4 font-bold">Waktu Pengajuan</th>
                         <th className="py-3 px-4 font-bold">Nama Karyawan</th>
                         <th className="py-3 px-4 font-bold">Jenis Hak Diminta</th>
@@ -2241,10 +2407,10 @@ function DashboardContent() {
                         {canManage && <th className="py-3 px-4 font-bold text-right">Konfirmasi Admin</th>}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-[#1E2942]">
                       {hakSementaraList.length === 0 ? (
                         <tr>
-                          <td colSpan={canManage ? 6 : 5} className="py-10 text-center text-slate-500">
+                          <td colSpan={canManage ? 6 : 5} className="py-10 text-center text-[#8B9BB4]">
                             Belum ada pengajuan hak akses sementara.
                           </td>
                         </tr>
@@ -2253,13 +2419,13 @@ function DashboardContent() {
                           const isUpload = item.jenis_hak === 'upload_layer';
                           const isBusy = processingHakId === item.id;
                           return (
-                            <tr key={item.id} className="hover:bg-slate-50 transition-colors">
-                              <td className="py-3 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                            <tr key={item.id} className="hover:bg-[#12192B]/70 transition-colors">
+                              <td className="py-3 px-4 font-mono text-[11px] text-[#8B9BB4] whitespace-nowrap">
                                 {formatWaktuLengkap(item.dibuat_pada)}
                               </td>
                               <td className="py-3 px-4">
-                                <div className="font-bold text-slate-900">{item.nama_pengguna}</div>
-                                <div className="text-[10px] font-mono text-slate-500">
+                                <div className="font-bold text-white">{item.nama_pengguna}</div>
+                                <div className="text-[10px] font-mono text-[#8B9BB4]">
                                   ID: {item.email}
                                 </div>
                               </td>
@@ -2267,19 +2433,19 @@ function DashboardContent() {
                                 <span
                                   className={`inline-flex px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${
                                     isUpload
-                                      ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                                      ? 'bg-emerald-500/15 text-[#00D2FF] border-emerald-500/35'
                                       : 'bg-purple-500/15 text-purple-300 border-purple-500/40'
                                   }`}
                                 >
                                   {isUpload ? 'Hak Upload Data GIS' : 'Hak Edit Data & Layer'}
                                 </span>
                               </td>
-                              <td className="py-3 px-4 text-slate-800">
-                                {item.alasan || <span className="text-slate-500 italic">Tidak ada catatan</span>}
+                              <td className="py-3 px-4 text-slate-200">
+                                {item.alasan || <span className="text-[#8B9BB4] italic">Tidak ada catatan</span>}
                               </td>
                               <td className="py-3 px-4 whitespace-nowrap">
                                 {item.status === 'pending' && (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 border border-amber-500/40">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/40">
                                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400" aria-hidden="true" />
                                     <span>Menunggu konfirmasi</span>
                                   </span>
@@ -2296,7 +2462,7 @@ function DashboardContent() {
                                   </span>
                                 )}
                                 {item.status === 'dicabut' && (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-500/20 text-slate-300 border border-slate-500/40">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#12192B]0/20 text-slate-300 border border-slate-500/40">
                                     <span>Dicabut Kembali</span>
                                   </span>
                                 )}
@@ -2318,7 +2484,7 @@ function DashboardContent() {
                                           type="button"
                                           disabled={isBusy}
                                           onClick={() => handleConfirmHakSementara(item.id, 'tolak')}
-                                          className="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-bold text-[11px] transition-colors cursor-pointer disabled:opacity-50"
+                                          className="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/200/30 border border-rose-500/40 text-rose-300 font-bold text-[11px] transition-colors cursor-pointer disabled:opacity-50"
                                         >
                                           Tolak
                                         </button>
@@ -2329,7 +2495,7 @@ function DashboardContent() {
                                         type="button"
                                         disabled={isBusy}
                                         onClick={() => handleConfirmHakSementara(item.id, 'cabut')}
-                                        className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold text-[11px] transition-colors cursor-pointer disabled:opacity-50"
+                                        className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/200/30 border border-amber-500/40 text-amber-300 font-bold text-[11px] transition-colors cursor-pointer disabled:opacity-50"
                                       >
                                         Cabut Hak Sementara
                                       </button>
@@ -2339,7 +2505,7 @@ function DashboardContent() {
                                         type="button"
                                         disabled={isBusy}
                                         onClick={() => handleConfirmHakSementara(item.id, 'setujui')}
-                                        className="px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-emerald-600 font-semibold text-[11px] transition-colors cursor-pointer disabled:opacity-50"
+                                        className="px-2.5 py-1.5 rounded-lg bg-[#12192B] hover:bg-[#1E2942] border border-[#1E2942] text-[#00D2FF] font-semibold text-[11px] transition-colors cursor-pointer disabled:opacity-50"
                                       >
                                         Aktifkan Kembali
                                       </button>
@@ -2364,7 +2530,7 @@ function DashboardContent() {
               {pendingHakCount > 0 && (
                 <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-0.5">
-                    <div className="text-xs font-bold text-amber-800">
+                    <div className="text-xs font-bold text-amber-300">
                       Terdapat {pendingHakCount} Permintaan Hak Sementara Karyawan Menunggu Konfirmasi Anda
                     </div>
                     <p className="text-[11px] text-amber-200/80">
@@ -2381,46 +2547,46 @@ function DashboardContent() {
                 </div>
               )}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="p-4 rounded-xl bg-white border border-slate-200">
-                  <div className="text-[11px] text-slate-500 font-semibold">Total Pengguna</div>
-                  <div className="text-2xl font-extrabold text-slate-900 mt-1 font-mono">
+                <div className="p-4 rounded-xl bg-[#0D1322] border border-[#1E2942]">
+                  <div className="text-[11px] text-[#8B9BB4] font-semibold">Total Pengguna</div>
+                  <div className="text-2xl font-extrabold text-white mt-1 font-mono">
                     {statsSummary.total}
                   </div>
-                  <div className="text-[10px] text-emerald-600 mt-1">Tersimpan di Database</div>
+                  <div className="text-[10px] text-[#00D2FF] mt-1">Tersimpan di Database</div>
                 </div>
-                <div className="p-4 rounded-xl bg-white border border-slate-200">
-                  <div className="text-[11px] text-slate-500 font-semibold">Role Administrator</div>
-                  <div className="text-2xl font-extrabold text-emerald-600 mt-1 font-mono">
+                <div className="p-4 rounded-xl bg-[#0D1322] border border-[#1E2942]">
+                  <div className="text-[11px] text-[#8B9BB4] font-semibold">Role Administrator</div>
+                  <div className="text-2xl font-extrabold text-[#00D2FF] mt-1 font-mono">
                     {statsSummary.totalAdmin}
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-1">Akses Penuh Sistem</div>
+                  <div className="text-[10px] text-[#8B9BB4] mt-1">Akses Penuh Sistem</div>
                 </div>
-                <div className="p-4 rounded-xl bg-white border border-slate-200">
-                  <div className="text-[11px] text-slate-500 font-semibold">Role Karyawan / Staff</div>
-                  <div className="text-2xl font-extrabold text-emerald-700 mt-1 font-mono">
+                <div className="p-4 rounded-xl bg-[#0D1322] border border-[#1E2942]">
+                  <div className="text-[11px] text-[#8B9BB4] font-semibold">Role Karyawan / Staff</div>
+                  <div className="text-2xl font-extrabold text-emerald-400 mt-1 font-mono">
                     {statsSummary.totalStaff}
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-1">Akses Sesuai Konfigurasi</div>
+                  <div className="text-[10px] text-[#8B9BB4] mt-1">Akses Sesuai Konfigurasi</div>
                 </div>
-                <div className="p-4 rounded-xl bg-white border border-slate-200">
-                  <div className="text-[11px] text-slate-500 font-semibold">Status Akun Aktif</div>
-                  <div className="text-2xl font-extrabold text-emerald-700 mt-1 font-mono">
+                <div className="p-4 rounded-xl bg-[#0D1322] border border-[#1E2942]">
+                  <div className="text-[11px] text-[#8B9BB4] font-semibold">Status Akun Aktif</div>
+                  <div className="text-2xl font-extrabold text-emerald-400 mt-1 font-mono">
                     {statsSummary.totalAktif}
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-1">Dapat masuk ke sistem</div>
+                  <div className="text-[10px] text-[#8B9BB4] mt-1">Dapat masuk ke sistem</div>
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-4">
+              <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="relative flex-1 max-w-md">
-                    <IconSearch className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <IconSearch className="w-4 h-4 text-[#8B9BB4] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Cari nama, kode karyawan (EMP-0001), atau nama pengguna…"
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none transition-colors"
+                      className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder:text-[#8B9BB4] focus:outline-none transition-colors"
                     />
                   </div>
 
@@ -2428,11 +2594,11 @@ function DashboardContent() {
                     <select
                       value={roleFilter}
                       onChange={(e) => setRoleFilter(e.target.value as 'all' | Peran)}
-                      className="bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none cursor-pointer"
+                      className="bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none cursor-pointer"
                     >
-                      <option value="all" className="bg-white">Semua Peran</option>
+                      <option value="all" className="bg-[#12192B]">Semua Peran</option>
                       {DAFTAR_PERAN.map((r) => (
-                        <option key={r} value={r} className="bg-white">
+                        <option key={r} value={r} className="bg-[#12192B]">
                           {PERAN_LABELS[r]}
                         </option>
                       ))}
@@ -2441,7 +2607,7 @@ function DashboardContent() {
                     <button
                       type="button"
                       onClick={() => fetchAllData()}
-                      className="px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-500 hover:text-slate-900 flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-[#12192B] hover:bg-[#1E2942] border border-[#1E2942] text-xs text-[#8B9BB4] hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
                       title="Muat ulang dari database"
                     >
                       <IconRefresh className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
@@ -2450,10 +2616,10 @@ function DashboardContent() {
                   </div>
                 </div>
 
-                <div className="overflow-x-auto overscroll-x-contain max-w-full rounded-xl border border-slate-200">
+                <div className="overflow-x-auto overscroll-x-contain max-w-full rounded-xl border border-[#1E2942]">
                   <table className="w-full min-w-5xl text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px]">
+                      <tr className="bg-[#12192B] text-[#8B9BB4] border-b border-[#1E2942] text-[11px]">
                         <th className="py-3 px-4 font-bold">ID &amp; Nama Pengguna</th>
                         <th className="py-3 px-4 font-bold">Nama pengguna</th>
                         <th className="py-3 px-4 font-bold">Peran</th>
@@ -2462,16 +2628,16 @@ function DashboardContent() {
                         {canManage && <th className="py-3 px-4 font-bold text-right">Aksi</th>}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200 bg-white">
+                    <tbody className="divide-y divide-[#1E2942] bg-[#0D1322]">
                       {loadingData ? (
                         <tr>
-                          <td colSpan={6} className="py-10 text-center text-slate-500">
+                          <td colSpan={6} className="py-10 text-center text-[#8B9BB4]">
                             Memuat data pengguna dari database...
                           </td>
                         </tr>
                       ) : filteredKaryawan.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="py-10 text-center text-slate-500">
+                          <td colSpan={6} className="py-10 text-center text-[#8B9BB4]">
                             Tidak ada pengguna yang cocok dengan pencarian.
                           </td>
                         </tr>
@@ -2481,10 +2647,10 @@ function DashboardContent() {
                           const perms = normalizeHakAkses(item.hak_akses, item.peran);
 
                           return (
-                            <tr key={item.id} className="hover:bg-slate-50 transition-colors">
+                            <tr key={item.id} className="hover:bg-[#12192B]/70 transition-colors">
                               <td className="py-3.5 px-4">
                                 <div className="flex items-center gap-3">
-                                  <div className="w-9 h-9 rounded-full bg-emerald-100 border border-emerald-300/60 text-emerald-600 font-bold text-xs flex items-center justify-center overflow-hidden shrink-0">
+                                  <div className="w-9 h-9 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[#00D2FF] font-bold text-xs flex items-center justify-center overflow-hidden shrink-0">
                                     {item.foto_profil ? (
                                       // eslint-disable-next-line @next/next/no-img-element
                                       <img
@@ -2497,22 +2663,22 @@ function DashboardContent() {
                                     )}
                                   </div>
                                   <div>
-                                    <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                                    <div className="font-bold text-white flex items-center gap-1.5">
                                       <span>{item.nama}</span>
                                       {isCurrentUser && (
-                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-emerald-50 text-emerald-600 border border-emerald-300/30">
+                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-emerald-500/15 text-[#00D2FF] border border-emerald-500/40">
                                           Anda
                                         </span>
                                       )}
                                     </div>
-                                    <div className="text-[10px] font-mono text-slate-500 mt-0.5">
-                                      ID: <span className="text-emerald-600">{item.kode_karyawan}</span> (#{item.id}) · Dibuat {formatTanggal(item.dibuat_pada)}
+                                    <div className="text-[10px] font-mono text-[#8B9BB4] mt-0.5">
+                                      ID: <span className="text-[#00D2FF]">{item.kode_karyawan}</span> (#{item.id}) · Dibuat {formatTanggal(item.dibuat_pada)}
                                     </div>
                                   </div>
                                 </div>
                               </td>
 
-                              <td className="py-3.5 px-4 font-mono text-xs text-slate-800">
+                              <td className="py-3.5 px-4 font-mono text-xs text-slate-200">
                                 {item.email}
                               </td>
 
@@ -2526,10 +2692,10 @@ function DashboardContent() {
                                     {getPeranLabel(item.peran)}
                                   </span>
                                   {item.afdeling_nama && (
-                                    <div className="text-[10px] text-emerald-700 font-medium flex items-center gap-1">
+                                    <div className="text-[10px] text-emerald-400 font-medium flex items-center gap-1">
                                       <span>{item.afdeling_nama}</span>
                                       {item.kebun_nama && (
-                                        <span className="text-slate-500">({item.kebun_nama})</span>
+                                        <span className="text-[#8B9BB4]">({item.kebun_nama})</span>
                                       )}
                                     </div>
                                   )}
@@ -2545,8 +2711,8 @@ function DashboardContent() {
                                         key={p.key}
                                         className={`px-2 py-0.5 rounded text-[10px] font-medium border ${
                                           enabled
-                                            ? 'bg-slate-50 text-slate-900 border-emerald-200'
-                                            : 'bg-slate-50 text-slate-500 border-slate-200 line-through'
+                                            ? 'bg-[#12192B] text-white border-emerald-500/35'
+                                            : 'bg-[#12192B] text-[#8B9BB4] border-[#1E2942] line-through'
                                         }`}
                                         title={`${p.title}: ${enabled ? 'Diizinkan' : 'Tidak Diizinkan'}`}
                                       >
@@ -2587,7 +2753,7 @@ function DashboardContent() {
                                     <button
                                       type="button"
                                       onClick={() => openEditModal(item)}
-                                      className="px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 hover:border-emerald-300/60 text-emerald-600 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                      className="px-2.5 py-1.5 rounded-lg bg-[#12192B] hover:bg-[#1E2942] border border-[#1E2942] hover:border-emerald-500/40 text-[#00D2FF] text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                                     >
                                       <IconPencil className="w-3 h-3" />
                                       <span>Edit Akses</span>
@@ -2596,7 +2762,7 @@ function DashboardContent() {
                                       <button
                                         type="button"
                                         onClick={() => setDeleteTarget(item)}
-                                        className="p-1.5 rounded-lg bg-slate-50 hover:bg-rose-500/20 border border-slate-200 hover:border-rose-500/40 text-slate-500 hover:text-rose-400 transition-colors cursor-pointer"
+                                        className="p-1.5 rounded-lg bg-[#12192B] hover:bg-rose-500/200/20 border border-[#1E2942] hover:border-rose-500/40 text-[#8B9BB4] hover:text-rose-400 transition-colors cursor-pointer"
                                         title={`Hapus akun ${item.nama}`}
                                       >
                                         <IconTrash className="w-3.5 h-3.5" />
@@ -2623,17 +2789,19 @@ function DashboardContent() {
               className="grid grid-cols-1 lg:grid-cols-12 gap-5"
               noValidate
             >
-              <div className="lg:col-span-5 p-5 rounded-2xl bg-white border border-slate-200 space-y-4 h-fit">
-                <div className="border-b border-slate-200 pb-3">
-                  <h2 className="text-sm font-bold text-slate-900">Buat Akun Pengguna Baru</h2>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+              {/* Kolom Kiri: Data Utama Akun */}
+              <div className="lg:col-span-5 p-5 rounded-2xl bg-[#0D1322] border border-[#1E2942] space-y-4.5 h-fit shadow-sm">
+                <div className="border-b border-[#1E2942] pb-3">
+                  <h2 className="text-base font-extrabold text-white">Buat Akun Pengguna Baru</h2>
+                  <p className="text-xs text-[#8B9BB4] mt-0.5">
                     Bebas menggunakan ID atau Username apa saja tanpa wajib format Google/Gmail.
                   </p>
                 </div>
 
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-12 h-12 rounded-full bg-emerald-100 border border-emerald-300/60 text-emerald-600 font-bold text-sm flex items-center justify-center overflow-hidden shrink-0">
+                {/* Upload Foto Profil */}
+                <div className="p-3.5 rounded-xl bg-[#10192A] border border-[#1E2942] flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-13 h-13 rounded-full bg-linear-to-tr from-emerald-500/20 to-sky-500/20 border-2 border-emerald-400/50 text-[#00D2FF] font-extrabold text-base flex items-center justify-center overflow-hidden shrink-0 shadow-md">
                       {newFotoProfil ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -2646,11 +2814,11 @@ function DashboardContent() {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900">Foto Profil (Opsional)</div>
-                      <div className="text-[10px] text-slate-500">Format JPG, PNG, atau WebP</div>
+                      <div className="text-sm font-bold text-white">Foto Profil (Opsional)</div>
+                      <div className="text-xs text-[#8B9BB4] mt-0.5">Format JPG, PNG, atau WebP</div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <input
                       ref={createPhotoInputRef}
                       type="file"
@@ -2671,26 +2839,26 @@ function DashboardContent() {
                     <button
                       type="button"
                       onClick={() => createPhotoInputRef.current?.click()}
-                      className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 hover:border-emerald-300/60 text-[11px] font-semibold text-emerald-600 flex items-center gap-1 cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-[#1A263D] hover:bg-[#233554] border border-[#2A3C5E] text-xs font-bold text-[#00D2FF] flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
-                      <IconCamera className="w-3.5 h-3.5" />
+                      <IconCamera className="w-4 h-4" />
                       <span>Upload</span>
                     </button>
                     {newFotoProfil && (
                       <button
                         type="button"
                         onClick={() => setNewFotoProfil(null)}
-                        className="p-1.5 rounded-lg bg-white hover:bg-rose-500/20 border border-slate-200 text-slate-500 hover:text-rose-400 cursor-pointer"
+                        className="p-2 rounded-xl bg-[#1A263D] hover:bg-rose-500/200/20 border border-[#2A3C5E] text-[#8B9BB4] hover:text-rose-400 cursor-pointer transition-colors"
                         title="Hapus foto"
                       >
-                        <IconTrash className="w-3.5 h-3.5" />
+                        <IconTrash className="w-4 h-4" />
                       </button>
                     )}
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1.5">
+                  <label className="block text-xs font-bold text-slate-200 uppercase tracking-wide mb-1.5">
                     Nama / Username Pengguna <span className="text-rose-400">*</span>
                   </label>
                   <input
@@ -2698,29 +2866,31 @@ function DashboardContent() {
                     value={newNama}
                     onChange={(e) => setNewNama(e.target.value)}
                     placeholder="Contoh: karyawan, budi_santoso, atau nama bebas"
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none transition-colors"
+                    style={{ colorScheme: 'dark' }}
+                    className="w-full bg-[#10192A] border border-[#23334D] focus:border-[#00D2FF] focus:ring-1 focus:ring-[#00D2FF]/40 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white placeholder:text-[#566680] focus:outline-none transition-all"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1.5">
-                    Nama pengguna untuk masuk
+                  <label className="block text-xs font-bold text-slate-200 uppercase tracking-wide mb-1.5">
+                    ID / Email Masuk
                   </label>
                   <input
                     type="text"
                     value={newEmail}
                     onChange={(e) => setNewEmail(e.target.value)}
                     placeholder="Contoh: karyawan123, EMP-02, atau ID bebas"
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none transition-colors"
+                    style={{ colorScheme: 'dark' }}
+                    className="w-full bg-[#10192A] border border-[#23334D] focus:border-[#00D2FF] focus:ring-1 focus:ring-[#00D2FF]/40 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white placeholder:text-[#566680] focus:outline-none transition-all"
                   />
-                  <p className="text-[10px] text-slate-500 mt-1">
+                  <p className="text-xs text-[#8B9BB4] mt-1">
                     Bebas menggunakan ID atau username apa saja untuk login.
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1.5">
+                  <label className="block text-xs font-bold text-slate-200 uppercase tracking-wide mb-1.5">
                     Password Akun <span className="text-rose-400">*</span>
                   </label>
                   <div className="relative flex items-center">
@@ -2729,13 +2899,14 @@ function DashboardContent() {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Minimal 4 karakter"
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl pl-3.5 pr-10 py-2.5 text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none transition-colors"
+                      style={{ colorScheme: 'dark' }}
+                      className="w-full bg-[#10192A] border border-[#23334D] focus:border-[#00D2FF] focus:ring-1 focus:ring-[#00D2FF]/40 rounded-xl pl-3.5 pr-11 py-2.5 text-sm font-medium text-white placeholder:text-[#566680] focus:outline-none transition-all"
                       required
                     />
                     <button
                       type="button"
                       onClick={() => setShowNewPassword((p) => !p)}
-                      className="absolute right-2.5 p-1 text-slate-500 hover:text-slate-900 cursor-pointer"
+                      className="absolute right-3 p-1 text-[#8B9BB4] hover:text-white cursor-pointer"
                     >
                       {showNewPassword ? (
                         <IconEye className="w-4 h-4" />
@@ -2746,18 +2917,19 @@ function DashboardContent() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-800 mb-1.5">
+                    <label className="block text-xs font-bold text-slate-200 uppercase tracking-wide mb-1.5">
                       Pilih Role
                     </label>
                     <select
                       value={newPeran}
                       onChange={(e) => handleSelectNewRole(e.target.value as Peran)}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none cursor-pointer"
+                      style={{ colorScheme: 'dark' }}
+                      className="w-full bg-[#10192A] border border-[#23334D] focus:border-[#00D2FF] focus:ring-1 focus:ring-[#00D2FF]/40 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white focus:outline-none cursor-pointer transition-all"
                     >
                       {DAFTAR_PERAN.map((r) => (
-                        <option key={r} value={r} className="bg-white">
+                        <option key={r} value={r} className="bg-[#10192A] text-white">
                           {PERAN_LABELS[r]}
                         </option>
                       ))}
@@ -2765,73 +2937,76 @@ function DashboardContent() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-800 mb-1.5">
+                    <label className="block text-xs font-bold text-slate-200 uppercase tracking-wide mb-1.5">
                       Status Akun
                     </label>
                     <select
                       value={newAktif ? 'aktif' : 'nonaktif'}
                       onChange={(e) => setNewAktif(e.target.value === 'aktif')}
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none cursor-pointer"
+                      style={{ colorScheme: 'dark' }}
+                      className="w-full bg-[#10192A] border border-[#23334D] focus:border-[#00D2FF] focus:ring-1 focus:ring-[#00D2FF]/40 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white focus:outline-none cursor-pointer transition-all"
                     >
-                      <option value="aktif" className="bg-white">Aktif (dapat masuk)</option>
-                      <option value="nonaktif" className="bg-white">Nonaktif</option>
+                      <option value="aktif" className="bg-[#10192A] text-white">Aktif (Dapat Masuk)</option>
+                      <option value="nonaktif" className="bg-[#10192A] text-white">Nonaktif</option>
                     </select>
                   </div>
                 </div>
 
                 <div className="pt-2">
-                  <label className="block text-xs font-semibold text-slate-800 mb-1.5">
+                  <label className="block text-xs font-bold text-slate-200 uppercase tracking-wide mb-1.5">
                     Penugasan Wilayah Afdeling (Khusus Mandor Lapangan)
                   </label>
                   <select
                     value={newAfdelingId}
                     onChange={(e) => setNewAfdelingId(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none cursor-pointer"
+                    style={{ colorScheme: 'dark' }}
+                    className="w-full bg-[#10192A] border border-[#23334D] focus:border-[#00D2FF] focus:ring-1 focus:ring-[#00D2FF]/40 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white focus:outline-none cursor-pointer transition-all"
                   >
-                    <option value="" className="bg-white">-- Akses Bebas / Lintas Unit (Bukan Mandor Khusus) --</option>
+                    <option value="" className="bg-[#10192A] text-white">-- Akses Bebas / Lintas Unit (Bukan Mandor Khusus) --</option>
                     {afdelingList.map((afd) => {
                       const kbn = kebunList.find((k) => k.id === afd.kebun_id);
                       return (
-                        <option key={afd.id} value={afd.id} className="bg-white">
+                        <option key={afd.id} value={afd.id} className="bg-[#10192A] text-white">
                           {afd.nama_afdeling} ({kbn?.nama_kebun || 'Kebun ID ' + afd.kebun_id})
                         </option>
                       );
                     })}
                   </select>
-                  <p className="text-[10px] text-slate-500 mt-1">
+                  <p className="text-xs text-[#8B9BB4] mt-1.5">
                     Jika akun mandor dikunci ke 1 afdeling, peta GIS otomatis zoom dan membatasi data hanya pada afdeling tersebut.
                   </p>
                 </div>
               </div>
 
-              <div className="lg:col-span-7 p-5 rounded-2xl bg-white border border-slate-200 flex flex-col justify-between space-y-5">
+              {/* Kolom Kanan: Pengaturan Hak Akses Fitur GIS */}
+              <div className="lg:col-span-7 p-5 rounded-2xl bg-[#0D1322] border border-[#1E2942] flex flex-col justify-between space-y-5 shadow-sm">
                 <div className="space-y-4">
-                  <div className="border-b border-slate-200 pb-3 flex items-center justify-between gap-2">
+                  <div className="border-b border-[#1E2942] pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-sm font-bold text-slate-900">Pengaturan Hak Akses Fitur GIS</h2>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Otomatis menyesuaikan pilihan Role ({getPeranLabel(newPeran)}), atau atur manual.
+                      <h2 className="text-base font-extrabold text-white">Pengaturan Hak Akses Fitur GIS</h2>
+                      <p className="text-xs text-[#8B9BB4] mt-0.5">
+                        Otomatis menyesuaikan Role ({getPeranLabel(newPeran)}), atau sesuaikan manual.
                       </p>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setNewHakAkses({ ...DEFAULT_HAK_AKSES_ADMIN })}
-                        className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[10px] font-semibold text-emerald-600 cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-[#1A263D] hover:bg-[#233554] border border-[#2A3C5E] text-xs font-bold text-[#00D2FF] cursor-pointer transition-colors"
                       >
                         Aktifkan Semua
                       </button>
                       <button
                         type="button"
                         onClick={() => setNewHakAkses({ ...DEFAULT_HAK_AKSES_KARYAWAN })}
-                        className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-500 cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-[#1A263D] hover:bg-[#233554] border border-[#2A3C5E] text-xs font-bold text-[#8B9BB4] hover:text-white cursor-pointer transition-colors"
                       >
                         Default Staff
                       </button>
                     </div>
                   </div>
 
-                  <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+                  <div className="space-y-2.5">
                     {PERMISSION_ITEMS.map((perm) => {
                       const checked = newHakAkses[perm.key];
                       return (
@@ -2843,11 +3018,11 @@ function DashboardContent() {
                               [perm.key]: !prev[perm.key],
                             }))
                           }
-                          className="p-3.5 flex items-center justify-between gap-4 hover:bg-slate-50 transition-colors cursor-pointer"
+                          className="p-4 rounded-xl bg-[#10192A] border border-[#1E2942] hover:border-[#00D2FF]/40 transition-all flex items-center justify-between gap-4 cursor-pointer"
                         >
                           <div className="min-w-0">
-                            <div className="text-xs font-bold text-slate-900">{perm.title}</div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
+                            <div className="text-sm font-bold text-white">{perm.title}</div>
+                            <div className="text-xs text-[#8B9BB4] mt-0.5 leading-relaxed">
                               {perm.description}
                             </div>
                           </div>
@@ -2863,17 +3038,13 @@ function DashboardContent() {
                                 [perm.key]: !prev[perm.key],
                               }));
                             }}
-                            className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center cursor-pointer ${
+                            className={`w-12 h-6.5 rounded-full p-0.5 transition-colors duration-200 shrink-0 flex items-center cursor-pointer ${
                               checked
-                                ? 'bg-emerald-600 justify-end'
-                                : 'bg-slate-50 border border-slate-200 justify-start'
+                                ? 'bg-emerald-500 shadow-sm shadow-emerald-500/50 justify-end'
+                                : 'bg-[#1E2942] justify-start'
                             }`}
                           >
-                            <span
-                              className={`w-5 h-5 rounded-full shadow-sm transition-transform ${
-                                checked ? 'bg-emerald-600' : 'bg-slate-400'
-                              }`}
-                            />
+                            <span className="w-5.5 h-5.5 rounded-full bg-white shadow-md transition-transform" />
                           </button>
                         </div>
                       );
@@ -2881,18 +3052,18 @@ function DashboardContent() {
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-3">
+                <div className="pt-4 border-t border-[#1E2942] flex items-center justify-end gap-3">
                   <button
                     type="button"
                     onClick={() => setActiveMenu('manajemen_pengguna')}
-                    className="px-4 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-[#1A263D] hover:bg-[#233554] border border-[#2A3C5E] text-xs font-bold text-[#8B9BB4] hover:text-white transition-colors cursor-pointer"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={creating || !canManage}
-                    className="px-5 py-2.5 rounded-xl bg-linear-to-r from-emerald-600 to-emerald-500 hover:opacity-95 text-white font-extrabold text-xs shadow-lg shadow-emerald-900/10 flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                    className="px-6 py-2.5 rounded-xl bg-linear-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white font-extrabold text-sm shadow-lg shadow-emerald-950/60 flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50"
                   >
                     <IconCheck className="w-4 h-4" />
                     <span>{creating ? 'Menyimpan ke Database...' : 'Simpan & Buat Akun'}</span>
@@ -2905,15 +3076,15 @@ function DashboardContent() {
           {/* VIEW 6: LOG AUDIT AKTIVITAS SISTEM */}
           {activeMenu === 'log_audit' && canManage && (
             <div className="space-y-4">
-              <div className="p-4 rounded-2xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="relative flex-1 max-w-md">
-                  <IconSearch className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <IconSearch className="w-4 h-4 text-[#8B9BB4] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={auditSearch}
                     onChange={(e) => setAuditSearch(e.target.value)}
                     placeholder="Cari nama pengguna, aktivitas (upload, hapus, login), atau keterangan..."
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none"
+                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder:text-[#8B9BB4] focus:outline-none"
                   />
                 </div>
 
@@ -2921,20 +3092,20 @@ function DashboardContent() {
                   <select
                     value={auditCategory}
                     onChange={(e) => setAuditCategory(e.target.value)}
-                    className="bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none cursor-pointer"
+                    className="bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none cursor-pointer"
                   >
-                    <option value="all" className="bg-white">Semua Jenis Aktivitas</option>
-                    <option value="upload" className="bg-white">Upload Data GIS</option>
-                    <option value="delete" className="bg-white">Penghapusan Data</option>
-                    <option value="kebun" className="bg-white">Data Kebun &amp; Layer</option>
-                    <option value="account" className="bg-white">Manajemen Pengguna</option>
-                    <option value="auth" className="bg-white">Masuk dan sesi</option>
+                    <option value="all" className="bg-[#12192B]">Semua Jenis Aktivitas</option>
+                    <option value="upload" className="bg-[#12192B]">Upload Data GIS</option>
+                    <option value="delete" className="bg-[#12192B]">Penghapusan Data</option>
+                    <option value="kebun" className="bg-[#12192B]">Data Kebun &amp; Layer</option>
+                    <option value="account" className="bg-[#12192B]">Manajemen Pengguna</option>
+                    <option value="auth" className="bg-[#12192B]">Masuk dan sesi</option>
                   </select>
 
                   <button
                     type="button"
                     onClick={() => fetchAllData()}
-                    className="px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs text-slate-500 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-2 rounded-xl bg-[#12192B] hover:bg-[#1E2942] border border-[#1E2942] text-xs text-[#8B9BB4] hover:text-white flex items-center gap-1.5 cursor-pointer"
                   >
                     <IconRefresh className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
                     <span>Refresh</span>
@@ -2942,21 +3113,21 @@ function DashboardContent() {
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-white border border-slate-200 overflow-hidden min-w-0">
+              <div className="rounded-2xl bg-[#0D1322] border border-[#1E2942] overflow-hidden min-w-0">
                 <div className="overflow-x-auto overscroll-x-contain max-w-full">
                   <table className="w-full min-w-176 text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[11px]">
+                      <tr className="bg-[#12192B] text-[#8B9BB4] border-b border-[#1E2942] text-[11px]">
                         <th className="py-3 px-4 font-bold">Waktu Kejadian</th>
                         <th className="py-3 px-4 font-bold">Pelaku (Admin / Karyawan)</th>
                         <th className="py-3 px-4 font-bold">Kategori Aktivitas</th>
                         <th className="py-3 px-4 font-bold">Rincian Kegiatan</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-[#1E2942]">
                       {filteredAuditLogs.length === 0 ? (
                         <tr>
-                          <td colSpan={4} className="py-10 text-center text-slate-500">
+                          <td colSpan={4} className="py-10 text-center text-[#8B9BB4]">
                             Belum ada catatan log audit yang cocok dengan filter.
                           </td>
                         </tr>
@@ -2964,18 +3135,18 @@ function DashboardContent() {
                         filteredAuditLogs.map((log) => {
                           const badge = classifyAuditBadge(log.aktivitas);
                           return (
-                            <tr key={log.id} className="hover:bg-slate-50 transition-colors">
-                              <td className="py-3 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                            <tr key={log.id} className="hover:bg-[#12192B]/70 transition-colors">
+                              <td className="py-3 px-4 font-mono text-[11px] text-[#8B9BB4] whitespace-nowrap">
                                 {formatWaktuLengkap(log.dibuat_pada)}
                               </td>
                               <td className="py-3 px-4 whitespace-nowrap">
                                 <div className="flex items-center gap-2">
-                                  <span className="font-bold text-slate-900">{log.nama_pengguna}</span>
+                                  <span className="font-bold text-white">{log.nama_pengguna}</span>
                                   <span
                                     className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase border ${
                                       log.role === 'admin'
-                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                        : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35'
+                                        : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                                     }`}
                                   >
                                     {log.role === 'admin' ? 'Admin' : 'Karyawan'}
@@ -2989,7 +3160,7 @@ function DashboardContent() {
                                   {badge.label}
                                 </span>
                               </td>
-                              <td className="py-3 px-4 text-slate-800">
+                              <td className="py-3 px-4 text-slate-200">
                                 {log.keterangan || `Melakukan aktivitas ${log.aktivitas}`}
                               </td>
                             </tr>
@@ -3019,16 +3190,16 @@ function DashboardContent() {
 
       {/* MODAL TAMBAH / EDIT UNIT KEBUN */}
       {showAddKebunModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-lg max-h-[92dvh] bg-white border border-slate-200 rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-y-auto text-slate-900">
-            <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">
+        <div className="portal-workspace fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-lg max-h-[92dvh] bg-[#0D1322] border border-[#1E2942] rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-y-auto text-white">
+            <div className="px-5 py-4 bg-[#12192B] border-b border-[#1E2942] flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white">
                 {editingKebun ? `Edit Data Kebun: ${editingKebun.nama_kebun}` : 'Tambah Unit Kebun Baru'}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowAddKebunModal(false)}
-                className="p-1.5 rounded-lg bg-slate-50 hover:bg-slate-200 text-slate-500 hover:text-slate-900 cursor-pointer"
+                className="p-1.5 rounded-lg bg-[#12192B] hover:bg-[#1E2942] text-[#8B9BB4] hover:text-white cursor-pointer"
               >
                 <IconClose className="w-4 h-4" />
               </button>
@@ -3037,7 +3208,7 @@ function DashboardContent() {
             <form onSubmit={handleSaveKebun} className="p-5 space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1">
+                  <label className="block text-xs font-semibold text-slate-200 mb-1">
                     Nama Unit Kebun *
                   </label>
                   <input
@@ -3045,12 +3216,12 @@ function DashboardContent() {
                     value={formNamaKebun}
                     onChange={(e) => setFormNamaKebun(e.target.value)}
                     placeholder="Contoh: Kebun Bakalan"
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1">
+                  <label className="block text-xs font-semibold text-slate-200 mb-1">
                     Kode Kebun *
                   </label>
                   <input
@@ -3058,7 +3229,7 @@ function DashboardContent() {
                     value={formKodeKebun}
                     onChange={(e) => setFormKodeKebun(e.target.value)}
                     placeholder="Contoh: KBN-BKL-01"
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                     required
                   />
                 </div>
@@ -3066,23 +3237,23 @@ function DashboardContent() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1">
+                  <label className="block text-xs font-semibold text-slate-200 mb-1">
                     Perusahaan / Puslit Induk
                   </label>
                   <select
                     value={formPerusahaanKebun}
                     onChange={(e) => setFormPerusahaanKebun(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                   >
                     {RPN_ENTITY_OPTIONS.map((p) => (
-                      <option key={p} value={p} className="bg-white">
+                      <option key={p} value={p} className="bg-[#12192B]">
                         {p}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1">
+                  <label className="block text-xs font-semibold text-slate-200 mb-1">
                     Komoditas Kebun
                   </label>
                   <input
@@ -3090,30 +3261,30 @@ function DashboardContent() {
                     value={formKomoditasKebun}
                     onChange={(e) => setFormKomoditasKebun(e.target.value)}
                     placeholder="Contoh: Tebu, Teh, Kelapa Sawit"
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1">
+                  <label className="block text-xs font-semibold text-slate-200 mb-1">
                     Provinsi *
                   </label>
                   <select
                     value={formProvinsiKebun}
                     onChange={(e) => setFormProvinsiKebun(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                   >
                     {PROVINSI_INDONESIA.map((prov) => (
-                      <option key={prov} value={prov} className="bg-white">
+                      <option key={prov} value={prov} className="bg-[#12192B]">
                         {prov}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1">
+                  <label className="block text-xs font-semibold text-slate-200 mb-1">
                     Lokasi (Kabupaten / Kota)
                   </label>
                   <input
@@ -3121,23 +3292,23 @@ function DashboardContent() {
                     value={formKabupatenKebun}
                     onChange={(e) => setFormKabupatenKebun(e.target.value)}
                     placeholder="Contoh: Kabupaten Asahan / Pasuruan"
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2.5">
+              <div className="pt-3 border-t border-[#1E2942] flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setShowAddKebunModal(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-50 hover:bg-slate-200 text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[#12192B] hover:bg-[#1E2942] text-xs font-semibold text-[#8B9BB4] hover:text-white cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={savingKebun}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500/200 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
                   {savingKebun ? 'Menyimpan...' : 'Simpan Data Kebun'}
                 </button>
@@ -3149,30 +3320,30 @@ function DashboardContent() {
 
       {/* MODAL EDIT AKUN & HAK AKSES */}
       {editTarget && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl max-h-[92dvh] bg-white border border-slate-200 rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-y-auto text-slate-900">
-            <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div className="portal-workspace fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-2xl max-h-[92dvh] bg-[#0D1322] border border-[#1E2942] rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-y-auto text-white">
+            <div className="px-5 py-4 bg-[#12192B] border-b border-[#1E2942] flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-white">
                   Edit Akun &amp; Hak Akses: {editTarget.nama} ({editTarget.kode_karyawan})
                 </h3>
-                <p className="text-[11px] text-slate-500">
-                  Perubahan langsung diperbarui pada tabel <code className="text-emerald-600">pengguna</code> di database.
+                <p className="text-[11px] text-[#8B9BB4]">
+                  Perubahan langsung diperbarui pada tabel <code className="text-[#00D2FF]">pengguna</code> di database.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditTarget(null)}
-                className="p-1.5 rounded-lg bg-slate-50 hover:bg-slate-200 text-slate-500 hover:text-slate-900 cursor-pointer"
+                className="p-1.5 rounded-lg bg-[#12192B] hover:bg-[#1E2942] text-[#8B9BB4] hover:text-white cursor-pointer"
               >
                 <IconClose className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleSaveEdit} className="p-5 space-y-4 max-h-[82dvh] overflow-y-auto">
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+              <div className="p-3 rounded-xl bg-[#12192B] border border-[#1E2942] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-full bg-emerald-100 border border-emerald-300/60 text-emerald-600 font-bold text-xs flex items-center justify-center overflow-hidden shrink-0">
+                  <div className="w-11 h-11 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[#00D2FF] font-bold text-xs flex items-center justify-center overflow-hidden shrink-0">
                     {editFotoProfil ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -3185,8 +3356,8 @@ function DashboardContent() {
                     )}
                   </div>
                   <div>
-                    <div className="text-xs font-bold text-slate-900">Foto Profil Akun</div>
-                    <div className="text-[10px] text-slate-500">
+                    <div className="text-xs font-bold text-white">Foto Profil Akun</div>
+                    <div className="text-[10px] text-[#8B9BB4]">
                       Ditampilkan pada tombol profil header &amp; daftar pengguna
                     </div>
                   </div>
@@ -3212,7 +3383,7 @@ function DashboardContent() {
                   <button
                     type="button"
                     onClick={() => editPhotoInputRef.current?.click()}
-                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 hover:border-emerald-300/60 text-[11px] font-semibold text-emerald-600 flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[#0D1322] hover:bg-[#1E2942] border border-[#1E2942] hover:border-emerald-500/40 text-[11px] font-semibold text-[#00D2FF] flex items-center gap-1 cursor-pointer"
                   >
                     <IconCamera className="w-3.5 h-3.5" />
                     <span>Ganti Foto</span>
@@ -3221,7 +3392,7 @@ function DashboardContent() {
                     <button
                       type="button"
                       onClick={() => setEditFotoProfil(null)}
-                      className="p-1.5 rounded-lg bg-white hover:bg-rose-500/20 border border-slate-200 text-slate-500 hover:text-rose-400 cursor-pointer"
+                      className="p-1.5 rounded-lg bg-[#0D1322] hover:bg-rose-500/200/20 border border-[#1E2942] text-[#8B9BB4] hover:text-rose-400 cursor-pointer"
                       title="Hapus foto profil"
                     >
                       <IconTrash className="w-3.5 h-3.5" />
@@ -3232,31 +3403,31 @@ function DashboardContent() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1">
+                  <label className="block text-xs font-semibold text-slate-200 mb-1">
                     Nama / Username Pengguna
                   </label>
                   <input
                     type="text"
                     value={editNama}
                     onChange={(e) => setEditNama(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1">
+                  <label className="block text-xs font-semibold text-slate-200 mb-1">
                     Nama pengguna untuk masuk
                   </label>
                   <input
                     type="text"
                     value={editEmail}
                     onChange={(e) => setEditEmail(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1">
+                  <label className="block text-xs font-semibold text-slate-200 mb-1">
                     Role Akun
                   </label>
                   <select
@@ -3266,29 +3437,29 @@ function DashboardContent() {
                       setEditPeran(nextRole);
                       setEditHakAkses(getDefaultHakAksesByPeran(nextRole));
                     }}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                   >
                     {DAFTAR_PERAN.map((r) => (
-                      <option key={r} value={r} className="bg-white">
+                      <option key={r} value={r} className="bg-[#12192B]">
                         {PERAN_LABELS[r]}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1">
+                  <label className="block text-xs font-semibold text-slate-200 mb-1">
                     Penugasan Afdeling (Khusus Mandor)
                   </label>
                   <select
                     value={editAfdelingId}
                     onChange={(e) => setEditAfdelingId(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none cursor-pointer"
+                    className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-xs text-white focus:outline-none cursor-pointer"
                   >
-                    <option value="" className="bg-white">-- Akses Bebas / Lintas Unit --</option>
+                    <option value="" className="bg-[#12192B]">-- Akses Bebas / Lintas Unit --</option>
                     {afdelingList.map((afd) => {
                       const kbn = kebunList.find((k) => k.id === afd.kebun_id);
                       return (
-                        <option key={afd.id} value={afd.id} className="bg-white">
+                        <option key={afd.id} value={afd.id} className="bg-[#12192B]">
                           {afd.nama_afdeling} ({kbn?.nama_kebun || 'Kebun ID ' + afd.kebun_id})
                         </option>
                       );
@@ -3296,7 +3467,7 @@ function DashboardContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-800 mb-1">
+                  <label className="block text-xs font-semibold text-slate-200 mb-1">
                     Reset Password (Opsional)
                   </label>
                   <div className="relative flex items-center">
@@ -3305,12 +3476,12 @@ function DashboardContent() {
                       value={editPassword}
                       onChange={(e) => setEditPassword(e.target.value)}
                       placeholder="Kosongkan jika tidak diubah"
-                      className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 rounded-xl pl-3 pr-9 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none"
+                      className="w-full bg-[#12192B] border border-[#1E2942] focus:border-[#00D2FF] rounded-xl pl-3 pr-9 py-2 text-xs text-white placeholder:text-[#8B9BB4] focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setShowEditPassword((p) => !p)}
-                      className="absolute right-2.5 text-slate-500 hover:text-slate-900 cursor-pointer"
+                      className="absolute right-2.5 text-[#8B9BB4] hover:text-white cursor-pointer"
                     >
                       {showEditPassword ? (
                         <IconEye className="w-4 h-4" />
@@ -3323,8 +3494,8 @@ function DashboardContent() {
               </div>
 
               <div className="space-y-2 pt-1">
-                <div className="text-xs font-bold text-slate-900">Hak Akses Fitur GIS</div>
-                <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-slate-50">
+                <div className="text-xs font-bold text-white">Hak Akses Fitur GIS</div>
+                <div className="divide-y divide-[#1E2942] rounded-xl border border-[#1E2942] bg-[#12192B]">
                   {PERMISSION_ITEMS.map((perm) => {
                     const checked = editHakAkses[perm.key];
                     return (
@@ -3336,11 +3507,11 @@ function DashboardContent() {
                             [perm.key]: !prev[perm.key],
                           }))
                         }
-                        className="p-3 flex items-center justify-between gap-3 hover:bg-slate-50 cursor-pointer"
+                        className="p-3 flex items-center justify-between gap-3 hover:bg-[#12192B]/70 cursor-pointer"
                       >
                         <div>
-                          <div className="text-xs font-semibold text-slate-900">{perm.title}</div>
-                          <div className="text-[10px] text-slate-500">{perm.description}</div>
+                          <div className="text-xs font-semibold text-white">{perm.title}</div>
+                          <div className="text-[10px] text-[#8B9BB4]">{perm.description}</div>
                         </div>
                         <button
                           type="button"
@@ -3356,7 +3527,7 @@ function DashboardContent() {
                           className={`w-10 h-5 rounded-full p-0.5 transition-colors shrink-0 flex items-center cursor-pointer ${
                             checked
                               ? 'bg-emerald-600 justify-end'
-                              : 'bg-slate-50 border border-slate-200 justify-start'
+                              : 'bg-[#12192B] border border-[#1E2942] justify-start'
                           }`}
                         >
                           <span
@@ -3371,18 +3542,18 @@ function DashboardContent() {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2.5">
+              <div className="pt-3 border-t border-[#1E2942] flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setEditTarget(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-50 hover:bg-slate-200 text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[#12192B] hover:bg-[#1E2942] text-xs font-semibold text-[#8B9BB4] hover:text-white cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={savingEdit}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500/200 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
                   {savingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
                 </button>
@@ -3394,17 +3565,17 @@ function DashboardContent() {
 
       {/* MODAL KONFIRMASI HAPUS AKUN */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto bg-white border border-slate-200 rounded-t-2xl sm:rounded-2xl shadow-2xl p-5 space-y-4">
+        <div className="portal-workspace fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto bg-[#0D1322] border border-[#1E2942] rounded-t-2xl sm:rounded-2xl shadow-2xl p-5 space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 flex items-center justify-center shrink-0">
                 <IconTrash className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Hapus Akun Pengguna?</h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Anda akan menghapus akun <strong className="text-slate-900">{deleteTarget.nama}</strong> ({deleteTarget.email}) dengan ID{' '}
-                  <strong className="text-emerald-600">{deleteTarget.kode_karyawan}</strong> dari database.
+                <h3 className="text-sm font-bold text-white">Hapus Akun Pengguna?</h3>
+                <p className="text-xs text-[#8B9BB4] mt-1 leading-relaxed">
+                  Anda akan menghapus akun <strong className="text-white">{deleteTarget.nama}</strong> ({deleteTarget.email}) dengan ID{' '}
+                  <strong className="text-[#00D2FF]">{deleteTarget.kode_karyawan}</strong> dari database.
                 </p>
               </div>
             </div>
@@ -3412,7 +3583,7 @@ function DashboardContent() {
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 rounded-xl bg-slate-50 hover:bg-slate-200 text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#12192B] hover:bg-[#1E2942] text-xs font-semibold text-[#8B9BB4] hover:text-white cursor-pointer"
               >
                 Batal
               </button>
@@ -3420,7 +3591,7 @@ function DashboardContent() {
                 type="button"
                 disabled={deleting}
                 onClick={handleConfirmDelete}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500/200 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {deleting ? 'Menghapus...' : 'Ya, Hapus Akun'}
               </button>

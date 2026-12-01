@@ -110,14 +110,6 @@ export function MonitoringRightPanel({
   const totalBlok = stats?.total_fitur || stats?.total_blok || 0;
   const isSingleBoundary = Boolean(stats?.is_single_boundary);
 
-  const ksGpaLuas = stats?.ks_gpa_luas_ha ?? 0;
-  const ksGpaCount = stats?.ks_gpa_count ?? 0;
-  const ktgLuas = stats?.ktg_luas_ha ?? 0;
-  const ktgCount = stats?.ktg_count ?? 0;
-
-  const ksGpaPct = luasUkurHa > 0 ? Math.round((ksGpaLuas / luasUkurHa) * 1000) / 10 : 0;
-  const ktgPct = luasUkurHa > 0 ? Math.round((ktgLuas / luasUkurHa) * 1000) / 10 : 0;
-
   const selisihHa = stats?.selisih_luas_ha;
   const selisihPct = stats?.selisih_luas_pct;
   const auditStatus = stats?.audit_status;
@@ -348,20 +340,20 @@ export function MonitoringRightPanel({
                   style={{ backgroundColor: diag?.color || '#10B981' }}
                 />
                 <span
-                  className="text-[10px] font-bold tracking-wide text-emerald-700 dark:text-emerald-400 font-mono truncate"
+                  className="text-xs font-bold tracking-wide text-emerald-400 font-mono truncate"
                   title={kodeRpnHeader}
                 >
                   {kodeRpnHeader}
                 </span>
               </div>
-              <h3 className="text-sm font-extrabold text-(--map-text) leading-snug truncate" title={intel.blokName}>
+              <h3 className="text-base font-extrabold text-slate-100 leading-snug truncate" title={intel.blokName}>
                 {intel.blokName}
               </h3>
             </div>
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               {diag && (
                 <span
-                  className="px-2 py-0.5 rounded text-[9.5px] font-extrabold text-white"
+                  className="px-2.5 py-0.5 rounded-md text-xs font-extrabold text-white whitespace-nowrap"
                   style={{ backgroundColor: diag.color }}
                 >
                   {diag.tierBadge}
@@ -371,57 +363,99 @@ export function MonitoringRightPanel({
                 <button
                   type="button"
                   onClick={onClearSelectedBlok}
-                  className="p-1 rounded-md bg-(--map-chrome) hover:bg-white/10 text-(--map-text-muted) hover:text-(--map-text) transition-colors cursor-pointer nusa-focus"
+                  className="p-1.5 rounded-md bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white transition-colors cursor-pointer nusa-focus"
                   title="Tutup Detail Blok & Kembali ke Ringkasan Kebun"
                   aria-label="Tutup Detail Blok"
                 >
-                  <IconClose className="w-3.5 h-3.5" />
+                  <IconClose className="w-4 h-4" />
                 </button>
               )}
             </div>
           </div>
 
           {/* Luas & Estimasi Produksi Blok */}
-          <div className="grid grid-cols-2 gap-2">
-            <div className="p-2 rounded-lg bg-(--map-canvas) border border-(--map-chrome-border)">
-              <div className="text-[9px] font-bold text-(--map-text-muted) uppercase">Luas Ukur Peta</div>
-              <div className="text-base font-black text-emerald-700 dark:text-emerald-400 font-mono mt-0.5">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
+              <div className="text-xs font-bold text-slate-300 uppercase tracking-wide">Luas Ukur Peta</div>
+              <div className="text-xl font-black text-emerald-400 font-mono mt-1">
                 {intel.luasUkurHa > 0 ? `${intel.luasUkurHa.toFixed(2)} Ha` : '-'}
               </div>
             </div>
             {intel.luasBakuHa !== null && intel.luasBakuHa > 0 ? (
-              <div className="p-2 rounded-lg bg-(--map-canvas) border border-(--map-chrome-border)">
-                <div className="text-[9px] font-bold text-(--map-text-muted) uppercase">Luas Baku Dokumen</div>
-                <div className="text-base font-black text-(--map-text) font-mono mt-0.5">
+              <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
+                <div className="text-xs font-bold text-slate-300 uppercase tracking-wide">Luas Baku Dokumen</div>
+                <div className="text-xl font-black text-slate-100 font-mono mt-1">
                   {intel.luasBakuHa.toFixed(2)} Ha
                 </div>
               </div>
             ) : (
-              <div className="p-2 rounded-lg bg-(--map-canvas) border border-(--map-chrome-border)">
-                <div className="text-[9px] font-bold text-(--map-text-muted) uppercase">Est. {intel.commodity.yieldUnit}</div>
-                <div className="text-base font-black text-emerald-700 dark:text-emerald-400 font-mono mt-0.5">
+              <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
+                <div className="text-xs font-bold text-emerald-300 uppercase tracking-wide">Est. {intel.commodity.yieldUnit}</div>
+                <div className="text-xl font-black text-emerald-400 font-mono mt-1">
                   {intel.estimasiPanenTon.toLocaleString('id-ID', { maximumFractionDigits: 1 })} Ton
                 </div>
               </div>
             )}
           </div>
 
+          {intel.luasBakuHa !== null && intel.luasBakuHa > 0 && (
+            <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 space-y-2">
+              <div className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Perbandingan Luas</div>
+              <div className="space-y-2 text-xs">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-18 text-slate-300 shrink-0">Ukur GIS</span>
+                  <div className="flex-1 h-2.5 rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-emerald-400"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round((intel.luasUkurHa / Math.max(intel.luasUkurHa, intel.luasBakuHa, 0.01)) * 100)
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="font-mono font-bold text-slate-100 w-16 text-right shrink-0">
+                    {intel.luasUkurHa.toFixed(2)} Ha
+                  </span>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <span className="w-18 text-slate-300 shrink-0">Dokumen</span>
+                  <div className="flex-1 h-2.5 rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-amber-400"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round((intel.luasBakuHa / Math.max(intel.luasUkurHa, intel.luasBakuHa, 0.01)) * 100)
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="font-mono font-bold text-slate-100 w-16 text-right shrink-0">
+                    {intel.luasBakuHa.toFixed(2)} Ha
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
           {intel.luasBakuHa !== null && intel.luasBakuHa > 0 && intel.estimasiPanenTon > 0 && (
-            <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 grid grid-cols-2 gap-2">
+            <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 grid grid-cols-2 gap-3">
               <div>
-                <div className="text-[8.5px] font-bold text-emerald-300 uppercase">
+                <div className="text-xs font-bold text-emerald-300 uppercase tracking-wide">
                   Est. {intel.commodity.yieldUnit}
                 </div>
-                <div className="text-sm font-black text-emerald-400 font-mono">
+                <div className="text-lg font-black text-emerald-400 font-mono mt-1">
                   {intel.estimasiPanenTon.toLocaleString('id-ID', { maximumFractionDigits: 1 })} Ton
                 </div>
               </div>
               {intel.estimasiOlahanTon !== null && intel.commodity.processedUnit && (
                 <div>
-                  <div className="text-[8.5px] font-bold text-sky-300 uppercase">
+                  <div className="text-xs font-bold text-sky-300 uppercase tracking-wide">
                     {intel.commodity.processedLabel || 'Hasil Olahan'}
                   </div>
-                  <div className="text-sm font-black text-emerald-400 font-mono">
+                  <div className="text-lg font-black text-sky-300 font-mono mt-1">
                     {intel.estimasiOlahanTon.toLocaleString('id-ID', { maximumFractionDigits: 2 })} Ton
                   </div>
                 </div>
@@ -429,35 +463,35 @@ export function MonitoringRightPanel({
             </div>
           )}
 
-          {/* Diagnosis Masalah Blok (Khusus Oranye High Risk & Merah Pekat Critical) */}
+          {/* Diagnosis Masalah Blok (Khusus Oranye Rawan & Merah Pekat Kritis) */}
           {isProblemBlock && diag && (
             <div
-              className="p-2.5 rounded-lg space-y-2"
+              className="p-3 rounded-xl space-y-2.5"
               style={{
-                backgroundColor: diag.tier === 'critical' ? '#450a0a80' : '#43140780',
+                backgroundColor: diag.tier === 'critical' ? '#450a0a85' : '#43140785',
                 border: `1px solid ${diag.color}`,
               }}
             >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-extrabold text-white uppercase">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-white uppercase tracking-wide">
                   ⚠️ Masalah Blok ({diag.tier === 'critical' ? 'Kritis' : 'Rawan'})
                 </span>
                 <span
-                  className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold text-(--map-text)"
+                  className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold text-white whitespace-nowrap shrink-0"
                   style={{ backgroundColor: diag.color }}
                 >
                   {diag.perubahanProduksiPct}% vs Target
                 </span>
               </div>
-              <ul className="space-y-1 text-[10.5px] text-[#F1F5F9] list-disc pl-3.5 leading-snug">
+              <ul className="space-y-1.5 text-xs text-slate-100 list-disc pl-4 leading-relaxed">
                 {diag.problemBullets.slice(0, 3).map((b, i) => (
                   <li key={i}>{b}</li>
                 ))}
               </ul>
-              <div className="pt-1.5 border-t border-white/10 space-y-1">
-                <div className="text-[9.5px] font-bold text-emerald-300">Rekomendasi Prioritas:</div>
+              <div className="pt-2 border-t border-white/15 space-y-1.5">
+                <div className="text-xs font-bold text-emerald-300">Rekomendasi Prioritas:</div>
                 {diag.recommendations.slice(0, 2).map((rec, i) => (
-                  <div key={i} className="text-[10px] text-emerald-100 leading-snug">
+                  <div key={i} className="text-xs text-emerald-100 leading-relaxed">
                     ✓ {rec}
                   </div>
                 ))}
@@ -467,14 +501,14 @@ export function MonitoringRightPanel({
 
           {/* Progres Pemulihan Bertahap (Kritis -> Rawan -> Waspada -> Aman) */}
           {diag?.recoveryProgress && diag.recoveryProgress.totalRequired > 0 && (
-            <div className="p-2.5 rounded-lg bg-white border border-sky-200 space-y-2 shadow-xs">
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="text-[10px] font-extrabold text-sky-700 uppercase">
+            <div className="p-3 rounded-xl bg-sky-950/35 border border-sky-400/35 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-sky-300 uppercase tracking-wide">
                   Tahap Pemulihan ({diag.recoveryProgress.solvedCount}/{diag.recoveryProgress.totalRequired})
                 </span>
                 {diag.recoveryProgress.nextTier && (
                   <span
-                    className="px-1.5 py-0.5 rounded text-[9px] font-bold text-white"
+                    className="px-2 py-0.5 rounded-md text-[11px] font-bold text-white whitespace-nowrap shrink-0"
                     style={{ backgroundColor: RISK_TIER_META[diag.recoveryProgress.nextTier].color }}
                   >
                     Target: {RISK_TIER_META[diag.recoveryProgress.nextTier].shortLabel}
@@ -482,21 +516,21 @@ export function MonitoringRightPanel({
                 )}
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {diag.recoveryProgress.checklist.map((item) => (
                   <div
                     key={item.key}
-                    className={`p-1.5 rounded-md border text-[10px] leading-snug ${
+                    className={`p-2.5 rounded-lg border text-xs leading-relaxed ${
                       item.solved
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        : 'bg-slate-50 border-slate-200 text-slate-800'
+                        ? 'bg-emerald-950/45 border-emerald-500/40 text-emerald-200'
+                        : 'bg-white/[0.05] border-white/12 text-slate-100'
                     }`}
                   >
-                    <div className="font-bold flex items-center gap-1.5">
+                    <div className="font-bold flex items-center gap-2">
                       <span>{item.solved ? '✓' : '○'}</span>
                       <span className={item.solved ? 'line-through opacity-80' : ''}>{item.label}</span>
                     </div>
-                    <div className="text-[9.5px] text-slate-500 pl-4 mt-0.5">
+                    <div className="text-[11px] text-slate-300 pl-5 mt-1">
                       {item.solved
                         ? `Teratasi: ${item.solvedByActivity || 'Terverifikasi'}`
                         : `Tindakan wajib: ${item.requiredAction}`}
@@ -506,11 +540,11 @@ export function MonitoringRightPanel({
               </div>
 
               {diag.recoveryProgress.lastPromotionNote && (
-                <div className="text-[9.5px] text-sky-800 bg-sky-50 border border-sky-200 rounded px-2 py-1 leading-snug">
+                <div className="text-[11px] text-sky-100 bg-sky-500/15 border border-sky-400/30 rounded-lg px-2.5 py-1.5 leading-relaxed">
                   {diag.recoveryProgress.lastPromotionNote}
                 </div>
               )}
-              <div className="text-[9px] text-slate-500 leading-snug">
+              <div className="text-[11px] text-slate-300/90 leading-relaxed">
                 Status warna naik 1 tingkat setelah seluruh tindakan di atas dicatat &amp; diverifikasi Asisten/Kepala Kebun.
               </div>
             </div>
@@ -518,17 +552,17 @@ export function MonitoringRightPanel({
 
           {/* Tabel Atribut Bersih atau Mode Inline Edit */}
           {!isEditing ? (
-            <div className="rounded-lg border border-(--map-chrome-border) overflow-hidden">
-              <table className="w-full text-left border-collapse text-[11px]">
-                <tbody className="divide-y divide-border-subtle">
+            <div className="rounded-xl border border-white/12 overflow-hidden">
+              <table className="w-full text-left border-collapse text-xs">
+                <tbody className="divide-y divide-white/10">
                   {rows.map((r, idx) => (
-                    <tr key={r.label} className={idx % 2 === 0 ? 'bg-(--map-chrome)' : 'bg-(--map-chrome-elevated)'}>
-                      <td className="py-1.5 px-2.5 text-(--map-text-muted) font-semibold w-[42%] align-top">
+                    <tr key={r.label} className={idx % 2 === 0 ? 'bg-white/[0.03]' : 'bg-white/[0.06]'}>
+                      <td className="py-2 px-3 text-slate-300 font-semibold w-[40%] align-top">
                         {r.label}
                       </td>
                       <td
-                        className="py-1.5 px-2.5 font-bold align-top wrap-break-word"
-                        style={{ color: r.accent || '#0f172a' }}
+                        className="py-2 px-3 font-bold align-top wrap-break-word"
+                        style={{ color: r.accent || '#F8FAFC' }}
                       >
                         {r.value}
                       </td>
@@ -704,21 +738,19 @@ export function MonitoringRightPanel({
       <aside
         className={`${
           isMobileOpen
-            ? 'fixed inset-y-0 right-0 z-1200 flex w-[88vw] max-w-87.5 shadow-2xl'
+            ? 'fixed inset-y-0 right-0 z-1200 flex w-[90vw] max-w-[378px] shadow-2xl'
             : 'hidden'
         } ${
-          isOpen ? 'lg:static lg:z-20 lg:flex lg:w-72 xl:w-80 lg:shadow-none' : 'lg:hidden'
-        } nusa-map-chrome border-l border-(--map-chrome-border) flex-col select-none shrink-0 h-full overflow-hidden text-(--map-text) bg-(--map-chrome)`}
+          isOpen ? 'lg:static lg:z-20 lg:flex lg:w-[318px] xl:w-[328px] lg:shadow-none' : 'lg:hidden'
+        } nusa-dark-glass-panel border-l border-slate-400/20 flex-col select-none shrink-0 h-full overflow-hidden text-slate-100`}
       >
-        <div className="min-h-12 px-4 py-2.5 border-b border-(--map-chrome-border) flex items-center justify-between shrink-0 bg-(--map-chrome)">
+        <div className="min-h-14 px-4 py-3 border-b border-white/10 flex items-center justify-between shrink-0 bg-white/[0.03]">
           <div>
-            <div className="text-sm font-semibold text-(--map-text)">
-              {selectedBlokFeature ? 'Detail blok' : `${periodMonth} ${periodYear}`}
+            <div className="text-base font-bold text-slate-100">
+              {`${periodMonth} ${periodYear}`}
             </div>
-            <div className="text-xs text-slate-400">
-              {selectedBlokFeature
-                ? 'Tutup untuk kembali ke ringkasan'
-                : 'Ringkasan kebun & produksi'}
+            <div className="text-xs text-slate-300">
+              Ringkasan kebun &amp; produksi
             </div>
           </div>
 
@@ -766,78 +798,31 @@ export function MonitoringRightPanel({
               </button>
             </div>
           )}
-          {/* OPSI A: Jika ada blok diklik di peta, tampilkan Detail Blok Lengkap di sini (tidak menutupi peta!) */}
-          {selectedBlokFeature ? (
-            <>
-              {renderSelectedBlokDetail()}
-
-              {/* Root Cause Analysis (5 Faktor %) untuk blok terpilih */}
-              {activeDiagnosis && (
-                <div className="p-3 bg-(--map-chrome-elevated) border border-(--map-chrome-border) rounded-xl space-y-2">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                    Analisis Faktor Penyebab (RCA)
-                  </div>
-                  <div className="space-y-1.5">
-                    {activeDiagnosis.rcaFactors.map((f) => (
-                      <div key={f.key} className="space-y-0.5">
-                        <div className="flex items-center justify-between text-[10px]">
-                          <span className="text-slate-600 truncate pr-2">{f.label}</span>
-                          <span className="font-mono font-bold text-(--map-text) shrink-0">{f.percentage}%</span>
-                        </div>
-                        <div className="h-1.5 w-full bg-(--map-canvas) rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full"
-                            style={{ width: `${f.percentage}%`, backgroundColor: f.color }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  {onOpenAnalisa ? (
-                    <button
-                      type="button"
-                      onClick={onOpenAnalisa}
-                      className="block w-full text-center py-1.5 mt-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[10px] font-bold transition-colors cursor-pointer"
-                    >
-                      Lihat Analisis &amp; Tren →
-                    </button>
-                  ) : (
-                    <Link
-                      href="/dashboard"
-                      className="block w-full text-center py-1.5 mt-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[10px] font-bold transition-colors"
-                    >
-                      Lihat Analisis &amp; Tren di Dashboard →
-                    </Link>
-                  )}
-                </div>
-              )}
-            </>
-          ) : (
-            /* Ringkasan Umum Kebun (Saat belum ada blok yang diklik) */
-            <>
+          {/* Ringkasan Umum Kebun (Detail Blok sekarang tampil sebagai Pop-up di area peta) */}
+          <>
               {/* CARD A: Ringkasan Wilayah & Komoditas */}
-              <section className="rounded-xl border border-(--map-chrome-border) bg-white overflow-hidden">
+              <section className="rounded-xl border border-white/10 bg-white/[0.04] overflow-hidden">
                 <button
                   type="button"
                   onClick={() => toggleSection('ringkasan')}
-                  className="w-full flex items-center justify-between px-4 py-3 text-left cursor-pointer hover:bg-slate-50 min-h-11"
+                  className="w-full flex items-center justify-between px-4 py-3 text-left cursor-pointer hover:bg-white/[0.06] min-h-11"
                   aria-expanded={openSections.ringkasan}
                 >
-                  <span className="text-sm font-semibold text-(--map-text)">Ringkasan unit kebun</span>
+                  <span className="text-sm font-semibold text-slate-100">Ringkasan unit kebun</span>
                   <span className="text-xs text-slate-400">{openSections.ringkasan ? '−' : '+'}</span>
                 </button>
                 {openSections.ringkasan && (
-                  <div className="px-4 pb-4 space-y-3 border-t border-(--map-chrome-border)">
+                  <div className="px-4 pb-4 space-y-3 border-t border-white/10">
                     <div className="grid grid-cols-2 gap-3 pt-3">
                       <div>
                         <p className="text-xs text-slate-400">Kebun</p>
-                        <p className="text-lg font-semibold text-(--map-text) tabular-nums mt-0.5 truncate">
+                        <p className="text-lg font-semibold text-slate-100 tabular-nums mt-0.5 truncate">
                           {activeKebunName || stats?.total_kebun || '-'}
                         </p>
                       </div>
                       <div>
                         <p className="text-xs text-slate-400">Total blok</p>
-                        <p className="text-lg font-semibold text-(--map-text) tabular-nums mt-0.5">
+                        <p className="text-lg font-semibold text-slate-100 tabular-nums mt-0.5">
                           {totalBlok} <span className="text-xs font-normal text-slate-400">petak</span>
                         </p>
                       </div>
@@ -857,21 +842,21 @@ export function MonitoringRightPanel({
               {/* Distribusi Risiko Blok */}
               {riskSummary &&
                 riskSummary.normal + riskSummary.moderate + riskSummary.high + riskSummary.critical > 0 && (
-                  <section className="rounded-xl border border-(--map-chrome-border) bg-white overflow-hidden">
+                  <section className="rounded-xl border border-white/10 bg-white/[0.04] overflow-hidden">
                     <button
                       type="button"
                       onClick={() => toggleSection('kesehatan')}
-                      className="w-full flex items-center justify-between px-4 py-3 min-h-11 hover:bg-slate-50 cursor-pointer"
+                      className="w-full flex items-center justify-between px-4 py-3 min-h-11 hover:bg-white/[0.06] cursor-pointer"
                       aria-expanded={openSections.kesehatan}
                     >
-                      <span className="text-sm font-semibold">Status kesehatan blok</span>
+                      <span className="text-sm font-semibold text-slate-100">Status kesehatan blok</span>
                       <span
-                        className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                        className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
                           riskSummary.high + riskSummary.critical > 0
-                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                            ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
                             : perluPantau > 0
-                            ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                            : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+                            : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
                         }`}
                       >
                         {riskSummary.high + riskSummary.critical > 0
@@ -882,15 +867,15 @@ export function MonitoringRightPanel({
                       </span>
                     </button>
                     {openSections.kesehatan && (
-                      <div className="px-4 pb-4 grid grid-cols-2 gap-2 border-t border-(--map-chrome-border) pt-3">
+                      <div className="px-4 pb-4 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
                         {(['normal', 'moderate', 'high', 'critical'] as RiskTier[]).map((t) => {
                           const m = RISK_TIER_META[t];
                           return (
                             <div
                               key={t}
-                              className="px-3 py-2 rounded-lg bg-slate-50 border border-(--map-chrome-border) flex items-center justify-between gap-2"
+                              className="px-3 py-2 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-between gap-2"
                             >
-                              <span className="flex items-center gap-2 text-sm text-slate-700">
+                              <span className="flex items-center gap-2 text-xs text-slate-300">
                                 <span
                                   className="w-2.5 h-2.5 rounded-full shrink-0"
                                   style={{ backgroundColor: m.color }}
@@ -898,7 +883,7 @@ export function MonitoringRightPanel({
                                 />
                                 {m.shortLabel}
                               </span>
-                              <span className="text-sm font-semibold tabular-nums text-(--map-text)">
+                              <span className="text-sm font-semibold tabular-nums text-slate-100">
                                 {riskSummary[t] || 0}
                               </span>
                             </div>
@@ -910,20 +895,20 @@ export function MonitoringRightPanel({
                 )}
 
               {/* CARD B: Rekapitulasi Luas Lahan */}
-              <section className="rounded-xl border border-(--map-chrome-border) bg-white overflow-hidden">
+              <section className="rounded-xl border border-white/10 bg-white/[0.04] overflow-hidden">
                 <button
                   type="button"
                   onClick={() => toggleSection('luas')}
-                  className="w-full px-4 py-3 text-left min-h-11 hover:bg-slate-50 cursor-pointer flex justify-between items-center"
+                  className="w-full px-4 py-3 text-left min-h-11 hover:bg-white/[0.06] cursor-pointer flex justify-between items-center"
                   aria-expanded={openSections.luas}
                 >
-                  <span className="text-sm font-semibold">
+                  <span className="text-sm font-semibold text-slate-100">
                     {isSingleBoundary ? 'Luas konsesi kebun' : 'Luas wilayah kelola'}
                   </span>
                   <span className="text-xs text-slate-400">{openSections.luas ? '−' : '+'}</span>
                 </button>
                 {openSections.luas && (
-                <div className="px-4 pb-4 space-y-3 border-t border-(--map-chrome-border) pt-3">
+                <div className="px-4 pb-4 space-y-3 border-t border-white/10 pt-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <p className="text-xs text-slate-400">Luas ukur peta</p>
@@ -958,7 +943,7 @@ export function MonitoringRightPanel({
                     }}
                   >
                     <div>
-                      <p className="text-slate-700 font-medium">Selisih luas</p>
+                      <p className="text-slate-200 font-medium">Selisih luas</p>
                       <p className="text-xs mt-0.5" style={{ color: auditColor }}>
                         {auditLabel}
                       </p>
@@ -981,34 +966,34 @@ export function MonitoringRightPanel({
 
               {/* CARD C: Estimasi Produksi & Panen */}
               {estPanenTon > 0 && cp && (
-                <div className="p-3 bg-linear-to-br from-emerald-50 to-white border border-emerald-200 rounded-xl space-y-2 shadow-xs">
+                <div className="p-3.5 bg-emerald-950/40 border border-emerald-500/35 rounded-xl space-y-2.5 shadow-sm">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-status-success" />
+                    <span className="text-sm font-bold text-emerald-200 flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-status-success shadow-xs shadow-emerald-400" />
                       <span>Estimasi Produksi</span>
                     </span>
-                    <span className="text-[9.5px] font-mono text-status-success bg-status-success/15 px-1.5 py-0.5 rounded border border-emerald-200">
+                    <span className="text-xs font-mono font-semibold text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded border border-emerald-500/30">
                       {cp.yieldPerHa} Ton/Ha
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 pt-1 border-t border-status-success/20">
+                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-emerald-500/20">
                     <div>
-                      <div className="text-[11px] text-[#94A3B8] font-medium">Est. Hasil Panen</div>
-                      <div className="text-lg font-black text-status-success font-stat leading-tight mt-0.5">
+                      <div className="text-xs text-slate-300 font-medium">Est. Hasil Panen</div>
+                      <div className="text-xl font-black text-emerald-300 font-mono tracking-tight mt-1">
                         {fmt(estPanenTon, 1)}
                       </div>
-                      <div className="text-[10px] text-emerald-700">{cp.yieldUnit}</div>
+                      <div className="text-xs font-semibold text-emerald-400 mt-0.5">{cp.yieldUnit}</div>
                     </div>
                     {estOlahanTon !== null && estOlahanTon !== undefined && cp.processedUnit && (
                       <div>
-                        <div className="text-[11px] text-[#94A3B8] font-medium">
+                        <div className="text-xs text-slate-300 font-medium">
                           {cp.processedLabel || 'Hasil Olahan'}
                         </div>
-                        <div className="text-lg font-black text-emerald-400 font-stat leading-tight mt-0.5">
+                        <div className="text-xl font-black text-sky-300 font-mono tracking-tight mt-1">
                           {fmt(estOlahanTon, 2)}
                         </div>
-                        <div className="text-[10px] text-sky-700">{cp.processedUnit}</div>
+                        <div className="text-xs font-semibold text-sky-400 mt-0.5">{cp.processedUnit}</div>
                       </div>
                     )}
                   </div>
@@ -1017,13 +1002,15 @@ export function MonitoringRightPanel({
 
               {/* CARD D: Rekapitulasi Afdeling */}
               {afdBreakdown.length > 0 && !isSingleBoundary && (
-                <div className="p-3 bg-(--map-chrome-elevated) border border-(--map-chrome-border) rounded-xl space-y-2 shadow-xs">
-                  <div className="flex items-center justify-between text-xs font-bold text-(--map-text)">
+                <div className="p-3.5 bg-white/[0.04] border border-white/10 rounded-xl space-y-2.5 shadow-sm">
+                  <div className="flex items-center justify-between text-sm font-bold text-slate-100">
                     <span>Pembagian Afdeling</span>
-                    <span className="text-[9.5px] font-mono text-emerald-700 font-semibold">{afdBreakdown.length} Grup</span>
+                    <span className="text-xs font-mono font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/30">
+                      {afdBreakdown.length} Afdeling
+                    </span>
                   </div>
 
-                  <div className="h-2 w-full bg-(--map-canvas) rounded-full overflow-hidden flex border border-(--map-chrome-border)">
+                  <div className="h-2.5 w-full bg-white/10 rounded-full overflow-hidden flex border border-white/10">
                     {afdBreakdown.map((a) => (
                       <div
                         key={a.name}
@@ -1035,15 +1022,15 @@ export function MonitoringRightPanel({
                     ))}
                   </div>
 
-                  <div className="space-y-1.5 pt-0.5 text-[10.5px]">
+                  <div className="space-y-2 pt-1 text-xs">
                     {afdBreakdown.map((a) => (
-                      <div key={a.name} className="flex items-center justify-between gap-1">
-                        <span className="flex items-center gap-1.5 text-slate-700 min-w-0">
-                          <span className="w-2 h-2 rounded-xs shrink-0" style={{ background: a.color }} />
-                          <span className="truncate font-medium">{a.name}</span>
-                          <span className="text-[9.5px] text-[#64748B] shrink-0">({a.count})</span>
+                      <div key={a.name} className="flex items-center justify-between gap-2 py-0.5">
+                        <span className="flex items-center gap-2 text-slate-200 min-w-0">
+                          <span className="w-2.5 h-2.5 rounded-xs shrink-0 shadow-xs" style={{ background: a.color }} />
+                          <span className="truncate font-semibold text-xs text-slate-100">{a.name}</span>
+                          <span className="text-xs text-slate-400 shrink-0">({a.count} blok)</span>
                         </span>
-                        <span className="font-mono font-bold text-(--map-text) tabular-nums shrink-0">
+                        <span className="font-mono font-bold text-emerald-300 text-xs tabular-nums shrink-0">
                           {fmt(a.luas_ukur_ha)} Ha
                         </span>
                       </div>
@@ -1051,39 +1038,7 @@ export function MonitoringRightPanel({
                   </div>
                 </div>
               )}
-
-              {/* CARD E: Status Pengelolaan Areal */}
-              {(ksGpaCount > 0 || ktgCount > 0) && (
-                <div className="p-3 bg-(--map-chrome-elevated) border border-(--map-chrome-border) rounded-xl space-y-2 shadow-xs">
-                  <div className="text-xs font-bold text-(--map-text)">Status Pengelolaan Areal</div>
-                  <div className="h-2 w-full bg-(--map-canvas) rounded-full overflow-hidden flex border border-(--map-chrome-border)">
-                    <div style={{ width: `${ksGpaPct}%` }} className="bg-sky-400 h-full" />
-                    <div style={{ width: `${ktgPct}%` }} className="bg-status-success h-full" />
-                  </div>
-                  <div className="space-y-1.5 pt-0.5 text-[11px]">
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-(--map-text-muted)">
-                        <span className="w-2 h-2 rounded-xs bg-sky-400" />
-                        <span>KS GPA 2023 ({ksGpaCount} blok)</span>
-                      </span>
-                      <span className="font-mono font-bold text-(--map-text)">
-                        {fmt(ksGpaLuas)} Ha ({ksGpaPct}%)
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-(--map-text-muted)">
-                        <span className="w-2 h-2 rounded-xs bg-status-success" />
-                        <span>KTG ({ktgCount} blok)</span>
-                      </span>
-                      <span className="font-mono font-bold text-(--map-text)">
-                        {fmt(ktgLuas)} Ha ({ktgPct}%)
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
             </>
-          )}
         </div>
       </aside>
     </>

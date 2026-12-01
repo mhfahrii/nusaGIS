@@ -48,15 +48,15 @@ function KpiCard({
       className={`rounded-xl flex gap-3 min-w-0 transition-shadow duration-200 ${
         dark
           ? 'bg-[var(--map-chrome-elevated)] border border-[var(--map-chrome-border)]'
-          : 'bg-white border border-slate-200 shadow-sm hover:shadow-md'
+          : 'bg-[#0D1322] border border-[#1E2942] shadow-sm hover:shadow-md'
       } ${compact ? 'p-2.5' : 'p-3'}`}
     >
       <div className={`w-1 rounded-full shrink-0 self-stretch ${dot}`} />
       <div className="min-w-0 flex-1">
-        <p className={`text-xs font-medium ${dark ? 'text-slate-400' : 'text-slate-600'}`}>{label}</p>
+        <p className={`text-xs font-medium ${dark ? 'text-slate-400' : 'text-slate-300'}`}>{label}</p>
         <p
           className={`font-semibold tabular-nums mt-0.5 truncate ${
-            dark ? 'text-slate-100' : 'text-slate-900'
+            dark ? 'text-slate-100' : 'text-white'
           } ${compact ? 'text-base' : 'text-lg sm:text-xl'} ${
             empty ? (dark ? 'text-slate-400 font-normal text-sm' : 'text-slate-500 font-normal text-sm') : ''
           }`}
@@ -133,7 +133,7 @@ export function PortalKpiStrip({
       className={`shrink-0 px-3 sm:px-4 border-b ${
         dark
           ? 'border-[var(--map-chrome-border)] bg-[var(--map-shell)]'
-          : 'border-slate-200/90 bg-[#eef1f6]'
+          : 'border-[#1E2942] bg-[#070E1A]'
       } ${compact ? 'py-2' : 'py-2.5'}`}
     >
       <div
@@ -150,7 +150,7 @@ export function PortalKpiStrip({
                 className={`rounded-xl animate-pulse ${
                   dark
                     ? 'bg-[var(--map-chrome-elevated)] border border-[var(--map-chrome-border)]'
-                    : 'bg-white border border-slate-200'
+                    : 'bg-[#0D1322] border border-[#1E2942]'
                 } ${compact ? 'h-[4.5rem]' : 'h-[5rem]'}`}
               />
             ))

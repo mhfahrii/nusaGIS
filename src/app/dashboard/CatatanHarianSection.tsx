@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import type {
@@ -107,7 +107,6 @@ export default function CatatanHarianSection({
   // Sinkronisasi default kebun & afdeling saat daftar selesai dimuat
   useEffect(() => {
     if (lockedKebunId) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- default pilihan mengikuti daftar yang baru dimuat
       setSelectedKebunId(lockedKebunId);
     } else if (!selectedKebunId && kebunList.length > 0) {
       const gbg =
@@ -144,7 +143,6 @@ export default function CatatanHarianSection({
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- muat data saat panel dibuka
     fetchLogs();
   }, [fetchLogs]);
 
@@ -182,7 +180,6 @@ export default function CatatanHarianSection({
       availableBloks.length > 0 &&
       (!selectedBlokId || !availableBloks.some((b) => Number(b.id) === Number(selectedBlokId)))
     ) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- pilihan ikut daftar blok yang tersaring
       setSelectedBlokId(Number(availableBloks[0].id));
     } else if (availableBloks.length === 0) {
       setSelectedBlokId(null);
@@ -212,7 +209,6 @@ export default function CatatanHarianSection({
       availableAktivitas.length > 0 &&
       (!selectedAktivitasId || !availableAktivitas.some((a) => Number(a.id) === Number(selectedAktivitasId)))
     ) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- pilihan ikut katalog kegiatan aktif
       setSelectedAktivitasId(Number(availableAktivitas[0].id));
     }
   }, [availableAktivitas, selectedAktivitasId]);
@@ -424,31 +420,31 @@ export default function CatatanHarianSection({
     switch (status) {
       case 'disetujui_kepala_kebun':
         return (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
             ✓ Disetujui Kepala Kebun
           </span>
         );
       case 'diverifikasi_asisten':
         return (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#00D2FF]/15 text-[#00D2FF] border border-[#00D2FF]/30">
             ✓ Terverifikasi Asisten
           </span>
         );
       case 'selesai':
         return (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
             ✓ Selesai Ditindaklanjuti
           </span>
         );
       case 'ditolak':
         return (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200">
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
             ✕ Ditolak / Revisi
           </span>
         );
       default:
         return (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
             ⏳ Menunggu Verifikasi Asisten
           </span>
         );
@@ -469,14 +465,14 @@ export default function CatatanHarianSection({
     <div className="space-y-5">
       {/* Banner Penugasan Afdeling Mandor (Jika Akun Terkunci Afdeling) */}
       {isMandorLocked && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div className="p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2.5">
-            <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px] uppercase border border-emerald-300">
+            <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[10px] uppercase border border-emerald-500/30">
               Wilayah Tugas Mandor
             </span>
-            <span className="text-slate-700">
+            <span className="text-[#E2E8F0]">
               Akun Anda ditugaskan khusus pada{' '}
-              <strong className="text-emerald-800">{user?.afdeling_nama || 'Afdeling Tugas'}</strong>
+              <strong className="text-emerald-400">{user?.afdeling_nama || 'Afdeling Tugas'}</strong>
               {user?.kebun_nama ? ` (${user.kebun_nama})` : ''}. Seluruh pilihan blok otomatis disesuaikan dengan afdeling Anda.
             </span>
           </div>
@@ -484,19 +480,19 @@ export default function CatatanHarianSection({
       )}
 
       {/* Sub-Tab Navigation: Catatan Harian Blok vs Laporan Kendala Lapangan */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 bg-white border border-slate-200 p-2 rounded-2xl">
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2 w-full sm:w-auto">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#101726] border border-[#1E2942] p-2 rounded-2xl">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setSubTab('catatan_harian')}
-            className={`min-h-11 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-between gap-2 border text-left ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border ${
               subTab === 'catatan_harian'
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 shadow-xs'
-                : 'bg-white text-slate-600 border-transparent hover:text-slate-900 hover:bg-slate-50'
+                ? 'bg-[#00D2FF]/20 text-[#00D2FF] border-[#00D2FF]/50 shadow-sm'
+                : 'bg-[#131D31] text-[#8B9BB4] border-transparent hover:text-white'
             }`}
           >
-            <span>Catatan harian blok</span>
-            <span className="px-1.5 py-0.5 rounded bg-white text-[10px] font-mono text-emerald-600 shrink-0">
+            <span>📋 Catatan Harian Blok (Panen &amp; Perlakuan)</span>
+            <span className="px-1.5 py-0.2 rounded bg-[#0D1322] text-[10px] font-mono text-[#00D2FF]">
               {catatanList.length}
             </span>
           </button>
@@ -504,25 +500,25 @@ export default function CatatanHarianSection({
           <button
             type="button"
             onClick={() => setSubTab('laporan_kendala')}
-            className={`min-h-11 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-between gap-2 border text-left ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border ${
               subTab === 'laporan_kendala'
                 ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-sm'
-                : 'bg-white text-slate-500 border-transparent hover:text-slate-900'
+                : 'bg-[#131D31] text-[#8B9BB4] border-transparent hover:text-white'
             }`}
           >
-            <span>Laporan kendala</span>
-            <span className="px-1.5 py-0.5 rounded bg-white text-[10px] font-mono text-amber-300 shrink-0">
+            <span>⚠️ Lapor Kendala Lapangan (Terintegrasi Digitasi Peta)</span>
+            <span className="px-1.5 py-0.2 rounded bg-[#0D1322] text-[10px] font-mono text-amber-300">
               {kendalaList.length}
             </span>
           </button>
         </div>
 
-        <div className="flex flex-col min-[420px]:flex-row min-[420px]:items-center gap-2 w-full sm:w-auto sm:pr-2">
-          <span className="text-[11px] text-slate-500 shrink-0">Filter status</span>
+        <div className="flex items-center gap-2 pr-2">
+          <span className="text-[11px] text-[#8B9BB4]">Filter Status:</span>
           <select
             value={filterStatusVerif}
             onChange={(e) => setFilterStatusVerif(e.target.value)}
-            className="w-full min-w-0 sm:w-auto bg-white border border-slate-200 rounded-xl px-3 py-2 min-h-11 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"
+            className="bg-[#131D31] border border-[#1E2942] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#00D2FF]"
           >
             <option value="all">Semua Status Verifikasi</option>
             <option value="menunggu_asisten">Menunggu Verifikasi Asisten</option>
@@ -540,21 +536,29 @@ export default function CatatanHarianSection({
       {subTab === 'catatan_harian' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Kolom Kiri: Form Input Catatan Harian */}
-          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 space-y-4 self-start">
-            <div className="border-b border-slate-200 pb-3">
-              <h3 className="text-sm font-bold text-slate-900">
-                Input catatan harian blok
+          <div className="lg:col-span-5 bg-[#101726] border border-[#1E2942] rounded-2xl p-5 space-y-4 self-start">
+            <div className="border-b border-[#1E2942] pb-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#00D2FF] bg-[#00D2FF]/10 px-2 py-0.5 rounded border border-[#00D2FF]/30">
+                  Form Operasional Mandor
+                </span>
+                <span className="text-[10px] text-emerald-400 font-semibold">
+                  Sinkron Otomatis ke Pop-up Peta
+                </span>
+              </div>
+              <h3 className="text-sm font-bold text-white mt-1.5">
+                Input Catatan Harian Blok / Petak
               </h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-[11px] text-[#8B9BB4] mt-0.5">
                 Data langsung memperbarui kolom Aktivitas Terakhir di Pop-up Peta GIS dan masuk antrean verifikasi Asisten Kebun.
               </p>
             </div>
 
             <form onSubmit={handleSubmitCatatan} className="space-y-3.5 text-xs">
               {/* Pilihan Kebun & Afdeling */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Unit Kebun
                   </label>
                   <select
@@ -565,7 +569,7 @@ export default function CatatanHarianSection({
                       setSelectedAfdelingId(null);
                       setSelectedBlokId(null);
                     }}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 disabled:opacity-60"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white disabled:opacity-60"
                   >
                     {kebunList.map((k) => (
                       <option key={k.id} value={k.id}>
@@ -576,7 +580,7 @@ export default function CatatanHarianSection({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Afdeling
                   </label>
                   <select
@@ -586,7 +590,7 @@ export default function CatatanHarianSection({
                       setSelectedAfdelingId(Number(e.target.value) || null);
                       setSelectedBlokId(null);
                     }}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 disabled:opacity-60"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white disabled:opacity-60"
                   >
                     {!isMandorLocked && <option value="">Semua Afdeling</option>}
                     {availableAfdelings.map((a) => (
@@ -599,12 +603,12 @@ export default function CatatanHarianSection({
               </div>
 
               {/* Pencarian & Pemilihan Blok */}
-              <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-2.5">
+              <div className="p-3 rounded-xl bg-[#0D1322] border border-[#1E2942] space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold text-slate-700">
+                  <label className="text-[11px] font-bold text-white">
                     Pilih Blok / Petak <span className="text-rose-400">*</span>
                   </label>
-                  <span className="text-[10px] font-mono text-emerald-600">
+                  <span className="text-[10px] font-mono text-[#00D2FF]">
                     {availableBloks.length} Blok Tersedia
                   </span>
                 </div>
@@ -613,20 +617,20 @@ export default function CatatanHarianSection({
                   value={blokSearch}
                   onChange={(e) => setBlokSearch(e.target.value)}
                   placeholder="Cari nama atau kode blok (misal: BLOK 01-1, GPA 2)..."
-                  className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+                  className="w-full px-3 py-1.5 rounded-lg bg-[#131D31] border border-[#1E2942] text-xs text-white placeholder-[#566680] focus:outline-none focus:border-[#00D2FF]"
                 />
                 <select
                   required
                   value={selectedBlokId || ''}
                   onChange={(e) => setSelectedBlokId(Number(e.target.value) || null)}
-                  className="w-full px-3 py-2 rounded-lg bg-white border border-emerald-300/60 text-xs text-slate-900 font-semibold focus:outline-none"
+                  className="w-full px-3 py-2 rounded-lg bg-[#131D31] border border-[#00D2FF]/50 text-xs text-white font-semibold focus:outline-none"
                 >
                   {availableBloks.length === 0 ? (
                     <option value="">-- Tidak ada blok yang cocok --</option>
                   ) : (
                     availableBloks.map((b) => (
                       <option key={b.id} value={b.id}>
-                        {b.nama_blok} ({b.kode_blok})
+                        {b.nama_blok} — ({b.kode_blok})
                       </option>
                     ))
                   )}
@@ -636,7 +640,7 @@ export default function CatatanHarianSection({
               {/* Tanggal & Jenis Aktivitas dari Master Data */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Tanggal Pengerjaan <span className="text-rose-400">*</span>
                   </label>
                   <input
@@ -644,19 +648,19 @@ export default function CatatanHarianSection({
                     required
                     value={tanggalAktivitas}
                     onChange={(e) => setTanggalAktivitas(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Jenis Aktivitas ({activeKomoditas}) <span className="text-rose-400">*</span>
                   </label>
                   <select
                     required
                     value={selectedAktivitasId || ''}
                     onChange={(e) => setSelectedAktivitasId(Number(e.target.value) || null)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 font-semibold"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-semibold"
                   >
                     {availableAktivitas.map((akt) => (
                       <option key={akt.id} value={akt.id}>
@@ -668,9 +672,9 @@ export default function CatatanHarianSection({
               </div>
 
               {/* Volume Hasil & Tenaga Kerja (HK) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Volume / Hasil ({currentAktivitasObj?.satuan_hasil || 'Kg'})
                   </label>
                   <input
@@ -680,12 +684,12 @@ export default function CatatanHarianSection({
                     value={volumeHasil}
                     onChange={(e) => setVolumeHasil(e.target.value)}
                     placeholder={`Contoh: 450 (${currentAktivitasObj?.satuan_hasil || 'Kg'})`}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 font-bold font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-emerald-400 font-bold font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Tenaga Kerja (HK / Pemetik)
                   </label>
                   <input
@@ -694,15 +698,15 @@ export default function CatatanHarianSection({
                     value={tenagaKerjaHk}
                     onChange={(e) => setTenagaKerjaHk(e.target.value)}
                     placeholder="Contoh: 18 HK"
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
                   />
                 </div>
               </div>
 
               {/* Indikator Khusus Operasional (Pusingan Petik & % Peko) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Pusingan Petik (Hari ke-)
                   </label>
                   <input
@@ -712,12 +716,12 @@ export default function CatatanHarianSection({
                     value={pusinganPetik}
                     onChange={(e) => setPusinganPetik(e.target.value)}
                     placeholder="Contoh: 8 (Hari ke-8)"
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Mutu Pucuk / % Peko (%)
                   </label>
                   <input
@@ -728,21 +732,21 @@ export default function CatatanHarianSection({
                     value={persenPeko}
                     onChange={(e) => setPersenPeko(e.target.value)}
                     placeholder="Contoh: 65.5%"
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
                   />
                 </div>
               </div>
 
               {/* Kondisi Tanaman & Status Risiko Blok */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Kondisi Vegetasi / Tanaman
                   </label>
                   <select
                     value={kondisiTanaman}
                     onChange={(e) => setKondisiTanaman(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white"
                   >
                     <option value="sehat">Sehat / Vigor Optimal</option>
                     <option value="hama_ringan">Serangan Hama Ringan</option>
@@ -753,13 +757,13 @@ export default function CatatanHarianSection({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Penanda Status Risiko Blok
                   </label>
                   <select
                     value={statusRisikoManual}
                     onChange={(e) => setStatusRisikoManual(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 font-semibold"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-semibold"
                   >
                     <option value="normal">🟢 Hijau (Aman / Optimal)</option>
                     <option value="waspada">🟡 Kuning (Waspada / Perlu Perhatian)</option>
@@ -771,7 +775,7 @@ export default function CatatanHarianSection({
 
               {/* Catatan Lapangan */}
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                   Catatan Harian Mandor
                 </label>
                 <textarea
@@ -779,14 +783,14 @@ export default function CatatanHarianSection({
                   value={catatanText}
                   onChange={(e) => setCatatanText(e.target.value)}
                   placeholder="Catatan kondisi cuaca, kendala pemetikan, atau dosis pupuk..."
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 resize-none"
+                  className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white resize-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submittingCatatan}
-                className="w-full py-2.5 px-4 rounded-xl bg-linear-to-r from-emerald-600 to-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-900/10 hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#00D2FF] to-[#0099FF] text-[#0A0E1A] font-bold text-xs shadow-md shadow-[#00D2FF]/20 hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
               >
                 {submittingCatatan ? 'Menyimpan & Menyinkronkan ke Peta...' : 'Simpan Catatan Harian Blok'}
               </button>
@@ -794,29 +798,29 @@ export default function CatatanHarianSection({
           </div>
 
           {/* Kolom Kanan: Tabel Riwayat Catatan Harian & Alur Verifikasi Asisten -> Kepala Kebun */}
-          <div className="lg:col-span-7 min-w-0 bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
-            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="lg:col-span-7 bg-[#101726] border border-[#1E2942] rounded-2xl overflow-hidden flex flex-col">
+            <div className="p-4 border-b border-[#1E2942] flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-white">
                   Riwayat Catatan Harian &amp; Verifikasi Berjenjang
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-[#8B9BB4]">
                   Alur Opsi C: Langsung terbit di Pop-up Peta GIS · Diverifikasi Asisten Kebun → Disetujui Kepala Kebun
                 </p>
               </div>
               <button
                 type="button"
                 onClick={fetchLogs}
-                className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-200 text-xs text-emerald-600 font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#131D31] hover:bg-[#1E2942] text-xs text-[#00D2FF] font-semibold cursor-pointer"
               >
                 Segarkan
               </button>
             </div>
 
-            <div className="overflow-x-auto overscroll-x-contain flex-1 max-w-full">
-              <table className="w-full min-w-208 text-left border-collapse text-xs">
+            <div className="overflow-x-auto flex-1">
+              <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-white text-slate-500 text-[10px] font-semibold border-b border-slate-200">
+                  <tr className="bg-[#131D31] text-[#8B9BB4] text-[10px] font-bold uppercase border-b border-[#1E2942]">
                     <th className="py-3 px-3.5">Tanggal &amp; Blok</th>
                     <th className="py-3 px-3.5">Aktivitas &amp; Hasil</th>
                     <th className="py-3 px-3.5">Indikator Lapangan</th>
@@ -824,16 +828,16 @@ export default function CatatanHarianSection({
                     <th className="py-3 px-3.5 text-right">Aksi Persetujuan</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody className="divide-y divide-[#1E2942]">
                   {loadingLogs ? (
                     <tr>
-                      <td colSpan={5} className="py-12 text-center text-slate-500">
+                      <td colSpan={5} className="py-12 text-center text-[#8B9BB4]">
                         Memuat riwayat catatan aktivitas harian...
                       </td>
                     </tr>
                   ) : filteredCatatanList.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-12 text-center text-slate-500">
+                      <td colSpan={5} className="py-12 text-center text-[#8B9BB4]">
                         Belum ada catatan aktivitas harian. Silakan isi form di samping kiri.
                       </td>
                     </tr>
@@ -860,34 +864,34 @@ export default function CatatanHarianSection({
                         st === 'ditolak' && (isOwnRecord || userCanVerifyAsisten || isAdmin);
 
                       return (
-                        <tr key={numId} className="hover:bg-slate-50 transition-colors">
+                        <tr key={numId} className="hover:bg-[#131E33] transition-colors">
                           <td className="py-3 px-3.5">
-                            <div className="font-bold text-slate-900">{item.nama_blok}</div>
-                            <div className="text-[10px] text-emerald-600 font-mono">
+                            <div className="font-bold text-white">{item.nama_blok}</div>
+                            <div className="text-[10px] text-[#00D2FF] font-mono">
                               {item.tanggal_aktivitas} · {item.nama_afdeling || item.nama_kebun}
                             </div>
-                            <div className="text-[10px] text-slate-500">
+                            <div className="text-[10px] text-[#8B9BB4]">
                               Oleh: {item.nama_petugas || 'Mandor'}
                             </div>
                           </td>
                           <td className="py-3 px-3.5">
-                            <div className="font-semibold text-slate-800">{item.nama_aktivitas}</div>
-                            <div className="text-[11px] font-mono text-emerald-700 font-bold">
+                            <div className="font-semibold text-[#E2E8F0]">{item.nama_aktivitas}</div>
+                            <div className="text-[11px] font-mono text-emerald-400 font-bold">
                               {item.volume_hasil ? `${item.volume_hasil} ${item.satuan || 'Kg'}` : '-'}
                               {item.tenaga_kerja_hk ? ` · ${item.tenaga_kerja_hk} HK` : ''}
                             </div>
                             {item.catatan && (
-                              <div className="text-[10px] text-slate-500 italic mt-0.5 max-w-47.5 truncate" title={item.catatan}>
+                              <div className="text-[10px] text-[#8B9BB4] italic mt-0.5 max-w-[190px] truncate" title={item.catatan}>
                                 &ldquo;{item.catatan}&rdquo;
                               </div>
                             )}
                           </td>
                           <td className="py-3 px-3.5 space-y-1">
-                            <div className="text-[10.5px] text-slate-800 capitalize">
-                              Kondisi: <strong className="text-slate-800">{(item.kondisi_tanaman || 'sehat').replace('_', ' ')}</strong>
+                            <div className="text-[10.5px] text-[#E2E8F0] capitalize">
+                              Kondisi: <strong className="text-white">{(item.kondisi_tanaman || 'sehat').replace('_', ' ')}</strong>
                             </div>
                             {Boolean(item.pusingan_petik || item.persen_peko) && (
-                              <div className="text-[10px] font-mono text-slate-500">
+                              <div className="text-[10px] font-mono text-[#8B9BB4]">
                                 {item.pusingan_petik ? `Pusingan H-${item.pusingan_petik}` : ''}
                                 {item.pusingan_petik && item.persen_peko ? ' · ' : ''}
                                 {item.persen_peko ? `Peko ${item.persen_peko}%` : ''}
@@ -909,7 +913,7 @@ export default function CatatanHarianSection({
                                   type="button"
                                   disabled={processingId === numId}
                                   onClick={() => handleVerifyCatatan(numId, 'diverifikasi_asisten')}
-                                  className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-600 border border-emerald-200 text-[10px] font-bold cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg bg-[#00D2FF]/15 hover:bg-[#00D2FF]/25 text-[#00D2FF] border border-[#00D2FF]/40 text-[10px] font-bold cursor-pointer"
                                   title="Konfirmasi Verifikasi tingkat Asisten Kebun"
                                 >
                                   Verifikasi Asisten
@@ -920,7 +924,7 @@ export default function CatatanHarianSection({
                                   type="button"
                                   disabled={processingId === numId}
                                   onClick={() => handleVerifyCatatan(numId, 'disetujui_kepala_kebun')}
-                                  className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold cursor-pointer transition-colors"
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/200/25 text-emerald-400 border border-emerald-500/40 text-[10px] font-bold cursor-pointer"
                                   title="Setujui (Approve) tingkat Kepala Kebun"
                                 >
                                   Approve Kebun
@@ -938,7 +942,7 @@ export default function CatatanHarianSection({
                                       title: `${item.nama_blok} - ${item.nama_aktivitas}`,
                                     });
                                   }}
-                                  className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/40 text-[10px] font-bold cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/200/25 text-rose-400 border border-rose-500/40 text-[10px] font-bold cursor-pointer"
                                   title="Tolak laporan ini untuk direvisi"
                                 >
                                   Tolak
@@ -957,7 +961,7 @@ export default function CatatanHarianSection({
                                       reason: item.catatan_verifikasi || 'Perlu perbaikan data',
                                     });
                                   }}
-                                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-[10px] font-bold cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/200/25 text-amber-300 border border-amber-500/40 text-[10px] font-bold cursor-pointer"
                                   title="Perbaiki catatan dan kirim ulang ke Asisten Kebun"
                                 >
                                   Revisi &amp; Kirim Ulang
@@ -993,25 +997,28 @@ export default function CatatanHarianSection({
       {subTab === 'laporan_kendala' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Kolom Kiri: Form Lapor Kendala Lapangan */}
-          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 space-y-4 self-start">
-            <div className="border-b border-slate-200 pb-3">
-              <h3 className="text-sm font-bold text-slate-900">
-                Buat laporan kendala lapangan
+          <div className="lg:col-span-5 bg-[#101726] border border-[#1E2942] rounded-2xl p-5 space-y-4 self-start">
+            <div className="border-b border-[#1E2942] pb-3">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded border border-amber-500/30">
+                Pelaporan Masalah &amp; Insiden Kebun
+              </span>
+              <h3 className="text-sm font-bold text-white mt-1.5">
+                Buat Laporan Kendala Lapangan
               </h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-[11px] text-[#8B9BB4] mt-0.5">
                 Gunakan formulir ini atau gambar area langsung melalui tombol <strong>Digitasi &amp; Lapor Kendala</strong> di Kontrol Peta GIS.
               </p>
             </div>
 
             <form onSubmit={handleSubmitKendala} className="space-y-3.5 text-xs">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                   Kategori Kendala Lapangan <span className="text-rose-400">*</span>
                 </label>
                 <select
                   value={kategoriKendala}
                   onChange={(e) => setKategoriKendala(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
+                  className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white"
                 >
                   {KATEGORI_KENDALA_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -1022,22 +1029,22 @@ export default function CatatanHarianSection({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                   Tingkat Urgensi <span className="text-rose-400">*</span>
                 </label>
                 <select
                   value={tingkatUrgensi}
                   onChange={(e) => setTingkatUrgensi(e.target.value as 'rendah' | 'sedang' | 'darurat')}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 font-semibold"
+                  className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-semibold"
                 >
-                  <option value="rendah">Rendah (pemeliharaan rutin)</option>
-                  <option value="sedang">Sedang (perlu penanganan segera)</option>
-                  <option value="darurat">Darurat (prioritas utama)</option>
+                  <option value="rendah">🟢 Rendah (Pemeliharaan Rutin)</option>
+                  <option value="sedang">🟡 Sedang (Perlu Penanganan Segera)</option>
+                  <option value="darurat">🔴 Darurat / Kritis (Prioritas Utama)</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                   Judul / Ringkasan Kendala <span className="text-rose-400">*</span>
                 </label>
                 <input
@@ -1046,20 +1053,20 @@ export default function CatatanHarianSection({
                   value={judulKendala}
                   onChange={(e) => setJudulKendala(e.target.value)}
                   placeholder="Contoh: Serangan Helopeltis Blok 04, Jalan Produksi Putus, Drainase Meluap..."
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
+                  className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Unit Kebun
                   </label>
                   <select
                     disabled={isMandorLocked}
                     value={selectedKebunId || ''}
                     onChange={(e) => setSelectedKebunId(Number(e.target.value) || null)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 disabled:opacity-60"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white disabled:opacity-60"
                   >
                     {kebunList.map((k) => (
                       <option key={k.id} value={k.id}>
@@ -1070,13 +1077,13 @@ export default function CatatanHarianSection({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                     Blok Terkait
                   </label>
                   <select
                     value={selectedBlokId || ''}
                     onChange={(e) => setSelectedBlokId(Number(e.target.value) || null)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900"
+                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white"
                   >
                     <option value="">-- Umum / Area Afdeling --</option>
                     {availableBloks.map((b) => (
@@ -1089,7 +1096,7 @@ export default function CatatanHarianSection({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
                   Deskripsi Detail &amp; Kebutuhan Tindakan
                 </label>
                 <textarea
@@ -1097,14 +1104,14 @@ export default function CatatanHarianSection({
                   value={deskripsiKendala}
                   onChange={(e) => setDeskripsiKendala(e.target.value)}
                   placeholder="Jelaskan detail masalah di lapangan dan usulan penanganan..."
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 resize-none"
+                  className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white resize-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submittingKendala}
-                className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-white font-bold text-xs shadow-md shadow-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0A0E1A] font-bold text-xs shadow-md shadow-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
               >
                 {submittingKendala ? 'Mengirim Laporan...' : 'Kirim Laporan ke Asisten & Kepala Kebun'}
               </button>
@@ -1112,29 +1119,29 @@ export default function CatatanHarianSection({
           </div>
 
           {/* Kolom Kanan: Daftar Laporan Kendala & Konfirmasi Asisten -> Kepala Kebun */}
-          <div className="lg:col-span-7 min-w-0 bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
-            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="lg:col-span-7 bg-[#101726] border border-[#1E2942] rounded-2xl overflow-hidden flex flex-col">
+            <div className="p-4 border-b border-[#1E2942] flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-white">
                   Daftar Laporan Kendala Lapangan (Dashboard &amp; Digitasi Peta)
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-[#8B9BB4]">
                   Hierarki Persetujuan: Laporan Mandor → Konfirmasi Asisten Kebun → Approve Kepala Kebun
                 </p>
               </div>
               <button
                 type="button"
                 onClick={fetchLogs}
-                className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-200 text-xs text-emerald-600 font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#131D31] hover:bg-[#1E2942] text-xs text-[#00D2FF] font-semibold cursor-pointer"
               >
                 Segarkan
               </button>
             </div>
 
-            <div className="overflow-x-auto overscroll-x-contain flex-1 max-w-full">
-              <table className="w-full min-w-3xl text-left border-collapse text-xs">
+            <div className="overflow-x-auto flex-1">
+              <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-white text-slate-500 text-[10px] font-semibold border-b border-slate-200">
+                  <tr className="bg-[#131D31] text-[#8B9BB4] text-[10px] font-bold uppercase border-b border-[#1E2942]">
                     <th className="py-3 px-3.5">Kendala &amp; Kategori</th>
                     <th className="py-3 px-3.5">Lokasi &amp; Geometri</th>
                     <th className="py-3 px-3.5">Urgensi</th>
@@ -1142,16 +1149,16 @@ export default function CatatanHarianSection({
                     <th className="py-3 px-3.5 text-right">Konfirmasi &amp; Approve</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody className="divide-y divide-[#1E2942]">
                   {loadingLogs ? (
                     <tr>
-                      <td colSpan={5} className="py-12 text-center text-slate-500">
+                      <td colSpan={5} className="py-12 text-center text-[#8B9BB4]">
                         Memuat daftar laporan kendala lapangan...
                       </td>
                     </tr>
                   ) : filteredKendalaList.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-12 text-center text-slate-500">
+                      <td colSpan={5} className="py-12 text-center text-[#8B9BB4]">
                         Belum ada laporan kendala lapangan.
                       </td>
                     </tr>
@@ -1180,31 +1187,31 @@ export default function CatatanHarianSection({
                         st === 'ditolak' && (isOwnRecord || userCanVerifyAsisten || isAdmin);
 
                       return (
-                        <tr key={numId} className="hover:bg-slate-50 transition-colors">
+                        <tr key={numId} className="hover:bg-[#131E33] transition-colors">
                           <td className="py-3 px-3.5">
-                            <div className="font-bold text-slate-900">{item.judul_kendala}</div>
+                            <div className="font-bold text-white">{item.judul_kendala}</div>
                             <div className="text-[10px] text-amber-300 font-semibold uppercase mt-0.5">
                               {item.kategori_kendala.replace(/_/g, ' ')}
                             </div>
                             {item.deskripsi && (
-                              <div className="text-[10.5px] text-slate-500 mt-0.5 max-w-xs">
+                              <div className="text-[10.5px] text-[#8B9BB4] mt-0.5 max-w-xs">
                                 {item.deskripsi}
                               </div>
                             )}
-                            <div className="text-[10px] text-slate-500 mt-0.5">
+                            <div className="text-[10px] text-[#566680] mt-0.5">
                               Pelapor: {item.nama_pelapor || 'Mandor'}
                             </div>
                           </td>
                           <td className="py-3 px-3.5">
-                            <div className="font-semibold text-slate-800">
+                            <div className="font-semibold text-[#E2E8F0]">
                               {item.nama_blok || item.nama_afdeling || item.nama_kebun || 'Area Kebun'}
                             </div>
-                            <div className="text-[10px] text-slate-500">
+                            <div className="text-[10px] text-[#8B9BB4]">
                               {item.nama_kebun} {item.nama_afdeling ? `· ${item.nama_afdeling}` : ''}
                             </div>
                             {Boolean(item.koordinat_geojson) && (
-                              <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-600 border border-emerald-300/30 text-[9.5px] font-mono">
-                                Digitasi peta{item.luas_area_ha ? ` (${item.luas_area_ha} ha)` : ''}
+                              <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-[#00D2FF]/15 text-[#00D2FF] border border-[#00D2FF]/30 text-[9.5px] font-mono">
+                                📍 Digitasi Peta {item.luas_area_ha ? `(${item.luas_area_ha} Ha)` : ''}
                               </span>
                             )}
                           </td>
@@ -1236,7 +1243,7 @@ export default function CatatanHarianSection({
                                   type="button"
                                   disabled={processingId === numId}
                                   onClick={() => handleVerifyKendala(numId, 'diverifikasi_asisten')}
-                                  className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-600 border border-emerald-200 text-[10px] font-bold cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg bg-[#00D2FF]/15 hover:bg-[#00D2FF]/25 text-[#00D2FF] border border-[#00D2FF]/40 text-[10px] font-bold cursor-pointer"
                                 >
                                   Konfirmasi Asisten
                                 </button>
@@ -1246,7 +1253,7 @@ export default function CatatanHarianSection({
                                   type="button"
                                   disabled={processingId === numId}
                                   onClick={() => handleVerifyKendala(numId, 'disetujui_kepala_kebun')}
-                                  className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold cursor-pointer transition-colors"
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/200/25 text-emerald-400 border border-emerald-500/40 text-[10px] font-bold cursor-pointer"
                                 >
                                   Approve Kepala Kebun
                                 </button>
@@ -1256,7 +1263,7 @@ export default function CatatanHarianSection({
                                   type="button"
                                   disabled={processingId === numId}
                                   onClick={() => handleVerifyKendala(numId, 'selesai')}
-                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] cursor-pointer shadow-xs transition-colors"
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold cursor-pointer"
                                 >
                                   Tandai Selesai
                                 </button>
@@ -1273,7 +1280,7 @@ export default function CatatanHarianSection({
                                       title: item.judul_kendala,
                                     });
                                   }}
-                                  className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/40 text-[10px] font-bold cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/200/25 text-rose-400 border border-rose-500/40 text-[10px] font-bold cursor-pointer"
                                 >
                                   Tolak
                                 </button>
@@ -1291,7 +1298,7 @@ export default function CatatanHarianSection({
                                       reason: item.catatan_tindak_lanjut || 'Perlu perbaikan data',
                                     });
                                   }}
-                                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-[10px] font-bold cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/200/25 text-amber-300 border border-amber-500/40 text-[10px] font-bold cursor-pointer"
                                 >
                                   Revisi &amp; Kirim Ulang
                                 </button>

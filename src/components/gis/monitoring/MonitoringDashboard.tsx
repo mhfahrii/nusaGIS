@@ -7,6 +7,7 @@ import { hasPermission } from '@/types/auth';
 import { MonitoringHeader } from './MonitoringHeader';
 import { MonitoringSidebar } from './MonitoringSidebar';
 import { MonitoringRightPanel } from './MonitoringRightPanel';
+import { BlockDetailPopup } from './BlockDetailPopup';
 import { MonitoringMap, type CompanyLocationPin, type MapBlokFeature } from './MonitoringMap';
 import type { DropdownOption } from './CustomFilterDropdown';
 import { GisUploadModal } from './GisUploadModal';
@@ -84,6 +85,15 @@ function computeUnionBbox(layerList: LayerPeta[]): [number, number, number, numb
   return found ? [minX, minY, maxX, maxY] : null;
 }
 
+export interface SharedPortalFilters {
+  perusahaan: string;
+  wilayah: string;
+  kebunId: number | null;
+  afdelingId: number | null;
+  layerId: number | null;
+  featureId: number | null;
+}
+
 export interface MonitoringDashboardProps {
   /** Ditanam di portal satu halaman (sidebar navigasi utama di luar komponen ini) */
   embedded?: boolean;
@@ -91,6 +101,8 @@ export interface MonitoringDashboardProps {
   onOpenHakAkses?: () => void;
   isUploadModalOpen?: boolean;
   onUploadModalOpenChange?: (open: boolean) => void;
+  sharedFilters?: SharedPortalFilters;
+  onSharedFiltersChange?: (next: SharedPortalFilters) => void;
 }
 
 export function MonitoringDashboard({
@@ -99,10 +111,12 @@ export function MonitoringDashboard({
   onOpenHakAkses,
   isUploadModalOpen: isUploadModalOpenProp,
   onUploadModalOpenChange,
+  sharedFilters,
+  onSharedFiltersChange,
 }: MonitoringDashboardProps = {}) {
   const { user, loading: authLoading } = useAuth();
   const shellHeight = embedded ? 'h-full min-h-0' : 'h-dvh';
-  const isMandorLocked = Boolean(user && user.peran !== 'admin' && user.afdeling_id);
+  const isMandorLocked = Boolean(user && user.peran !== 'admin' && (user.afdeling_id || user.kebun_id));
   const lockedAfdelingId = isMandorLocked && user?.afdeling_id ? Number(user.afdeling_id) : null;
   const canViewMap = hasPermission(user, 'lihat_peta');
   const canUpload = hasPermission(user, 'upload_layer');
@@ -110,8 +124,8 @@ export function MonitoringDashboard({
   // Sesuai keputusan keamanan: Tombol Hapus Layer & Hapus Blok disembunyikan total untuk akun Mandor
   const canDelete = isMandorLocked ? false : hasPermission(user, 'hapus_data');
 
-  // Panel toggles (desktop docked vs mobile overlay drawer)
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  // Panel toggles (desktop floating filter starts collapsed so map is maximally wide)
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isRightPanelOpen, setIsRightPanelOpen] = useState(true);
   const [mobileDrawer, setMobileDrawer] = useState<'none' | 'filter' | 'kpi'>('none');
   const [internalUploadModalOpen, setInternalUploadModalOpen] = useState(false);
@@ -141,15 +155,35 @@ export function MonitoringDashboard({
   const [rasterLayers, setRasterLayers] = useState<LayerRaster[]>([]);
   const [stats, setStats] = useState<MonitoringStats | null>(null);
 
-  // Filter states
-  const [selectedPerusahaan, setSelectedPerusahaan] = useState('');
-  const [selectedWilayah, setSelectedWilayah] = useState('');
-  const [selectedKebunId, setSelectedKebunId] = useState<number | null>(null);
-  const [selectedAfdelingId, setSelectedAfdelingId] = useState<number | null>(null);
+  // Filter states (diinisialisasi dari sharedFilters agar nyangkut 2 arah dengan Dashboard Statistik)
+  const [selectedPerusahaan, setSelectedPerusahaan] = useState(sharedFilters?.perusahaan ?? '');
+  const [selectedWilayah, setSelectedWilayah] = useState(sharedFilters?.wilayah ?? '');
+  const [selectedKebunId, setSelectedKebunId] = useState<number | null>(sharedFilters?.kebunId ?? null);
+  const [selectedAfdelingId, setSelectedAfdelingId] = useState<number | null>(sharedFilters?.afdelingId ?? null);
 
   // Active map and selection states
-  const [selectedLayerId, setSelectedLayerId] = useState<number | null>(null);
-  const [selectedFeatureId, setSelectedFeatureId] = useState<number | null>(null);
+  const [selectedLayerId, setSelectedLayerId] = useState<number | null>(sharedFilters?.layerId ?? null);
+  const [selectedFeatureId, setSelectedFeatureId] = useState<number | null>(sharedFilters?.featureId ?? null);
+
+  // Sinkronkan setiap perubahan filter peta ke parent portal (Dashboard Statistik)
+  useEffect(() => {
+    onSharedFiltersChange?.({
+      perusahaan: selectedPerusahaan,
+      wilayah: selectedWilayah,
+      kebunId: selectedKebunId,
+      afdelingId: selectedAfdelingId,
+      layerId: selectedLayerId,
+      featureId: selectedFeatureId,
+    });
+  }, [
+    selectedPerusahaan,
+    selectedWilayah,
+    selectedKebunId,
+    selectedAfdelingId,
+    selectedLayerId,
+    selectedFeatureId,
+    onSharedFiltersChange,
+  ]);
   const [fitBoundsTarget, setFitBoundsTarget] = useState<[number, number, number, number] | null>(null);
   const [dataRevision, setDataRevision] = useState(0);
 
@@ -406,8 +440,21 @@ export function MonitoringDashboard({
     [kebunList, afdelingList]
   );
 
-  // 2. Filter layers based on cascading filter
+  // Kebun yang dikunci khusus untuk akun Mandor / Karyawan yang ditugaskan ke kebun/afdeling tertentu
+  const lockedKebunId = useMemo<number | null>(() => {
+    if (!isMandorLocked) return null;
+    if (lockedAfdelingId && afdelingList.length > 0) {
+      const targetAfd = afdelingList.find((a) => Number(a.id) === lockedAfdelingId);
+      if (targetAfd) return Number(targetAfd.kebun_id);
+    }
+    return user?.kebun_id ? Number(user.kebun_id) : null;
+  }, [isMandorLocked, lockedAfdelingId, afdelingList, user?.kebun_id]);
+
+  // 2. Filter layers based on cascading filter (ketat ke lockedKebunId untuk akun Mandor/Karyawan)
   const displayedLayers = useMemo(() => {
+    if (isMandorLocked && lockedKebunId) {
+      return rawLayers.filter((l) => Number(l.kebun_id) === lockedKebunId);
+    }
     return filterLayersByCriteria(rawLayers, {
       perusahaan: selectedPerusahaan,
       wilayah: selectedWilayah,
@@ -415,6 +462,8 @@ export function MonitoringDashboard({
       afdelingId: selectedAfdelingId,
     });
   }, [
+    isMandorLocked,
+    lockedKebunId,
     filterLayersByCriteria,
     rawLayers,
     selectedPerusahaan,
@@ -455,8 +504,9 @@ export function MonitoringDashboard({
   }, [afdelingList, stats?.afdeling_breakdown, selectedKebunId, displayedLayers, kebunList]);
 
   // Daftar lokasi/kebun yang dimiliki Perusahaan / Puslit terpilih untuk pin & kartu peta
+  // Disembunyikan total untuk akun Mandor/Karyawan terkunci agar tidak melihat kebun lain
   const companyLocations = useMemo<CompanyLocationPin[]>(() => {
-    if (!selectedPerusahaan) return [];
+    if (isMandorLocked || !selectedPerusahaan) return [];
     const matchingKebun = kebunList.filter((k) =>
       matchPerusahaanFilter(k.perusahaan, selectedPerusahaan)
     );
@@ -501,7 +551,7 @@ export function MonitoringDashboard({
     }
 
     return Array.from(byKebunId.values());
-  }, [selectedPerusahaan, kebunList, rawLayers, filterLayersByCriteria]);
+  }, [isMandorLocked, selectedPerusahaan, kebunList, rawLayers, filterLayersByCriteria]);
 
   // Handler Perusahaan (cascading reset + zoom mencakup seluruh sebaran lokasi PT tersebut)
   const handleSelectPerusahaan = useCallback(
@@ -752,40 +802,41 @@ export function MonitoringDashboard({
     }
   };
 
-  // Auto-Lock & Auto-Zoom Proporsional untuk akun Mandor yang ditugaskan pada 1 Afdeling tertentu
+  // Auto-Lock & Auto-Zoom Proporsional untuk akun Mandor/Karyawan yang ditugaskan pada 1 Kebun/Afdeling
+  // Tidak mengaktifkan filter Perusahaan atau Lokasi agar tidak memunculkan pin kebun lain atau outline batas kabupaten
   useEffect(() => {
-    if (!isMandorLocked || !lockedAfdelingId || afdelingList.length === 0 || kebunList.length === 0) {
+    if (!isMandorLocked || !lockedKebunId || kebunList.length === 0) {
       return;
     }
-    const targetAfd = afdelingList.find((a) => Number(a.id) === lockedAfdelingId);
-    const targetKbnId = targetAfd ? Number(targetAfd.kebun_id) : user?.kebun_id ? Number(user.kebun_id) : null;
-    const targetKbn = targetKbnId ? kebunList.find((k) => Number(k.id) === targetKbnId) : undefined;
-
-    if (targetKbn) {
-      if (targetKbn.perusahaan && selectedPerusahaan !== targetKbn.perusahaan) {
-        setSelectedPerusahaan(targetKbn.perusahaan);
-      }
-      const lok = targetKbn.kabupaten_kota || targetKbn.wilayah || '';
-      if (lok && selectedWilayah !== lok) {
-        setSelectedWilayah(lok);
-      }
-      if (selectedKebunId !== Number(targetKbn.id)) {
-        setSelectedKebunId(Number(targetKbn.id));
-      }
+    if (selectedPerusahaan !== '') {
+      setSelectedPerusahaan('');
     }
-    if (selectedAfdelingId !== lockedAfdelingId) {
+    if (selectedWilayah !== '') {
+      setSelectedWilayah('');
+    }
+    if (selectedKebunId !== lockedKebunId) {
+      setSelectedKebunId(lockedKebunId);
+    }
+    if (lockedAfdelingId && selectedAfdelingId !== lockedAfdelingId) {
       setSelectedAfdelingId(lockedAfdelingId);
+    }
+    // Zoom langsung ke batas poligon kebun yang ditugaskan
+    const kLayers = rawLayers.filter((l) => Number(l.kebun_id) === lockedKebunId);
+    const bbox = computeUnionBbox(kLayers);
+    if (bbox && !fitBoundsTarget) {
+      setFitBoundsTarget(bbox);
     }
   }, [
     isMandorLocked,
+    lockedKebunId,
     lockedAfdelingId,
-    afdelingList,
-    kebunList,
-    user?.kebun_id,
+    kebunList.length,
+    rawLayers,
     selectedPerusahaan,
     selectedWilayah,
     selectedKebunId,
     selectedAfdelingId,
+    fitBoundsTarget,
   ]);
 
   // Toggle layer visibility
@@ -1077,8 +1128,18 @@ export function MonitoringDashboard({
           onToggle={() => setIsSidebarOpen((prev) => !prev)}
           isMobileOpen={mobileDrawer === 'filter'}
           onCloseMobile={() => setMobileDrawer('none')}
-          kebunList={kebunList}
-          afdelingList={effectiveAfdelingList}
+          kebunList={
+            isMandorLocked && lockedKebunId
+              ? kebunList.filter((k) => Number(k.id) === lockedKebunId)
+              : kebunList
+          }
+          afdelingList={
+            isMandorLocked && lockedAfdelingId
+              ? effectiveAfdelingList.filter((a) => Number(a.id) === lockedAfdelingId)
+              : isMandorLocked && lockedKebunId
+              ? effectiveAfdelingList.filter((a) => Number(a.kebun_id) === lockedKebunId)
+              : effectiveAfdelingList
+          }
           selectedPerusahaan={selectedPerusahaan}
           onSelectPerusahaan={handleSelectPerusahaan}
           selectedWilayah={selectedWilayah}
@@ -1092,7 +1153,7 @@ export function MonitoringDashboard({
           onSelectBlok={handleSelectBlok}
           onResetFilters={handleResetFilters}
           layers={displayedLayers}
-          allLayers={rawLayers}
+          allLayers={isMandorLocked && lockedKebunId ? displayedLayers : rawLayers}
           selectedLayerId={selectedLayerId}
           onSelectLayer={(id) => setSelectedLayerId(id)}
           onToggleLayerVisibility={handleToggleLayerVisibility}
@@ -1126,7 +1187,7 @@ export function MonitoringDashboard({
                 if (kebunId > 0) handleSelectKebun(kebunId);
               }}
               onClearPerusahaan={() => handleSelectPerusahaan('')}
-              selectedWilayah={selectedWilayah}
+              selectedWilayah={isMandorLocked || selectedKebunId ? '' : selectedWilayah}
               selectedLayerId={selectedLayerId}
               statusFilter="all"
               selectedAfdelingId={selectedAfdelingId}
@@ -1134,10 +1195,6 @@ export function MonitoringDashboard({
               onSelectFeature={(featId, layerId) => {
                 setSelectedFeatureId(featId);
                 if (layerId) setSelectedLayerId(layerId);
-                if (featId) {
-                  setIsRightPanelOpen(true);
-                  setMobileDrawer('kpi');
-                }
               }}
               selectedFeatureId={selectedFeatureId}
               onBlokFeaturesChange={setMapBlokFeatures}
@@ -1152,6 +1209,35 @@ export function MonitoringDashboard({
               canDelete={canDelete}
               dataRevision={dataRevision}
             />
+
+            {/* Pop-up Detail Blok Floating di sisi kanan peta (tidak menghalangi poligon peta) */}
+            {selectedFeatureId && (() => {
+              const activeFeat = mapBlokFeatures.find((f) => f.featureId === selectedFeatureId);
+              if (!activeFeat) return null;
+              const kodeKebunMap: Record<number, string> = {};
+              for (const k of kebunList) {
+                kodeKebunMap[Number(k.id)] = k.kode_kebun;
+              }
+              return (
+                <BlockDetailPopup
+                  selectedBlokFeature={activeFeat}
+                  activeDiagnosis={activeFeat.diagnosis || null}
+                  kodeKebunMap={kodeKebunMap}
+                  onClose={() => {
+                    setSelectedFeatureId(null);
+                    setSelectedMasterBlokId(null);
+                  }}
+                  onFeatureUpdated={() => {
+                    setDataRevision((prev) => prev + 1);
+                    refreshStatsAndLayers();
+                  }}
+                  onFeatureDeleted={canDelete ? handleFeatureDeleted : undefined}
+                  isAdmin={user?.peran === 'admin'}
+                  canEdit={canEdit}
+                  canDelete={canDelete}
+                />
+              );
+            })()}
           </div>
         </div>
 
@@ -1205,7 +1291,7 @@ export function MonitoringDashboard({
       {/* Mobile & Tablet Bottom Navigation Bar (< lg) */}
       <nav
         aria-label="Navigasi Mobile GIS"
-        className="lg:hidden shrink-0 bg-white border-t border-slate-200 grid grid-cols-3 pb-[env(safe-area-inset-bottom)] z-1160"
+        className="lg:hidden shrink-0 nusa-dark-glass-panel border-t border-slate-400/20 grid grid-cols-3 pb-[env(safe-area-inset-bottom)] z-1160"
       >
         <button
           type="button"

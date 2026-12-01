@@ -8,6 +8,7 @@ import {
   type CommodityProfile,
 } from '@/lib/gis/attributeExtractor';
 import { isFeatureMatchingAfdeling } from './MonitoringMap';
+import { BoundaryMiniMap } from './BoundaryMiniMap';
 
 type InsightTab = 'luas' | 'afdeling' | 'status' | 'varietas';
 
@@ -46,6 +47,7 @@ interface ShapefileInsightPanelProps {
   selectedAfdelingId?: number | null;
   afdelingList?: { id: number; nama_afdeling: string; kode_afdeling: string }[];
   dataRevision?: number;
+  onOpenMonitoring?: () => void;
 }
 
 const STATUS_COLORS = ['#10b981', '#10B981', '#F59E0B', '#A78BFA', '#F472B6', '#38BDF8'];
@@ -114,11 +116,13 @@ export function ShapefileInsightPanel({
   selectedAfdelingId = null,
   afdelingList = [],
   dataRevision,
+  onOpenMonitoring,
 }: ShapefileInsightPanelProps) {
   const [tab, setTab] = useState<InsightTab>('luas');
   const [records, setRecords] = useState<BlokRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [hoverId, setHoverId] = useState<number | null>(null);
+  const [activeSliceKey, setActiveSliceKey] = useState<string | null>(null);
 
   const targetLayers = useMemo(() => {
     if (selectedLayerId) {
@@ -324,103 +328,80 @@ export function ShapefileInsightPanel({
   const renderSingleBoundaryView = () => {
     const r = records[0];
     const efektifHa = Number((r.luasUkur * r.commodity.effectivePlantableRatio).toFixed(2));
-    const luasM2 = Math.round(r.luasUkur * 10000);
     const kelilingM = Math.round(r.kelilingKm * 1000);
 
     return (
-      <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 p-3 min-h-0 overflow-y-auto">
-        {/* Kiri: Profil Konsesi Batas Luar */}
-        <div className="md:col-span-5 bg-bg-surface border border-(--map-chrome-border) rounded-xl p-3.5 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="text-xs font-semibold text-(--map-text)">
-                Batas konsesi kebun
-              </span>
-              <button
-                type="button"
-                onClick={() => selectBlok(r)}
-                className="text-[10px] text-emerald-600 hover:underline font-semibold cursor-pointer"
-              >
-                Zoom ke batas
-              </button>
-            </div>
-            <h4 className="text-base font-black text-slate-900 leading-tight">{r.name}</h4>
-            <p className="text-[10.5px] text-[#94A3B8] mt-1 leading-relaxed">
-              Layer ini berisi poligon batas terluar konsesi kebun (bukan petakan blok). Sistem mengekstrak luas total, panjang perimeter, potensi areal efektif tanam, serta estimasi produksi tahunan.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 pt-2.5 mt-2 border-t border-[#00B4D8]/30">
-            <div>
-              <div className="text-[9.5px] text-[#7DD3FC]">Luas Konsesi</div>
-              <div className="text-sm sm:text-base font-black text-slate-900 font-mono tabular-nums">
-                {fmt(r.luasUkur)} Ha
-              </div>
-              <div className="text-[9px] text-[#94A3B8] font-mono truncate">
-                {luasM2.toLocaleString('id-ID')} m²
-              </div>
-            </div>
-            <div>
-              <div className="text-[9.5px] text-[#7DD3FC]">Keliling Batas</div>
-              <div className="text-sm sm:text-base font-black text-emerald-600 font-mono tabular-nums">
-                {fmt(r.kelilingKm)} km
-              </div>
-              <div className="text-[9px] text-[#94A3B8] font-mono truncate">
-                {kelilingM.toLocaleString('id-ID')} m
-              </div>
-            </div>
-            <div>
-              <div className="text-[9.5px] text-[#7DD3FC]">Areal Efektif</div>
-              <div className="text-sm sm:text-base font-black text-status-success font-mono tabular-nums">
-                {fmt(efektifHa)} Ha
-              </div>
-              <div className="text-[9px] text-[#6EE7B7] truncate">~85% Potensi</div>
-            </div>
-          </div>
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 p-3.5 min-h-0 overflow-y-auto">
+        {/* Kiri: Mini-Peta Satelit Interaktif menampilkan poligon batas kebun */}
+        <div className="lg:col-span-6 min-h-[260px] flex flex-col">
+          <BoundaryMiniMap
+            layerId={r.layerId}
+            label={r.name}
+            onOpenMonitoring={onOpenMonitoring}
+          />
         </div>
 
-        {/* Kanan: Estimasi Produksi & Audit Spasial */}
-        <div className="md:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-2.5 content-start">
-          <StatCard
-            label="Komoditas Wilayah"
-            value={r.commodity.shortLabel}
-            note={r.commodity.label}
-            accent
-          />
-          <StatCard
-            label={`Est. ${r.commodity.yieldUnit}`}
-            value={`${fmt(r.estimasiPanenTon, 1)} Ton`}
-            note={`Basis ${fmt(efektifHa)} Ha × ${r.commodity.yieldPerHa} Ton/Ha`}
-            emerald
-          />
-          {r.estimasiOlahanTon !== null && r.commodity.processedUnit ? (
+        {/* Kanan: Ringkasan Konsesi & Estimasi Produksi (Padat & Informatif) */}
+        <div className="lg:col-span-6 flex flex-col gap-2.5 justify-between">
+          <div className="p-3.5 rounded-xl bg-[#12192B] border border-[#1E2942]">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#00D2FF]">
+                Batas Konsesi Kebun
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                {r.commodity.shortLabel}
+              </span>
+            </div>
+            <h4 className="text-base font-extrabold text-white leading-snug">{r.name}</h4>
+
+            <div className="grid grid-cols-3 gap-2.5 pt-3 mt-3 border-t border-[#1E2942]">
+              <div>
+                <div className="text-xs text-slate-300">Luas Konsesi</div>
+                <div className="text-lg font-black text-white tabular-nums mt-0.5">
+                  {fmt(r.luasUkur)} Ha
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-300">Keliling Batas</div>
+                <div className="text-lg font-black text-[#00D2FF] tabular-nums mt-0.5">
+                  {fmt(r.kelilingKm)} km
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-300">Areal Efektif</div>
+                <div className="text-lg font-black text-emerald-400 tabular-nums mt-0.5">
+                  {fmt(efektifHa)} Ha
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             <StatCard
-              label={r.commodity.processedLabel || 'Proyeksi Olahan'}
-              value={`${fmt(r.estimasiOlahanTon, 2)} Ton`}
-              note={r.commodity.processedUnit}
+              label={`Est. ${r.commodity.yieldUnit}`}
+              value={`${fmt(r.estimasiPanenTon, 1)} Ton`}
+              note={`${r.commodity.yieldPerHa} Ton/Ha`}
+              emerald
             />
-          ) : (
+            {r.estimasiOlahanTon !== null && r.commodity.processedUnit ? (
+              <StatCard
+                label={r.commodity.processedLabel || 'Proyeksi Olahan'}
+                value={`${fmt(r.estimasiOlahanTon, 2)} Ton`}
+                note={r.commodity.processedUnit}
+              />
+            ) : (
+              <StatCard
+                label="Non-Tanam (15%)"
+                value={`${fmt(r.luasUkur - efektifHa)} Ha`}
+                note="Jalan & buffer"
+              />
+            )}
             <StatCard
-              label="Sumber Luas"
-              value={r.luasUkurSource}
-              note="Terverifikasi PostGIS"
+              label="Rasio Keliling"
+              value={r.luasUkur > 0 ? `${fmt(kelilingM / r.luasUkur, 0)} m/Ha` : '-'}
+              note="PostGIS"
             />
-          )}
-          <StatCard
-            label="Areal Non-Tanam (15%)"
-            value={`${fmt(r.luasUkur - efektifHa)} Ha`}
-            note="Jalan, saluran & buffer"
-          />
-          <StatCard
-            label="Rasio Keliling / Luas"
-            value={r.luasUkur > 0 ? `${fmt(kelilingM / r.luasUkur, 0)} m/Ha` : '-'}
-            note="Indikator kekompakan batas"
-          />
-          <StatCard
-            label="Standar Agronomi"
-            value={`${r.commodity.yieldPerHa} T/Ha`}
-            note={r.commodity.standardSource}
-          />
+          </div>
         </div>
       </div>
     );
@@ -453,9 +434,9 @@ export function ShapefileInsightPanel({
 
       return (
         <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 p-3 min-h-0 overflow-y-auto md:overflow-hidden">
-          <div className="md:col-span-8 bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-col min-h-47.5 md:min-h-0">
+          <div className="md:col-span-8 bg-[#12192B] border border-[#1E2942] rounded-xl p-2.5 flex flex-col min-h-47.5 md:min-h-0">
             <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] px-1 mb-1">
-              <span className="font-bold text-slate-900">
+              <span className="font-bold text-white">
                 Luas per Blok ({records.length} poligon)
               </span>
               <div className="flex items-center gap-3 text-[10px]">
@@ -493,7 +474,7 @@ export function ShapefileInsightPanel({
                         x={mL - 6}
                         y={y + 3}
                         textAnchor="end"
-                        fill="#64748b"
+                        fill="#94a3b8"
                         fontSize="9"
                         fontFamily="ui-monospace, monospace"
                       >
@@ -563,7 +544,7 @@ export function ShapefileInsightPanel({
                         x={cx}
                         y={zeroY + 12}
                         textAnchor="middle"
-                        fill={isSel ? '#10b981' : '#64748b'}
+                        fill={isSel ? '#10b981' : '#94a3b8'}
                         fontSize={denseMode ? '7' : '8.5'}
                         fontWeight={isSel ? 700 : 400}
                       >
@@ -578,14 +559,14 @@ export function ShapefileInsightPanel({
                   const r = records.find((x) => x.id === hoverId);
                   if (!r) return null;
                   return (
-                    <div className="absolute top-0 right-1 bg-white border border-emerald-300 rounded-md px-2.5 py-1.5 text-[10px] space-y-0.5 pointer-events-none shadow-xl z-10">
-                      <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                    <div className="absolute top-0 right-1 bg-[#0D1322] border border-emerald-500/40 rounded-md px-2.5 py-1.5 text-[10px] space-y-0.5 pointer-events-none shadow-xl z-10">
+                      <div className="font-bold text-white flex items-center gap-1.5">
                         <span>{r.name}</span>
                         <span className="text-[9px] text-slate-500 font-normal">
                           · {r.afdelingGroup}
                         </span>
                       </div>
-                      <div className="text-emerald-600 tabular-nums">
+                      <div className="text-emerald-400 tabular-nums">
                         Luas ukur: {fmt(r.luasUkur)} Ha
                       </div>
                       {r.luasBaku !== null && (
@@ -652,171 +633,140 @@ export function ShapefileInsightPanel({
     }
 
     if (tab === 'afdeling') {
-      const maxAfdLuas = Math.max(...summary.afdelingGroups.map((g) => g.luasUkur), 1);
+      const slices = summary.afdelingGroups.map((g) => ({
+        key: g.name,
+        label: g.name,
+        value: g.luasUkur,
+        extra: `Est. ${fmt(g.panen, 0)} Ton`,
+        count: g.items.length,
+        color: g.color,
+      }));
       return (
         <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 p-3 min-h-0 overflow-y-auto md:overflow-hidden">
-          <div className="md:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col gap-2.5 md:overflow-y-auto">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-bold text-slate-900">
-                Rekap Luas &amp; Produksi per Afdeling
-              </span>
-              <span className="text-[9.5px] font-mono text-emerald-600">
+          <div className="md:col-span-5 bg-[#12192B] border border-[#1E2942] rounded-xl p-3.5 flex flex-col gap-3 md:overflow-y-auto">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-white">Proporsi Luas per Afdeling</span>
+              <span className="text-xs font-semibold text-emerald-400">
                 {summary.afdelingGroups.length} Klaster
               </span>
             </div>
-            <div className="space-y-2.5">
-              {summary.afdelingGroups.map((g) => {
-                const pct = summary.totalUkur > 0 ? (g.luasUkur / summary.totalUkur) * 100 : 0;
-                const barPct = (g.luasUkur / maxAfdLuas) * 100;
-                return (
-                  <div key={g.name} className="space-y-1">
-                    <div className="flex items-center justify-between text-[10.5px]">
-                      <span className="flex items-center gap-1.5 font-semibold text-slate-900">
-                        <span
-                          className="w-2.5 h-2.5 rounded-sm shrink-0"
-                          style={{ background: g.color }}
-                        />
-                        <span>{g.name}</span>
-                        <span className="text-[9.5px] text-[#64748B] font-normal">
-                          ({g.items.length} blok)
-                        </span>
-                      </span>
-                      <span className="font-mono tabular-nums text-[10px]">
-                        <span className="font-bold text-slate-900">{fmt(g.luasUkur)} Ha</span>
-                        <span className="text-slate-500"> · {fmt(pct, 1)}%</span>
-                        <span className="text-status-success"> · {fmt(g.panen, 0)} T</span>
-                      </span>
-                    </div>
-                    <div className="h-2 bg-white rounded-full overflow-hidden border border-slate-200">
-                      <div
-                        className="h-full rounded-full transition-all"
-                        style={{ width: `${barPct}%`, background: g.color }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <InteractiveDonutChart
+              slices={slices}
+              total={summary.totalUkur}
+              unit="Ha"
+              activeKey={activeSliceKey}
+              onSelectKey={(k) => setActiveSliceKey((prev) => (prev === k ? null : k))}
+            />
           </div>
 
           <div
             className={`md:col-span-7 grid grid-cols-1 ${
               summary.afdelingGroups.length > 1 ? 'sm:grid-cols-2' : ''
-            } gap-2 md:overflow-y-auto content-start`}
+            } gap-2.5 md:overflow-y-auto content-start`}
           >
-            {summary.afdelingGroups.map((g) => (
-              <div
-                key={g.name}
-                className="bg-slate-50 border border-slate-200 rounded-xl p-2.5"
-                style={{ borderTopColor: g.color, borderTopWidth: 2 }}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[11px] font-bold text-slate-900 truncate">{g.name}</span>
-                  <span className="text-[9.5px] font-mono text-status-success tabular-nums">
-                    Est. {fmt(g.panen, 1)} T
-                  </span>
+            {summary.afdelingGroups
+              .filter((g) => !activeSliceKey || g.name === activeSliceKey)
+              .map((g) => (
+                <div
+                  key={g.name}
+                  className="bg-[#12192B] border border-[#1E2942] rounded-xl p-3 transition-all"
+                  style={{ borderTopColor: g.color, borderTopWidth: 3 }}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-white truncate">{g.name}</span>
+                    <span className="text-xs font-bold text-emerald-400 tabular-nums">
+                      {fmt(g.luasUkur)} Ha · {fmt(g.panen, 1)} T
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {g.items.map((r) => (
+                      <button
+                        key={`${r.layerId}-${r.id}`}
+                        type="button"
+                        onClick={() => selectBlok(r)}
+                        className={`px-2 py-1 rounded-lg text-xs border transition-colors cursor-pointer tabular-nums ${
+                          r.id === selectedFeatureId
+                            ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 font-bold'
+                            : 'bg-[#0D1322] border-[#1E2942] text-slate-300 hover:text-white hover:border-[#00D2FF]/50'
+                        }`}
+                        title={`${r.name} · ${fmt(r.luasUkur)} Ha. Klik untuk sorot.`}
+                      >
+                        {r.shortName} · {fmt(r.luasUkur)} Ha
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-1">
-                  {g.items.map((r) => (
-                    <button
-                      key={`${r.layerId}-${r.id}`}
-                      type="button"
-                      onClick={() => selectBlok(r)}
-                      className={`px-1.5 py-0.5 rounded text-[10px] border transition-colors cursor-pointer tabular-nums ${
-                        r.id === selectedFeatureId
-                          ? 'bg-emerald-50 border-emerald-300 text-emerald-600'
-                          : 'bg-white border-slate-200 text-slate-500 hover:text-slate-900 hover:border-[#2C3B59]'
-                      }`}
-                      title={`${r.name} · ${fmt(r.luasUkur)} Ha. Klik untuk zoom.`}
-                    >
-                      {r.shortName} · {fmt(r.luasUkur)} Ha
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
+              ))}
           </div>
         </div>
       );
     }
 
     if (tab === 'status') {
+      const slices = summary.statusGroups.map((g) => ({
+        key: g.status,
+        label: g.status,
+        value: g.luas,
+        extra: `${g.items.length} blok`,
+        count: g.items.length,
+        color: g.color,
+      }));
       return (
         <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 p-3 min-h-0 overflow-y-auto md:overflow-hidden">
-          <div className="md:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col gap-3 md:overflow-y-auto">
-            <span className="text-[11px] font-bold text-slate-900">
-              Komposisi Luas per Status Areal
-            </span>
-            <div className="h-5 w-full rounded-md overflow-hidden flex border border-slate-200">
-              {summary.statusGroups.map((g) => (
-                <div
-                  key={g.status}
-                  style={{
-                    width: `${(g.luas / (summary.totalUkur || 1)) * 100}%`,
-                    background: g.color,
-                  }}
-                  title={`${g.status}: ${fmt(g.luas)} Ha`}
-                />
-              ))}
+          <div className="md:col-span-5 bg-[#12192B] border border-[#1E2942] rounded-xl p-3.5 flex flex-col gap-3 md:overflow-y-auto">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-white">Proporsi Status Pengelolaan Areal</span>
+              <span className="text-xs text-slate-400">{summary.statusGroups.length} Status</span>
             </div>
-            <div className="space-y-2">
-              {summary.statusGroups.map((g) => {
-                const pct = (g.luas / (summary.totalUkur || 1)) * 100;
-                return (
-                  <div key={g.status} className="flex items-center justify-between text-[11px]">
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-2.5 h-2.5 rounded-sm shrink-0"
-                        style={{ background: g.color }}
-                      />
-                      <span className="text-slate-900 font-semibold truncate">{g.status}</span>
-                    </span>
-                    <span className="font-mono tabular-nums text-slate-500 shrink-0">
-                      <span className="text-slate-900 font-bold">{fmt(g.luas)} Ha</span> ·{' '}
-                      {fmt(pct, 1)}% · {g.items.length} blok
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+            <InteractiveDonutChart
+              slices={slices}
+              total={summary.totalUkur}
+              unit="Ha"
+              activeKey={activeSliceKey}
+              onSelectKey={(k) => setActiveSliceKey((prev) => (prev === k ? null : k))}
+            />
           </div>
 
           <div
             className={`md:col-span-7 grid grid-cols-1 ${
               summary.statusGroups.length > 1 ? 'sm:grid-cols-2' : ''
-            } gap-2 md:overflow-y-auto content-start`}
+            } gap-2.5 md:overflow-y-auto content-start`}
           >
-            {summary.statusGroups.map((g) => (
-              <div
-                key={g.status}
-                className="bg-slate-50 border border-slate-200 rounded-xl p-2.5"
-                style={{ borderTopColor: g.color, borderTopWidth: 2 }}
-              >
+            {summary.statusGroups
+              .filter((g) => !activeSliceKey || g.status === activeSliceKey)
+              .map((g) => (
                 <div
-                  className="text-[11px] font-bold text-slate-900 mb-1.5 truncate"
-                  title={g.status}
+                  key={g.status}
+                  className="bg-[#12192B] border border-[#1E2942] rounded-xl p-3 transition-all"
+                  style={{ borderTopColor: g.color, borderTopWidth: 3 }}
                 >
-                  {g.status}
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-white truncate" title={g.status}>
+                      {g.status}
+                    </span>
+                    <span className="text-xs font-bold text-sky-300 tabular-nums">
+                      {fmt(g.luas)} Ha
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {g.items.map((r) => (
+                      <button
+                        key={`${r.layerId}-${r.id}`}
+                        type="button"
+                        onClick={() => selectBlok(r)}
+                        className={`px-2 py-1 rounded-lg text-xs border transition-colors cursor-pointer tabular-nums ${
+                          r.id === selectedFeatureId
+                            ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300 font-bold'
+                            : 'bg-[#0D1322] border-[#1E2942] text-slate-300 hover:text-white hover:border-[#00D2FF]/50'
+                        }`}
+                        title={`${r.name}. Klik untuk sorot.`}
+                      >
+                        {r.shortName} · {fmt(r.luasUkur)} Ha
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-1">
-                  {g.items.map((r) => (
-                    <button
-                      key={`${r.layerId}-${r.id}`}
-                      type="button"
-                      onClick={() => selectBlok(r)}
-                      className={`px-1.5 py-0.5 rounded text-[10px] border transition-colors cursor-pointer tabular-nums ${
-                        r.id === selectedFeatureId
-                          ? 'bg-emerald-50 border-emerald-300 text-emerald-600'
-                          : 'bg-white border-slate-200 text-slate-500 hover:text-slate-900 hover:border-[#2C3B59]'
-                      }`}
-                      title={`${r.name}. Klik untuk zoom.`}
-                    >
-                      {r.shortName} · {fmt(r.luasUkur)} Ha
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
+              ))}
           </div>
         </div>
       );
@@ -830,7 +780,7 @@ export function ShapefileInsightPanel({
             <div className="text-[10px] text-[#6EE7B7] font-semibold">
               Proyeksi Total Produksi ({summary.primaryCommodity?.shortLabel || 'Kebun'})
             </div>
-            <div className="text-lg font-black text-slate-900 font-mono tabular-nums mt-0.5">
+            <div className="text-lg font-black text-white font-mono tabular-nums mt-0.5">
               {fmt(summary.totalPanen, 1)}{' '}
               <span className="text-[10px] font-semibold text-[#6EE7B7]">
                 {summary.primaryCommodity?.yieldUnit}
@@ -839,7 +789,7 @@ export function ShapefileInsightPanel({
             {summary.hasOlahan && summary.primaryCommodity?.processedUnit && (
               <div className="text-[10px] text-[#7DD3FC] font-mono tabular-nums mt-0.5">
                 {summary.primaryCommodity.processedLabel}:{' '}
-                <strong className="text-emerald-600">
+                <strong className="text-emerald-400">
                   {fmt(summary.totalOlahan, 2)} {summary.primaryCommodity.processedUnit}
                 </strong>
               </div>
@@ -847,15 +797,15 @@ export function ShapefileInsightPanel({
             {summary.planted.length > 0 && (
               <div className="mt-1.5 pt-1.5 border-t border-status-success/20 space-y-0.5">
                 {summary.planted.slice(0, 3).map((r) => (
-                  <div key={r.id} className="text-[10px] text-slate-900">
-                    {r.name}: <span className="text-emerald-600 font-bold">{r.varietas || '-'}</span>
+                  <div key={r.id} className="text-[10px] text-white">
+                    {r.name}: <span className="text-emerald-400 font-bold">{r.varietas || '-'}</span>
                     {r.mt && <> · MT {formatMasaTanam(r.mt)}</>}
                   </div>
                 ))}
               </div>
             )}
           </div>
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+          <div className="bg-[#12192B] border border-[#1E2942] rounded-xl p-2.5 space-y-1.5">
             <div className="text-[10px] font-bold text-slate-500">Kelengkapan Ekstraksi Atribut</div>
             {summary.fields.map((f) => {
               const pct = records.length ? (f.filled / records.length) * 100 : 0;
@@ -863,11 +813,11 @@ export function ShapefileInsightPanel({
                 <div key={f.label} className="text-[10px]">
                   <div className="flex justify-between text-slate-500">
                     <span>{f.label}</span>
-                    <span className="tabular-nums text-slate-900">
+                    <span className="tabular-nums text-white">
                       {f.filled}/{records.length}
                     </span>
                   </div>
-                  <div className="h-1 bg-white rounded mt-0.5">
+                  <div className="h-1 bg-[#0D1322] rounded mt-0.5">
                     <div
                       className="h-1 rounded"
                       style={{
@@ -882,9 +832,9 @@ export function ShapefileInsightPanel({
           </div>
         </div>
 
-        <div className="md:col-span-8 bg-slate-50 border border-slate-200 rounded-xl overflow-x-auto md:overflow-auto min-h-40 md:min-h-0">
+        <div className="md:col-span-8 bg-[#12192B] border border-[#1E2942] rounded-xl overflow-x-auto md:overflow-auto min-h-40 md:min-h-0">
           <table className="w-full text-[10.5px]">
-            <thead className="sticky top-0 bg-white text-slate-500">
+            <thead className="sticky top-0 bg-[#0D1322] text-slate-500">
               <tr>
                 {[
                   'Blok',
@@ -896,7 +846,7 @@ export function ShapefileInsightPanel({
                 ].map((h) => (
                   <th
                     key={h}
-                    className="text-left font-semibold px-2.5 py-1.5 border-b border-slate-200 whitespace-nowrap"
+                    className="text-left font-semibold px-2.5 py-1.5 border-b border-[#1E2942] whitespace-nowrap"
                   >
                     {h}
                   </th>
@@ -908,11 +858,11 @@ export function ShapefileInsightPanel({
                 <tr
                   key={`${r.layerId}-${r.id}`}
                   onClick={() => selectBlok(r)}
-                  className={`cursor-pointer border-b border-slate-200/50 ${
-                    r.id === selectedFeatureId ? 'bg-emerald-50' : 'hover:bg-slate-100'
+                  className={`cursor-pointer border-b border-[#1E2942] ${
+                    r.id === selectedFeatureId ? 'bg-emerald-500/15' : 'hover:bg-[#19233A]'
                   }`}
                 >
-                  <td className="px-2.5 py-1 text-slate-900 font-semibold whitespace-nowrap">
+                  <td className="px-2.5 py-1 text-white font-semibold whitespace-nowrap">
                     {r.name}
                   </td>
                   <td className="px-2.5 py-1 whitespace-nowrap">
@@ -929,7 +879,7 @@ export function ShapefileInsightPanel({
                   </td>
                   <td className="px-2.5 py-1 whitespace-nowrap">
                     {r.varietas ? (
-                      <span className="text-emerald-600 font-bold">
+                      <span className="text-emerald-400 font-bold">
                         {r.varietas}
                         {r.mt ? ` · MT ${r.mt}` : ''}
                       </span>
@@ -937,7 +887,7 @@ export function ShapefileInsightPanel({
                       <span className="text-slate-500">{r.tanaman}</span>
                     )}
                   </td>
-                  <td className="px-2.5 py-1 tabular-nums font-mono text-slate-900 whitespace-nowrap">
+                  <td className="px-2.5 py-1 tabular-nums font-mono text-white whitespace-nowrap">
                     {fmt(r.luasUkur)} Ha
                   </td>
                   <td className="px-2.5 py-1 tabular-nums font-mono whitespace-nowrap">
@@ -950,7 +900,7 @@ export function ShapefileInsightPanel({
                               r.auditStatus === 'sesuai'
                                 ? 'text-status-success'
                                 : r.auditStatus === 'lebih'
-                                ? 'text-emerald-600'
+                                ? 'text-emerald-400'
                                 : 'text-status-warning'
                             }`}
                           >
@@ -979,7 +929,7 @@ export function ShapefileInsightPanel({
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       {renderBody()}
       {!isSingleBoundary && (
-        <div className="min-h-10 lg:h-9 px-3 sm:px-4 py-1 lg:py-0 bg-white border-t border-slate-200 flex items-center justify-between shrink-0 overflow-x-auto">
+        <div className="min-h-10 lg:h-9 px-3 sm:px-4 py-1 lg:py-0 bg-[#0D1322] border-t border-[#1E2942] flex items-center justify-between shrink-0 overflow-x-auto">
           <div className="flex items-center gap-1.5">
             {tabs.map((t) => (
               <button
@@ -988,8 +938,8 @@ export function ShapefileInsightPanel({
                 onClick={() => setTab(t.id)}
                 className={`min-h-8 lg:min-h-0 px-3 py-1 rounded text-[11px] font-medium transition-all whitespace-nowrap cursor-pointer ${
                   tab === t.id
-                    ? 'bg-emerald-50 border border-emerald-300 text-emerald-600 font-bold'
-                    : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
+                    ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-bold'
+                    : 'text-slate-500 hover:text-white hover:bg-[#19233A]'
                 }`}
               >
                 {t.label}
@@ -1023,10 +973,10 @@ function StatCard({
     <div
       className={`rounded-xl p-2 border ${
         accent
-          ? 'bg-emerald-50 border-[#00B4D8]'
+          ? 'bg-emerald-500/15 border-[#00B4D8]'
           : emerald
           ? 'bg-[#0F241F] border-status-success/50'
-          : 'bg-slate-50 border-slate-200'
+          : 'bg-[#12192B] border-[#1E2942]'
       }`}
     >
       <div
@@ -1038,14 +988,142 @@ function StatCard({
       </div>
       <div
         className={`text-sm font-black tabular-nums leading-tight ${
-          emerald ? 'text-status-success' : 'text-slate-900'
+          emerald ? 'text-status-success' : 'text-white'
         }`}
       >
         {value}
       </div>
       {note && (
-        <div className="text-[9px] text-[#64748B] truncate" title={note}>
+        <div className="text-[11px] text-slate-400 truncate" title={note}>
           {note}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface DonutSlice {
+  key: string;
+  label: string;
+  value: number;
+  extra?: string;
+  count: number;
+  color: string;
+}
+
+/** Grafik Donut / Pie Interaktif bergaya ArcGIS: hover memunculkan detail, klik menyorot/memfilter data terkait */
+function InteractiveDonutChart({
+  slices,
+  total,
+  unit,
+  activeKey,
+  onSelectKey,
+}: {
+  slices: DonutSlice[];
+  total: number;
+  unit: string;
+  activeKey: string | null;
+  onSelectKey: (key: string) => void;
+}) {
+  const [hoverKey, setHoverKey] = useState<string | null>(null);
+  const focusedKey = hoverKey || activeKey;
+  const focusedSlice = slices.find((s) => s.key === focusedKey) || null;
+
+  const r = 52;
+  const circ = 2 * Math.PI * r;
+  let offsetAcc = 0;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-4">
+        <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
+          <svg viewBox="0 0 132 132" className="w-32 h-32 -rotate-90">
+            <circle cx="66" cy="66" r={r} fill="none" stroke="#1E2942" strokeWidth="18" />
+            {slices.map((s) => {
+              const frac = total > 0 ? s.value / total : 0;
+              const dash = frac * circ;
+              const currentOffset = offsetAcc;
+              offsetAcc += dash;
+              const isHighlighted = !focusedKey || focusedKey === s.key;
+              return (
+                <circle
+                  key={s.key}
+                  cx="66"
+                  cy="66"
+                  r={r}
+                  fill="none"
+                  stroke={s.color}
+                  strokeWidth={focusedKey === s.key ? 21 : 18}
+                  strokeDasharray={`${Math.max(dash - 1.5, 0)} ${circ}`}
+                  strokeDashoffset={-currentOffset}
+                  opacity={isHighlighted ? 1 : 0.35}
+                  className="transition-all duration-200 cursor-pointer"
+                  onMouseEnter={() => setHoverKey(s.key)}
+                  onMouseLeave={() => setHoverKey(null)}
+                  onClick={() => onSelectKey(s.key)}
+                />
+              );
+            })}
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2 pointer-events-none">
+            {focusedSlice ? (
+              <>
+                <span className="text-base font-black text-white tabular-nums leading-none">
+                  {total > 0 ? `${((focusedSlice.value / total) * 100).toFixed(1)}%` : '0%'}
+                </span>
+                <span className="text-[11px] font-semibold text-emerald-300 tabular-nums mt-0.5">
+                  {fmt(focusedSlice.value)} {unit}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-base font-black text-white tabular-nums leading-none">
+                  {fmt(total, 1)}
+                </span>
+                <span className="text-[11px] text-slate-400 mt-0.5">Total {unit}</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Legenda Interaktif */}
+        <div className="flex-1 min-w-0 space-y-1.5">
+          {slices.map((s) => {
+            const pct = total > 0 ? (s.value / total) * 100 : 0;
+            const isSelected = activeKey === s.key;
+            return (
+              <button
+                key={s.key}
+                type="button"
+                onMouseEnter={() => setHoverKey(s.key)}
+                onMouseLeave={() => setHoverKey(null)}
+                onClick={() => onSelectKey(s.key)}
+                className={`w-full text-left px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                  isSelected
+                    ? 'bg-emerald-500/15 border-emerald-400/50'
+                    : 'bg-[#0D1322] border-[#1E2942] hover:border-[#00D2FF]/50'
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: s.color }} />
+                  <span className="text-xs font-semibold text-white truncate">{s.label}</span>
+                </span>
+                <span className="text-xs font-bold text-slate-200 tabular-nums shrink-0">
+                  {fmt(pct, 1)}%
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {focusedSlice && (
+        <div className="px-3 py-2 rounded-lg bg-[#0D1322] border border-[#00D2FF]/35 flex items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-white truncate">{focusedSlice.label}</span>
+          <span className="text-emerald-300 font-semibold tabular-nums shrink-0">
+            {fmt(focusedSlice.value)} {unit} ({focusedSlice.count} blok)
+            {focusedSlice.extra ? ` · ${focusedSlice.extra}` : ''}
+          </span>
         </div>
       )}
     </div>

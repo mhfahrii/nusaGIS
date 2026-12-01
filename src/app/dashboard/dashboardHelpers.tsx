@@ -333,21 +333,21 @@ export function classifyAuditBadge(aktivitas: string): {
     return {
       label: 'Impor layer peta',
       category: 'upload',
-      className: 'bg-emerald-50 text-emerald-600 border-emerald-200',
+      className: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35',
     };
   }
   if (act.includes('hapus') || act.includes('delete') || act.includes('empty_trash')) {
     return {
       label: 'Penghapusan data',
       category: 'delete',
-      className: 'bg-rose-500/15 text-rose-700 border-rose-500/40',
+      className: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
     };
   }
   if (act.includes('restore') || act.includes('pulih')) {
     return {
       label: 'Pemulihan data',
       category: 'other',
-      className: 'bg-emerald-500/15 text-emerald-800 border-emerald-500/40',
+      className: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
     };
   }
   if (act.includes('akun') || act.includes('pengguna') || act.includes('admin')) {
@@ -361,7 +361,7 @@ export function classifyAuditBadge(aktivitas: string): {
     return {
       label: 'Data kebun dan layer',
       category: 'kebun',
-      className: 'bg-amber-500/15 text-amber-800 border-amber-500/40',
+      className: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
     };
   }
   if (act.includes('login') || act.includes('logout')) {
@@ -374,6 +374,6 @@ export function classifyAuditBadge(aktivitas: string): {
   return {
     label: aktivitas.replace(/_/g, ' '),
     category: 'other',
-    className: 'bg-slate-50 text-slate-500 border-slate-200',
+    className: 'bg-[#12192B] text-slate-500 border-[#1E2942]',
   };
 }

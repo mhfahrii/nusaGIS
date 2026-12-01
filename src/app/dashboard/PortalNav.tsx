@@ -37,30 +37,40 @@ interface PortalNavProps {
   canSeeDataPerusahaan?: boolean;
   canSeeMasterAktivitas?: boolean;
   canSeeHakSementara?: boolean;
+  collapsed?: boolean;
 }
 
 function SectionToggle({
   label,
   open,
   onToggle,
+  collapsed,
 }: {
   label: string;
   open: boolean;
   onToggle: () => void;
+  collapsed: boolean;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onToggle}
-      className="w-full flex items-center justify-between px-3 py-2 mt-2 text-xs font-medium text-slate-500 hover:text-slate-300 cursor-pointer rounded-lg hover:bg-white/5"
-    >
-      <span>{label}</span>
-      <IconChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
-    </button>
+    <div className="pt-2 pb-1">
+      <div className="mx-2 h-px bg-white/10" aria-hidden="true" />
+      <button
+        type="button"
+        onClick={onToggle}
+        className={`w-full flex items-center justify-between px-2.5 py-1.5 mt-1 text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-white cursor-pointer rounded-lg hover:bg-white/5 transition-all duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] overflow-hidden whitespace-nowrap ${
+          collapsed ? 'max-h-0 opacity-0 pointer-events-none mt-0 py-0' : 'max-h-8 opacity-100'
+        }`}
+      >
+        <span className="truncate">{label}</span>
+        <IconChevronDown
+          className={`w-3.5 h-3.5 transition-transform duration-200 shrink-0 ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+    </div>
   );
 }
 
-/** Navigasi mengikuti mockup: menu utama datar, data & admin dilipat. */
+/** Navigasi portal internal NusaGIS dengan transisi halus (smooth motion) */
 export function PortalNav({
   activeMenu,
   setActiveMenu,
@@ -78,6 +88,7 @@ export function PortalNav({
   canSeeDataPerusahaan = true,
   canSeeMasterAktivitas = true,
   canSeeHakSementara = true,
+  collapsed = false,
 }: PortalNavProps) {
   const showAdminSection = canManage || canAccessBackup;
   const showDataSection =
@@ -89,13 +100,14 @@ export function PortalNav({
   };
 
   return (
-    <nav className="p-2 space-y-0.5 overflow-y-auto" aria-label="Menu utama">
+    <nav className="p-2 space-y-0.5 overflow-y-auto overflow-x-hidden" aria-label="Menu utama">
       {canSeeHasilAnalisa && (
         <SimpleNavButton
           active={activeMenu === 'hasil_analisa'}
           onClick={() => handleSelect('hasil_analisa')}
           icon={<IconChartBar className="w-4 h-4" />}
           label="Dashboard"
+          collapsed={collapsed}
         />
       )}
       <SimpleNavButton
@@ -103,6 +115,7 @@ export function PortalNav({
         onClick={() => handleSelect('peta_monitoring')}
         icon={<IconGlobeMap className="w-4 h-4" />}
         label="Monitoring"
+        collapsed={collapsed}
       />
       {canSeeDataMakro && (
         <SimpleNavButton
@@ -110,6 +123,7 @@ export function PortalNav({
           onClick={() => handleSelect('data_makro')}
           icon={<IconSettings className="w-4 h-4" />}
           label="Cuaca dan tanah"
+          collapsed={collapsed}
         />
       )}
       <SimpleNavButton
@@ -117,6 +131,7 @@ export function PortalNav({
         onClick={() => handleSelect('catatan_harian')}
         icon={<IconPencil className="w-4 h-4" />}
         label="Catatan lapangan"
+        collapsed={collapsed}
       />
 
       {showDataSection && (
@@ -125,9 +140,10 @@ export function PortalNav({
             label="Pengelolaan data"
             open={dataMenuOpen}
             onToggle={() => setDataMenuOpen(!dataMenuOpen)}
+            collapsed={collapsed}
           />
 
-          {dataMenuOpen && (
+          {(collapsed || dataMenuOpen) && (
             <div className="space-y-0.5 pb-1">
               {canSeeDataKebun && (
                 <SimpleNavButton
@@ -135,6 +151,7 @@ export function PortalNav({
                   onClick={() => handleSelect('data_kebun')}
                   icon={<IconLayers className="w-4 h-4" />}
                   label="Data kebun"
+                  collapsed={collapsed}
                 />
               )}
               {canSeeDataPerusahaan && (
@@ -143,6 +160,7 @@ export function PortalNav({
                   onClick={() => handleSelect('data_perusahaan')}
                   icon={<IconBuilding className="w-4 h-4" />}
                   label="Daftar perusahaan"
+                  collapsed={collapsed}
                 />
               )}
               {canSeeMasterAktivitas && (
@@ -151,6 +169,7 @@ export function PortalNav({
                   onClick={() => handleSelect('master_aktivitas')}
                   icon={<IconDatabase className="w-4 h-4" />}
                   label="Jenis pekerjaan"
+                  collapsed={collapsed}
                 />
               )}
               {canSeeHakSementara && (
@@ -159,6 +178,7 @@ export function PortalNav({
                   onClick={() => handleSelect('hak_sementara')}
                   icon={<IconShieldKey className="w-4 h-4" />}
                   label="Izin sementara"
+                  collapsed={collapsed}
                   trailing={
                     pendingHakCount > 0 ? (
                       <span className="min-w-5 h-5 px-1 rounded-full bg-amber-500 text-bg-ground text-[10px] font-bold flex items-center justify-center">
@@ -179,8 +199,10 @@ export function PortalNav({
             label="Administrasi"
             open={adminNavOpen}
             onToggle={() => setAdminNavOpen(!adminNavOpen)}
+            collapsed={collapsed}
           />
-          {adminNavOpen && (
+
+          {(collapsed || adminNavOpen) && (
             <div className="space-y-0.5 pb-1">
               {canManage && (
                 <>
@@ -189,18 +211,21 @@ export function PortalNav({
                     onClick={() => handleSelect('manajemen_pengguna')}
                     icon={<IconUsers className="w-4 h-4" />}
                     label="Kelola pengguna"
+                    collapsed={collapsed}
                   />
                   <SimpleNavButton
                     active={activeMenu === 'create_account'}
                     onClick={() => handleSelect('create_account')}
                     icon={<IconUserPlus className="w-4 h-4" />}
                     label="Akun baru"
+                    collapsed={collapsed}
                   />
                   <SimpleNavButton
                     active={activeMenu === 'log_audit'}
                     onClick={() => handleSelect('log_audit')}
                     icon={<IconHistory className="w-4 h-4" />}
                     label="Riwayat aktivitas"
+                    collapsed={collapsed}
                   />
                 </>
               )}
@@ -210,6 +235,7 @@ export function PortalNav({
                   onClick={() => handleSelect('backup_riwayat')}
                   icon={<IconSettings className="w-4 h-4" />}
                   label="Cadangan data"
+                  collapsed={collapsed}
                 />
               )}
             </div>
