@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { motion } from 'motion/react';
 import { IconChevronDown } from '@/components/gis/GisIcons';
 import { SimpleNavButton } from '@/components/portal/SimpleNavButton';
 import {
@@ -54,18 +55,25 @@ function SectionToggle({
   return (
     <div className="pt-2 pb-1">
       <div className="mx-2 h-px bg-white/10" aria-hidden="true" />
-      <button
+      <motion.button
         type="button"
         onClick={onToggle}
-        className={`w-full flex items-center justify-between px-2.5 py-1.5 mt-1 text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-white cursor-pointer rounded-lg hover:bg-white/5 transition-all duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] overflow-hidden whitespace-nowrap ${
-          collapsed ? 'max-h-0 opacity-0 pointer-events-none mt-0 py-0' : 'max-h-8 opacity-100'
+        initial={false}
+        animate={{
+          height: collapsed ? 0 : 32,
+          opacity: collapsed ? 0 : 1,
+          marginTop: collapsed ? 0 : 4,
+        }}
+        transition={{ type: 'spring', visualDuration: 0.9, bounce: 0.06 }}
+        className={`w-full flex items-center justify-between px-2.5 text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-white cursor-pointer rounded-lg hover:bg-white/5 overflow-hidden whitespace-nowrap ${
+          collapsed ? 'pointer-events-none' : ''
         }`}
       >
         <span className="truncate">{label}</span>
         <IconChevronDown
           className={`w-3.5 h-3.5 transition-transform duration-200 shrink-0 ${open ? 'rotate-180' : ''}`}
         />
-      </button>
+      </motion.button>
     </div>
   );
 }
@@ -100,7 +108,7 @@ export function PortalNav({
   };
 
   return (
-    <nav className="p-2 space-y-0.5 overflow-y-auto overflow-x-hidden" aria-label="Menu utama">
+    <nav className="p-1.5 space-y-0.5 overflow-y-auto overflow-x-hidden" aria-label="Menu utama">
       {canSeeHasilAnalisa && (
         <SimpleNavButton
           active={activeMenu === 'hasil_analisa'}

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { AnimatePresence } from 'motion/react';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
 import { hasPermission } from '@/types/auth';
@@ -1211,33 +1212,36 @@ export function MonitoringDashboard({
             />
 
             {/* Pop-up Detail Blok Floating di sisi kanan peta (tidak menghalangi poligon peta) */}
-            {selectedFeatureId && (() => {
-              const activeFeat = mapBlokFeatures.find((f) => f.featureId === selectedFeatureId);
-              if (!activeFeat) return null;
-              const kodeKebunMap: Record<number, string> = {};
-              for (const k of kebunList) {
-                kodeKebunMap[Number(k.id)] = k.kode_kebun;
-              }
-              return (
-                <BlockDetailPopup
-                  selectedBlokFeature={activeFeat}
-                  activeDiagnosis={activeFeat.diagnosis || null}
-                  kodeKebunMap={kodeKebunMap}
-                  onClose={() => {
-                    setSelectedFeatureId(null);
-                    setSelectedMasterBlokId(null);
-                  }}
-                  onFeatureUpdated={() => {
-                    setDataRevision((prev) => prev + 1);
-                    refreshStatsAndLayers();
-                  }}
-                  onFeatureDeleted={canDelete ? handleFeatureDeleted : undefined}
-                  isAdmin={user?.peran === 'admin'}
-                  canEdit={canEdit}
-                  canDelete={canDelete}
-                />
-              );
-            })()}
+            <AnimatePresence mode="wait">
+              {selectedFeatureId && (() => {
+                const activeFeat = mapBlokFeatures.find((f) => f.featureId === selectedFeatureId);
+                if (!activeFeat) return null;
+                const kodeKebunMap: Record<number, string> = {};
+                for (const k of kebunList) {
+                  kodeKebunMap[Number(k.id)] = k.kode_kebun;
+                }
+                return (
+                  <BlockDetailPopup
+                    key={activeFeat.featureId}
+                    selectedBlokFeature={activeFeat}
+                    activeDiagnosis={activeFeat.diagnosis || null}
+                    kodeKebunMap={kodeKebunMap}
+                    onClose={() => {
+                      setSelectedFeatureId(null);
+                      setSelectedMasterBlokId(null);
+                    }}
+                    onFeatureUpdated={() => {
+                      setDataRevision((prev) => prev + 1);
+                      refreshStatsAndLayers();
+                    }}
+                    onFeatureDeleted={canDelete ? handleFeatureDeleted : undefined}
+                    isAdmin={user?.peran === 'admin'}
+                    canEdit={canEdit}
+                    canDelete={canDelete}
+                  />
+                );
+              })()}
+            </AnimatePresence>
           </div>
         </div>
 

@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import type * as LType from 'leaflet';
+import { BmkgWeatherPopup, type ActiveBmkgWeatherCard } from './BmkgWeatherPopup';
 import {
   IconFullExtent,
   IconBasemap,
@@ -195,6 +197,9 @@ export function MonitoringMap({
   const wilayahAbortRef = useRef<AbortController | null>(null);
   const [isCompanyCardCollapsed, setIsCompanyCardCollapsed] = useState(false);
   const [isWeatherRadarOn, setIsWeatherRadarOn] = useState(true);
+  const [isRadarPanelOpen, setIsRadarPanelOpen] = useState(true);
+  const [radarOpacity, setRadarOpacity] = useState(0.58);
+  const [activeWeatherCard, setActiveWeatherCard] = useState<ActiveBmkgWeatherCard | null>(null);
   const [radarFrameTime, setRadarFrameTime] = useState<string | null>(null);
   const [loadingWeather, setLoadingWeather] = useState(false);
   const [inspectingWeatherPoint, setInspectingWeatherPoint] = useState(false);
@@ -1389,30 +1394,15 @@ export function MonitoringMap({
 
       if (!clickedRaster) {
         if (currentBasemapRef.current === 'bmkg_weather') {
-          const L = leafletRef.current;
-          if (!L) return;
           try {
             setInspectingWeatherPoint(true);
             const report = await fetchBmkgAgroWeather(e.latlng.lat, e.latlng.lng);
-            const popupEl = buildWeatherPopupElement(
-              'Inspeksi Cuaca Titik Koordinat',
-              `Lat ${e.latlng.lat.toFixed(4)}, Lng ${e.latlng.lng.toFixed(4)}`,
-              report
-            );
-            L.popup({
-              className: 'monitoring-leaflet-popup',
-              maxWidth: 370,
-              minWidth: 315,
-              closeButton: true,
-              autoPan: true,
-              autoPanPaddingTopLeft: L.point(24, 72),
-              autoPanPaddingBottomRight: L.point(24, 28),
-              keepInView: true,
-              offset: [0, -10],
-            })
-              .setLatLng(e.latlng)
-              .setContent(popupEl)
-              .openOn(map);
+            setActiveWeatherCard({
+              id: `pt-${e.latlng.lat.toFixed(4)}-${e.latlng.lng.toFixed(4)}-${Date.now()}`,
+              title: 'Inspeksi Cuaca Titik Koordinat',
+              subtitle: `Lat ${e.latlng.lat.toFixed(4)}, Lng ${e.latlng.lng.toFixed(4)}`,
+              report,
+            });
           } catch (wErr) {
             console.warn('Weather point inspection error:', wErr);
           } finally {
@@ -1682,7 +1672,7 @@ export function MonitoringMap({
 
       setRadarFrameTime(frameTime);
       const radarTile = L.tileLayer(tileUrl, {
-        opacity: 0.58,
+        opacity: radarOpacity,
         maxNativeZoom: 7,
         maxZoom: 21,
         zIndex: 250,
@@ -1702,6 +1692,20 @@ export function MonitoringMap({
       }
     };
   }, [currentBasemap, isWeatherRadarOn, mapReady]);
+
+  // Sinkronkan slider opasitas radar awan hujan secara instan tanpa reload tile
+  useEffect(() => {
+    if (weatherRadarTileRef.current) {
+      weatherRadarTileRef.current.setOpacity(radarOpacity);
+    }
+  }, [radarOpacity]);
+
+  // Tutup kartu cuaca mengambang saat keluar dari mode BMKG
+  useEffect(() => {
+    if (currentBasemap !== 'bmkg_weather') {
+      setActiveWeatherCard(null);
+    }
+  }, [currentBasemap]);
 
   useEffect(() => {
     const mapInstance = mapRef.current;
@@ -1808,26 +1812,12 @@ export function MonitoringMap({
               const marker = L.marker([centerLat, centerLng], { icon, zIndexOffset: 750 });
               marker.on('click', (ev: LType.LeafletMouseEvent) => {
                 L.DomEvent.stopPropagation(ev);
-                zoomToBounds([target.minX, target.minY, target.maxX, target.maxY]);
-                const popupEl = buildWeatherPopupElement(
-                  target.namaKebun,
-                  target.wilayah,
-                  report
-                );
-                L.popup({
-                  className: 'monitoring-leaflet-popup',
-                  maxWidth: 370,
-                  minWidth: 315,
-                  closeButton: true,
-                  autoPan: true,
-                  autoPanPaddingTopLeft: L.point(24, 72),
-                  autoPanPaddingBottomRight: L.point(24, 28),
-                  keepInView: true,
-                  offset: [0, -14],
-                })
-                  .setLatLng([centerLat, centerLng])
-                  .setContent(popupEl)
-                  .openOn(map);
+                setActiveWeatherCard({
+                  id: `${target.key}-${report.updatedAt}`,
+                  title: target.namaKebun,
+                  subtitle: target.wilayah,
+                  report,
+                });
               });
 
               marker.addTo(group);
@@ -3118,7 +3108,7 @@ export function MonitoringMap({
             title="Klik untuk menggambar Digitasi Blok Baru atau Melaporkan Kendala Lapangan di Peta"
           >
             <IconPencil className="w-3.5 h-3.5" />
-            <span>{isDrawingMode ? 'Mode Digitasi Aktif' : 'Digitasi & Lapor Kendala'}</span>
+            <span>{isDrawingMode ? 'Mode Digitasi Aktif' : 'Digitasi'}</span>
           </button>
 
           {canEdit && (
@@ -3159,7 +3149,7 @@ export function MonitoringMap({
                 symbologyMode === 'rkap' ? 'bg-status-success' : 'bg-text-secondary'
               }`}
             />
-            <span>{symbologyMode === 'rkap' ? 'Tema: Status & Luas' : 'Tema: Normal'}</span>
+            <span>Tema</span>
           </button>
 
           {/* Outline Mode Toggle: Fill+Outline vs Outline Saja */}
@@ -3178,7 +3168,7 @@ export function MonitoringMap({
                 isOutlineOnly ? 'border-sky-300 bg-transparent' : 'border-emerald-500/50 bg-emerald-500'
               }`}
             />
-            <span>{isOutlineOnly ? 'Outline Saja' : 'Fill + Outline'}</span>
+            <span>Outline</span>
           </button>
 
           {/* Labels Toggle */}
@@ -3200,10 +3190,11 @@ export function MonitoringMap({
             <button
               type="button"
               onClick={() => setIsBasemapMenuOpen((prev) => !prev)}
-              className="p-1.5 rounded-md hover:bg-(--map-chrome-elevated) text-(--map-text-muted) hover:text-emerald-400 transition-colors flex items-center gap-1 cursor-pointer"
+              className="px-2 py-1 rounded-md text-[10px] font-bold border border-(--map-chrome-border) bg-(--map-chrome-elevated) hover:border-emerald-500/40 text-(--map-text-muted) hover:text-emerald-400 transition-colors flex items-center gap-1.5 cursor-pointer"
               title="Pilih Peta Dasar (Basemap)"
             >
-              <IconBasemap className="w-4 h-4" />
+              <IconBasemap className="w-3.5 h-3.5 shrink-0" />
+              <span>Peta</span>
             </button>
 
             {isBasemapMenuOpen && (
@@ -3454,67 +3445,141 @@ export function MonitoringMap({
         </div>
       )}
 
-      {/* Panel Kontrol & Switch Radar Hujan saat Mode "Peta Cuaca & Suhu BMKG" Aktif */}
-      {currentBasemap === 'bmkg_weather' && !isDrawingMode && (
-        <div className="absolute bottom-9 right-14 sm:bottom-10 sm:right-14 z-995 w-[calc(100%-70px)] max-w-75 bg-(--map-chrome)/95 border border-emerald-500/50 rounded-xl shadow-2xl overflow-hidden text-xs">
-          <div className="px-3 py-2 bg-(--map-chrome-elevated) border-b border-(--map-chrome-border) flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-sm">⛅</span>
-              <div className="min-w-0">
-                <div className="font-extrabold text-(--map-text) text-[11px] truncate">
-                  Peta Cuaca &amp; Suhu BMKG
-                </div>
-                <div className="text-[9.5px] text-emerald-400 truncate">
-                  {kebunWeatherCount} Unit Kebun · Klik Peta Cek Cuaca
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleSelectBasemap('google_sat')}
-              className="px-2 py-0.5 rounded bg-(--map-chrome) hover:bg-white/10 border border-(--map-chrome-border) text-[10px] font-semibold text-(--map-text-muted) hover:text-(--map-text) cursor-pointer shrink-0 nusa-focus"
-              title="Kembali ke Citra Satelit HD"
-            >
-              Satelit
-            </button>
-          </div>
+      {/* Pop-up Cuaca BMKG Mengambang di Sisi Kanan Peta (Motion Spring, Tidak Terpotong & Tidak Bergetar) */}
+      <AnimatePresence mode="wait">
+        {currentBasemap === 'bmkg_weather' && activeWeatherCard && (
+          <BmkgWeatherPopup
+            key={activeWeatherCard.id}
+            data={activeWeatherCard}
+            onClose={() => setActiveWeatherCard(null)}
+          />
+        )}
+      </AnimatePresence>
 
-          <div className="p-2.5 space-y-2">
-            <div className="flex items-center justify-between gap-2 bg-(--map-canvas) border border-(--map-chrome-border) rounded-lg px-2.5 py-1.5">
-              <div className="min-w-0">
-                <div className="text-[11px] font-bold text-(--map-text)">
-                  Overlay Radar Awan Hujan
-                </div>
-                <div className="text-[9.5px] text-(--map-text-muted)">
-                  {isWeatherRadarOn
-                    ? `Aktif${radarFrameTime ? ` · Update ${radarFrameTime}` : ''}`
-                    : 'Nonaktif (Poligon Jernih)'}
-                </div>
-              </div>
-              <button
+      {/* Panel Kontrol & Switch Radar Hujan saat Mode "Peta Cuaca & Suhu BMKG" Aktif (Bisa Tutup / Buka + Slider Opasitas) */}
+      {currentBasemap === 'bmkg_weather' && !isDrawingMode && (
+        <div className="absolute bottom-9 right-14 sm:bottom-10 sm:right-14 z-995 pointer-events-auto">
+          <AnimatePresence mode="wait">
+            {!isRadarPanelOpen ? (
+              <motion.button
+                key="radar-collapsed"
                 type="button"
-                role="switch"
-                aria-checked={isWeatherRadarOn}
-                onClick={() => setIsWeatherRadarOn((prev) => !prev)}
-                className={`w-10 h-5 rounded-full p-0.5 transition-colors shrink-0 flex items-center cursor-pointer ${
-                  isWeatherRadarOn
-                    ? 'bg-emerald-500 justify-end'
-                    : 'bg-(--map-chrome-elevated) border border-(--map-chrome-border) justify-start'
-                }`}
-                title="Tampilkan atau sembunyikan lapisan warna radar hujan di atas peta"
+                onClick={() => setIsRadarPanelOpen(true)}
+                initial={{ opacity: 0, scale: 0.9, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.9, y: 8 }}
+                transition={{ type: 'spring', visualDuration: 0.3, bounce: 0.14 }}
+                className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#0A1120]/94 backdrop-blur-xl border border-emerald-500/50 text-xs font-bold text-white shadow-xl hover:border-emerald-400 cursor-pointer"
+                title="Buka panel kontrol Radar Awan Hujan BMKG"
               >
+                <span>⛅</span>
+                <span>Radar BMKG</span>
                 <span
-                  className={`w-4 h-4 rounded-full ${
-                    isWeatherRadarOn ? 'bg-[#051320]' : 'bg-text-muted'
+                  className={`w-2 h-2 rounded-full ${
+                    isWeatherRadarOn ? 'bg-emerald-400' : 'bg-slate-500'
                   }`}
                 />
-              </button>
-            </div>
+              </motion.button>
+            ) : (
+              <motion.div
+                key="radar-expanded"
+                initial={{ opacity: 0, scale: 0.94, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.94, y: 10 }}
+                transition={{ type: 'spring', visualDuration: 0.35, bounce: 0.12 }}
+                className="w-[290px] sm:w-[310px] max-w-[calc(100vw-5.5rem)] bg-[#0A1120]/95 backdrop-blur-xl border border-emerald-500/45 rounded-2xl shadow-2xl overflow-hidden text-xs"
+              >
+                <div className="px-3 py-2 bg-[#111C31] border-b border-[#1E2E4A] flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-sm">⛅</span>
+                    <div className="min-w-0">
+                      <div className="font-extrabold text-white text-xs truncate">
+                        Peta Cuaca &amp; Suhu BMKG
+                      </div>
+                      <div className="text-[10px] text-emerald-400 truncate">
+                        {kebunWeatherCount} Unit Kebun · Klik Peta Cek Cuaca
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectBasemap('google_sat')}
+                      className="px-2 py-1 rounded-lg bg-[#0A1120] hover:bg-white/10 border border-[#233554] text-[10.5px] font-semibold text-slate-300 hover:text-white cursor-pointer nusa-focus"
+                      title="Kembali ke Citra Satelit HD"
+                    >
+                      Satelit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsRadarPanelOpen(false)}
+                      className="px-2 py-1 rounded-lg bg-[#0A1120] hover:bg-white/10 border border-[#233554] text-[10.5px] font-semibold text-slate-300 hover:text-white cursor-pointer nusa-focus"
+                      title="Lipat panel Radar BMKG agar peta lebih lega"
+                      aria-label="Tutup panel Radar BMKG"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                </div>
 
-            <div className="text-[10px] text-(--map-text-muted) leading-snug px-0.5">
-              Klik <strong className="text-emerald-400">badge suhu (°C)</strong> di setiap kebun atau <strong className="text-(--map-text)">klik titik mana saja</strong> di peta untuk melihat suhu, kelembapan, angin, dan prakiraan 3 hari.
-            </div>
-          </div>
+                <div className="p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 bg-[#111C31] border border-[#223454] rounded-xl px-2.5 py-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white">
+                        Overlay Radar Awan Hujan
+                      </div>
+                      <div className="text-[10.5px] text-slate-400">
+                        {isWeatherRadarOn
+                          ? `Aktif${radarFrameTime ? ` · Update ${radarFrameTime}` : ''}`
+                          : 'Nonaktif (Poligon Jernih)'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isWeatherRadarOn}
+                      onClick={() => setIsWeatherRadarOn((prev) => !prev)}
+                      className={`w-10 h-5 rounded-full p-0.5 transition-colors shrink-0 flex items-center cursor-pointer ${
+                        isWeatherRadarOn
+                          ? 'bg-emerald-500 justify-end'
+                          : 'bg-[#0A1120] border border-[#233554] justify-start'
+                      }`}
+                      title="Tampilkan atau sembunyikan lapisan warna radar hujan di atas peta"
+                    >
+                      <span className="w-4 h-4 rounded-full bg-white shadow-sm" />
+                    </button>
+                  </div>
+
+                  {/* Slider Transparansi Radar Awan (20% - 100%) */}
+                  {isWeatherRadarOn && (
+                    <div className="bg-[#111C31] border border-[#223454] rounded-xl px-2.5 py-2 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-semibold text-slate-300">Transparansi Radar Awan</span>
+                        <span className="font-bold text-sky-300 tabular-nums">
+                          {Math.round(radarOpacity * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={20}
+                        max={100}
+                        step={5}
+                        value={Math.round(radarOpacity * 100)}
+                        onChange={(e) => setRadarOpacity(Number(e.target.value) / 100)}
+                        className="w-full h-1.5 accent-emerald-400 cursor-pointer"
+                        aria-label="Atur transparansi radar awan hujan"
+                      />
+                    </div>
+                  )}
+
+                  <div className="text-[11px] text-slate-400 leading-snug px-0.5">
+                    Klik <strong className="text-emerald-400">badge suhu (°C)</strong> kebun atau{' '}
+                    <strong className="text-slate-200">titik mana saja</strong> di peta untuk detail cuaca &amp; status layak kerja.
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       )}
 

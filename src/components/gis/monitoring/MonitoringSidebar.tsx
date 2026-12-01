@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   IconFilter,
   IconRefresh,
@@ -449,9 +450,22 @@ export function MonitoringSidebar({
       </div>
 
       {/* MODAL KONFIRMASI PENGHAPUSAN (WILAYAH ATAU LAYER TUNGGAL) */}
-      {deleteModal && (
-        <div className="fixed inset-0 z-[1300] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[var(--map-chrome)] border border-[var(--map-chrome-border)] rounded-xl shadow-2xl max-w-sm w-full p-5 text-[var(--map-text)] animate-in fade-in duration-200">
+      <AnimatePresence>
+        {deleteModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[1300] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 14 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              transition={{ type: 'spring', visualDuration: 0.36, bounce: 0.14 }}
+              className="bg-[var(--map-chrome)] border border-[var(--map-chrome-border)] rounded-xl shadow-2xl max-w-sm w-full p-5 text-[var(--map-text)]"
+            >
             <div className="flex items-start gap-3">
               <div
                 className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
@@ -550,9 +564,10 @@ export function MonitoringSidebar({
                 )}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </aside>
     </>
   );

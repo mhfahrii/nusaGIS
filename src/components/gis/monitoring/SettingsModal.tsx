@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   IconClose,
   IconSettings,
@@ -142,7 +143,7 @@ export default function SettingsModal({
     }
   }, [actionMessage]);
 
-  if (!isOpen) return null;
+  // Render via AnimatePresence so exit animation plays smoothly
 
   // Handler: Pulihkan Layer / File
   const handleRestoreLayer = async (layerId: number) => {
@@ -323,23 +324,33 @@ export default function SettingsModal({
   const hasTrashOrCache = deletedCount > 0 || cacheBytes > 0 || (data?.counts.temp_cache_files || 0) > 0;
 
   return (
-    <div
-      role={embedded ? 'region' : 'dialog'}
-      aria-modal={embedded ? undefined : 'true'}
-      aria-label="Backup dan Riwayat Data GIS"
-      className={
-        embedded
-          ? 'w-full'
-          : 'fixed inset-0 z-9999 flex items-center justify-center bg-black/75 p-2 sm:p-4 animate-fadeIn'
-      }
-    >
-      <div
-        className={
-          embedded
-            ? 'relative w-full bg-bg-nav border border-border-subtle rounded-2xl shadow-xl flex flex-col overflow-hidden text-[#E2E8F0]'
-            : 'relative w-full max-w-4xl max-h-[92dvh] nusa-gis-modal bg-bg-nav border border-border-subtle rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#E2E8F0]'
-        }
-      >
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          role={embedded ? 'region' : 'dialog'}
+          aria-modal={embedded ? undefined : 'true'}
+          aria-label="Backup dan Riwayat Data GIS"
+          initial={embedded ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={embedded ? undefined : { opacity: 0 }}
+          transition={{ duration: 0.22 }}
+          className={
+            embedded
+              ? 'w-full'
+              : 'fixed inset-0 z-9999 flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4'
+          }
+        >
+          <motion.div
+            initial={embedded ? false : { opacity: 0, scale: 0.94, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={embedded ? undefined : { opacity: 0, scale: 0.95, y: 12 }}
+            transition={{ type: 'spring', visualDuration: 0.38, bounce: 0.14 }}
+            className={
+              embedded
+                ? 'relative w-full bg-bg-nav border border-border-subtle rounded-2xl shadow-xl flex flex-col overflow-hidden text-[#E2E8F0]'
+                : 'relative w-full max-w-4xl max-h-[92dvh] nusa-gis-modal bg-bg-nav border border-border-subtle rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[#E2E8F0]'
+            }
+          >
         {/* Modal Header */}
         <div className="p-3.5 sm:p-5 bg-[#090D18] border-b border-border-subtle flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -976,7 +987,9 @@ export default function SettingsModal({
             </button>
           )}
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

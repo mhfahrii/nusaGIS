@@ -741,15 +741,15 @@ export function MonitoringRightPanel({
             ? 'fixed inset-y-0 right-0 z-1200 flex w-[90vw] max-w-[378px] shadow-2xl'
             : 'hidden'
         } ${
-          isOpen ? 'lg:static lg:z-20 lg:flex lg:w-[318px] xl:w-[328px] lg:shadow-none' : 'lg:hidden'
+          isOpen ? 'lg:static lg:z-20 lg:flex lg:w-[268px] xl:w-[302px] lg:shadow-none' : 'lg:hidden'
         } nusa-dark-glass-panel border-l border-slate-400/20 flex-col select-none shrink-0 h-full overflow-hidden text-slate-100`}
       >
-        <div className="min-h-14 px-4 py-3 border-b border-white/10 flex items-center justify-between shrink-0 bg-white/[0.03]">
+        <div className="min-h-11 px-3 py-2 border-b border-white/10 flex items-center justify-between shrink-0 bg-white/[0.03]">
           <div>
-            <div className="text-base font-bold text-slate-100">
+            <div className="text-sm font-bold text-slate-100 leading-tight">
               {`${periodMonth} ${periodYear}`}
             </div>
-            <div className="text-xs text-slate-300">
+            <div className="text-[11px] text-slate-400">
               Ringkasan kebun &amp; produksi
             </div>
           </div>

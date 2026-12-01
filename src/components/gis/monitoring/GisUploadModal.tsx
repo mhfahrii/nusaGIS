@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   IconClose,
   IconAddData,
@@ -386,7 +387,7 @@ export function GisUploadModal({
     };
   }, [files]);
 
-  if (!isOpen) return null;
+  // Render via AnimatePresence so exit animation plays smoothly
 
   const handleInspectFile = async () => {
     if (!fileSummary || files.length === 0) {
@@ -731,17 +732,27 @@ export function GisUploadModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Dialog impor layer peta"
-      className="fixed inset-0 z-2000 flex items-center justify-center bg-slate-900/55 p-2 sm:p-4 overflow-y-auto"
-    >
-      <div
-        className={`w-full ${
-          step === 'mapping' ? 'max-w-5xl' : 'max-w-3xl'
-        } nusa-gis-modal bg-(--map-chrome) border border-(--map-chrome-border) rounded-xl shadow-2xl flex flex-col max-h-[92dvh] overflow-hidden text-(--map-text) transition-all duration-200`}
-      >
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Dialog impor layer peta"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22 }}
+          className="fixed inset-0 z-2000 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 12 }}
+            transition={{ type: 'spring', visualDuration: 0.38, bounce: 0.14 }}
+            className={`w-full ${
+              step === 'mapping' ? 'max-w-5xl' : 'max-w-3xl'
+            } nusa-gis-modal bg-(--map-chrome) border border-(--map-chrome-border) rounded-xl shadow-2xl flex flex-col max-h-[92dvh] overflow-hidden text-(--map-text) transition-[max-width] duration-200`}
+          >
         <div className="min-h-12 px-3.5 sm:px-5 py-2 bg-(--map-chrome) border-b border-(--map-chrome-border) flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-7 h-7 rounded-lg bg-emerald-600/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
@@ -1641,7 +1652,9 @@ export function GisUploadModal({
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

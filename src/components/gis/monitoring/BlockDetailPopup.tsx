@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { motion } from 'motion/react';
 import { IconClose } from '../GisIcons';
 import type { MapBlokFeature } from './MonitoringMap';
 import { extractFeatureIntel } from '@/lib/gis/attributeExtractor';
@@ -242,10 +243,18 @@ export function BlockDetailPopup({
   };
 
   return (
-    <div
+    <motion.div
       role="dialog"
       aria-label={`Detail ${fullCodeTitle}`}
-      className="absolute top-14 right-3 bottom-14 lg:bottom-3 z-[950] w-[370px] sm:w-[410px] max-w-[calc(100%-1.5rem)] flex flex-col rounded-2xl bg-[#0A1120]/94 backdrop-blur-xl border border-[#233554] shadow-[0_24px_64px_rgba(0,0,0,0.72)] overflow-hidden text-slate-100 animate-in fade-in slide-in-from-right-3 duration-200 pointer-events-auto"
+      initial={{ opacity: 0, x: 32, scale: 0.96 }}
+      animate={{ opacity: 1, x: 0, scale: 1 }}
+      exit={{ opacity: 0, x: 24, scale: 0.96 }}
+      transition={{
+        type: 'spring',
+        visualDuration: 0.4,
+        bounce: 0.14,
+      }}
+      className="absolute top-14 right-3 bottom-14 lg:bottom-3 z-[950] w-[370px] sm:w-[410px] max-w-[calc(100%-1.5rem)] flex flex-col rounded-2xl bg-[#0A1120]/94 backdrop-blur-xl border border-[#233554] shadow-[0_24px_64px_rgba(0,0,0,0.72)] overflow-hidden text-slate-100 pointer-events-auto will-change-transform"
     >
       {/* Header Pop-up: Kode Lengkap Besar & Jelas (Tanpa Terpotong ... dan Tanpa Label "BLOK") */}
       <div className="px-4 py-3.5 bg-gradient-to-r from-[#0F1B33] to-[#0B1426] border-b border-[#1E2E4A] shrink-0">
@@ -670,6 +679,6 @@ export function BlockDetailPopup({
           )}
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

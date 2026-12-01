@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { AuthProvider, useAuth } from '@/components/AuthProvider';
 import { IconTree } from '@/components/icons';
 import {
@@ -1182,31 +1183,51 @@ function DashboardContent() {
         onChange={handleSelfPhotoChange}
         className="hidden"
       />
-      {/* Desktop Sidebar Auto-Expand (menyusut ke rail ikon 64px saat kursor menjauh, melebar 240px saat hover tanpa menggeser peta) */}
-      <div className="hidden lg:block lg:w-16 shrink-0 relative z-1200">
-        <aside
+      {/* Desktop Sidebar Auto-Expand dengan Motion Spring (~1 detik, ramping 54px -> 216px, Overlay tanpa reflow peta) */}
+      <div className="hidden lg:block lg:w-[54px] shrink-0 relative z-1200">
+        <motion.aside
           onMouseEnter={() => setIsDesktopNavExpanded(true)}
           onMouseLeave={() => setIsDesktopNavExpanded(false)}
-          className={`fixed lg:absolute inset-y-0 left-0 bg-[#08121C]/95 backdrop-blur-xl border-r border-slate-700/40 flex flex-col justify-between select-none text-slate-200 transition-[width,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] will-change-[width] ${
-            isDesktopNavExpanded ? 'w-60 shadow-[14px_0_40px_rgba(0,0,0,0.65)]' : 'w-16 shadow-none'
-          }`}
+          initial={false}
+          animate={{
+            width: isDesktopNavExpanded ? 216 : 54,
+            boxShadow: isDesktopNavExpanded
+              ? '14px 0 36px rgba(0, 0, 0, 0.7)'
+              : '0px 0 0px rgba(0, 0, 0, 0)',
+          }}
+          transition={{
+            type: 'spring',
+            visualDuration: 0.95,
+            bounce: 0.08,
+          }}
+          className="fixed lg:absolute inset-y-0 left-0 bg-[#08121C]/95 backdrop-blur-xl border-r border-slate-700/40 flex flex-col justify-between select-none text-slate-200 overflow-hidden will-change-[width]"
         >
           <div className="min-h-0 flex flex-col">
-            <div className="h-16 px-3.5 border-b border-white/10 flex items-center overflow-hidden shrink-0">
+            <div className="h-[52px] px-2.5 border-b border-white/10 flex items-center overflow-hidden shrink-0">
               <div className="flex items-center">
-                <div className="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center text-white shrink-0 shadow-md shadow-emerald-950/50">
-                  <IconTree className="w-5 h-5" />
+                <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white shrink-0 shadow-md shadow-emerald-950/50">
+                  <IconTree className="w-4 h-4" />
                 </div>
-                <div
-                  className={`min-w-0 overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
-                    isDesktopNavExpanded
-                      ? 'max-w-[150px] opacity-100 translate-x-0 ml-3'
-                      : 'max-w-0 opacity-0 -translate-x-2 ml-0 pointer-events-none'
+                <motion.div
+                  initial={false}
+                  animate={{
+                    opacity: isDesktopNavExpanded ? 1 : 0,
+                    x: isDesktopNavExpanded ? 0 : -10,
+                    width: isDesktopNavExpanded ? 142 : 0,
+                    marginLeft: isDesktopNavExpanded ? 10 : 0,
+                  }}
+                  transition={{
+                    type: 'spring',
+                    visualDuration: 0.9,
+                    bounce: 0.06,
+                  }}
+                  className={`min-w-0 overflow-hidden whitespace-nowrap ${
+                    isDesktopNavExpanded ? '' : 'pointer-events-none'
                   }`}
                 >
-                  <p className="font-bold text-white text-sm tracking-tight truncate">NusaGIS</p>
-                  <p className="text-[10px] text-slate-400 leading-snug truncate">Monitoring perkebunan</p>
-                </div>
+                  <p className="font-bold text-white text-sm tracking-tight truncate leading-tight">NusaGIS</p>
+                  <p className="text-[10px] text-slate-400 leading-tight truncate">Monitoring perkebunan</p>
+                </motion.div>
               </div>
             </div>
 
@@ -1240,18 +1261,28 @@ function DashboardContent() {
               <span className="w-7 h-7 flex items-center justify-center shrink-0 text-slate-400 group-hover/logout:text-white transition-colors duration-200">
                 <IconLogoutExit className="w-4 h-4" />
               </span>
-              <span
-                className={`min-w-0 overflow-hidden whitespace-nowrap text-left text-xs font-semibold leading-snug transition-all duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
-                  isDesktopNavExpanded
-                    ? 'max-w-[150px] opacity-100 translate-x-0 ml-2.5 flex-1'
-                    : 'max-w-0 opacity-0 -translate-x-2 pointer-events-none'
+              <motion.span
+                initial={false}
+                animate={{
+                  opacity: isDesktopNavExpanded ? 1 : 0,
+                  x: isDesktopNavExpanded ? 0 : -10,
+                  width: isDesktopNavExpanded ? 'auto' : 0,
+                  marginLeft: isDesktopNavExpanded ? 10 : 0,
+                }}
+                transition={{
+                  type: 'spring',
+                  visualDuration: 0.9,
+                  bounce: 0.06,
+                }}
+                className={`min-w-0 overflow-hidden whitespace-nowrap text-left text-[13.5px] font-semibold leading-snug ${
+                  isDesktopNavExpanded ? 'flex-1' : 'pointer-events-none'
                 }`}
               >
                 Keluar
-              </span>
+              </motion.span>
             </button>
           </div>
-        </aside>
+        </motion.aside>
       </div>
 
       {/* Mobile Drawer Backdrop & Drawer (< lg) */}
@@ -3189,9 +3220,22 @@ function DashboardContent() {
       </main>
 
       {/* MODAL TAMBAH / EDIT UNIT KEBUN */}
-      {showAddKebunModal && (
-        <div className="portal-workspace fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-lg max-h-[92dvh] bg-[#0D1322] border border-[#1E2942] rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-y-auto text-white">
+      <AnimatePresence>
+        {showAddKebunModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="portal-workspace fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ type: 'spring', visualDuration: 0.38, bounce: 0.14 }}
+              className="w-full max-w-lg max-h-[92dvh] bg-[#0D1322] border border-[#1E2942] rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-y-auto text-white"
+            >
             <div className="px-5 py-4 bg-[#12192B] border-b border-[#1E2942] flex items-center justify-between">
               <h3 className="text-sm font-bold text-white">
                 {editingKebun ? `Edit Data Kebun: ${editingKebun.nama_kebun}` : 'Tambah Unit Kebun Baru'}
@@ -3314,14 +3358,28 @@ function DashboardContent() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* MODAL EDIT AKUN & HAK AKSES */}
-      {editTarget && (
-        <div className="portal-workspace fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl max-h-[92dvh] bg-[#0D1322] border border-[#1E2942] rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-y-auto text-white">
+      <AnimatePresence>
+        {editTarget && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="portal-workspace fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ type: 'spring', visualDuration: 0.38, bounce: 0.14 }}
+              className="w-full max-w-2xl max-h-[92dvh] bg-[#0D1322] border border-[#1E2942] rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-y-auto text-white"
+            >
             <div className="px-5 py-4 bg-[#12192B] border-b border-[#1E2942] flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-white">
@@ -3559,14 +3617,28 @@ function DashboardContent() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* MODAL KONFIRMASI HAPUS AKUN */}
-      {deleteTarget && (
-        <div className="portal-workspace fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto bg-[#0D1322] border border-[#1E2942] rounded-t-2xl sm:rounded-2xl shadow-2xl p-5 space-y-4">
+      <AnimatePresence>
+        {deleteTarget && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="portal-workspace fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ type: 'spring', visualDuration: 0.38, bounce: 0.14 }}
+              className="w-full max-w-md max-h-[92dvh] overflow-y-auto bg-[#0D1322] border border-[#1E2942] rounded-t-2xl sm:rounded-2xl shadow-2xl p-5 space-y-4"
+            >
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 flex items-center justify-center shrink-0">
                 <IconTrash className="w-5 h-5" />
@@ -3596,9 +3668,10 @@ function DashboardContent() {
                 {deleting ? 'Menghapus...' : 'Ya, Hapus Akun'}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
