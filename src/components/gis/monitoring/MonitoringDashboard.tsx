@@ -7,7 +7,8 @@ import { useAuth } from '@/components/AuthProvider';
 import { hasPermission } from '@/types/auth';
 import { MonitoringHeader } from './MonitoringHeader';
 import { MonitoringSidebar } from './MonitoringSidebar';
-import { MonitoringRightPanel } from './MonitoringRightPanel';
+import { MonitoringRightPanel, type MonitoringContextMode } from './MonitoringRightPanel';
+import type { CatatanAktivitasBlok, LaporanKendalaLapangan } from '@/types/perkebunan';
 import { BlockDetailPopup } from './BlockDetailPopup';
 import { MonitoringMap, type CompanyLocationPin, type MapBlokFeature } from './MonitoringMap';
 import type { DropdownOption } from './CustomFilterDropdown';
@@ -18,6 +19,7 @@ import { IconMap, IconDashboard } from '@/components/icons';
 import { DEFAULT_PERUSAHAAN, matchPerusahaanFilter } from '@/lib/gis/rpnEntities';
 import { matchWilayahFilter } from '@/lib/gis/wilayah';
 import type { LayerPeta, LayerRaster, MonitoringStats } from '@/types/gis';
+import type { RiskTier } from '@/lib/gis/rcaEngine';
 
 interface KebunItem {
   id: number;
@@ -104,6 +106,14 @@ export interface MonitoringDashboardProps {
   onUploadModalOpenChange?: (open: boolean) => void;
   sharedFilters?: SharedPortalFilters;
   onSharedFiltersChange?: (next: SharedPortalFilters) => void;
+  /** Layer tematik awal saat dibuka dari sub-menu Monitoring tertentu */
+  initialMapLayer?: 'produktivitas' | 'kesehatan';
+  /** Permintaan fokus/zoom poligon dari tabel pembahasan di bawah peta */
+  externalFocusRequest?: { featureId: number; layerId?: number | null; nonce: number } | null;
+  /** Mode konteks sidebar kanan agar isi tiap sub-monitoring spesifik */
+  monitoringMode?: MonitoringContextMode;
+  catatanList?: CatatanAktivitasBlok[];
+  kendalaList?: LaporanKendalaLapangan[];
 }
 
 export function MonitoringDashboard({
@@ -114,6 +124,11 @@ export function MonitoringDashboard({
   onUploadModalOpenChange,
   sharedFilters,
   onSharedFiltersChange,
+  initialMapLayer = 'produktivitas',
+  externalFocusRequest = null,
+  monitoringMode = 'overview',
+  catatanList = [],
+  kendalaList = [],
 }: MonitoringDashboardProps = {}) {
   const { user, loading: authLoading } = useAuth();
   const shellHeight = embedded ? 'h-full min-h-0' : 'h-dvh';
@@ -188,11 +203,57 @@ export function MonitoringDashboard({
   const [fitBoundsTarget, setFitBoundsTarget] = useState<[number, number, number, number] | null>(null);
   const [dataRevision, setDataRevision] = useState(0);
 
+  // Layer Tematik Aktif (Produktivitas = utama | Kesehatan), Status Terpilih (Legenda & Sidebar Kanan), & 2 Filter Status Independen
+  const [activeMapLayer, setActiveMapLayer] = useState<'produktivitas' | 'kesehatan'>(initialMapLayer);
+  const [selectedRiskFilter, setSelectedRiskFilter] = useState<RiskTier | 'all'>('all');
+  const [filterProdStatus, setFilterProdStatus] = useState<string>('');
+  const [filterHealthStatus, setFilterHealthStatus] = useState<string>('');
+
   // Filter Blok: poligon yang tampil di peta (utama) + master blok database (pelengkap)
   const [mapBlokFeatures, setMapBlokFeatures] = useState<MapBlokFeature[]>([]);
   const [masterBlokList, setMasterBlokList] = useState<MasterBlokItem[]>([]);
   const [selectedMasterBlokId, setSelectedMasterBlokId] = useState<number | null>(null);
   const [focusFeatureRequest, setFocusFeatureRequest] = useState<{ featureId: number; nonce: number } | null>(null);
+
+  // Sinkronkan layer awal saat berpindah antar sub-menu Monitoring (misal Produksi -> Kesehatan)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setActiveMapLayer(initialMapLayer);
+      setSelectedRiskFilter('all');
+    }, 0);
+    return () => clearTimeout(t);
+  }, [initialMapLayer]);
+
+  // Sinkronkan permintaan zoom/fokus poligon dari klik blok di pembahasan bawah peta
+  useEffect(() => {
+    if (!externalFocusRequest) return;
+    const t = setTimeout(() => {
+      if (externalFocusRequest.layerId) {
+        setSelectedLayerId(externalFocusRequest.layerId);
+      }
+      setSelectedFeatureId(externalFocusRequest.featureId);
+      setFocusFeatureRequest({
+        featureId: externalFocusRequest.featureId,
+        nonce: externalFocusRequest.nonce,
+      });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [externalFocusRequest]);
+
+  // Sinkronkan perubahan filter dari MonitoringGlobalFilterBar (di bawah peta) ke state peta
+  useEffect(() => {
+    if (!sharedFilters) return;
+    const t = setTimeout(() => {
+      setSelectedPerusahaan((prev) => (prev !== sharedFilters.perusahaan ? sharedFilters.perusahaan : prev));
+      setSelectedWilayah((prev) => (prev !== sharedFilters.wilayah ? sharedFilters.wilayah : prev));
+      setSelectedKebunId((prev) => (prev !== sharedFilters.kebunId ? sharedFilters.kebunId : prev));
+      setSelectedAfdelingId((prev) => (prev !== sharedFilters.afdelingId ? sharedFilters.afdelingId : prev));
+      if (sharedFilters.layerId !== null) {
+        setSelectedLayerId((prev) => (prev !== sharedFilters.layerId ? sharedFilters.layerId : prev));
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [sharedFilters]);
 
   useEffect(() => {
     if (!selectedKebunId) return;
@@ -781,6 +842,9 @@ export function MonitoringDashboard({
 
   // Reset filters (Jika Mandor dikunci ke 1 afdeling, tetap pertahankan kebun & afdeling penugasannya)
   const handleResetFilters = () => {
+    setFilterProdStatus('');
+    setFilterHealthStatus('');
+    setSelectedRiskFilter('all');
     if (isMandorLocked && lockedAfdelingId) {
       setSelectedFeatureId(null);
       setSelectedMasterBlokId(null);
@@ -809,24 +873,24 @@ export function MonitoringDashboard({
     if (!isMandorLocked || !lockedKebunId || kebunList.length === 0) {
       return;
     }
-    if (selectedPerusahaan !== '') {
-      setSelectedPerusahaan('');
-    }
-    if (selectedWilayah !== '') {
-      setSelectedWilayah('');
-    }
-    if (selectedKebunId !== lockedKebunId) {
-      setSelectedKebunId(lockedKebunId);
-    }
-    if (lockedAfdelingId && selectedAfdelingId !== lockedAfdelingId) {
-      setSelectedAfdelingId(lockedAfdelingId);
-    }
-    // Zoom langsung ke batas poligon kebun yang ditugaskan
-    const kLayers = rawLayers.filter((l) => Number(l.kebun_id) === lockedKebunId);
-    const bbox = computeUnionBbox(kLayers);
-    if (bbox && !fitBoundsTarget) {
-      setFitBoundsTarget(bbox);
-    }
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (selectedPerusahaan !== '') setSelectedPerusahaan('');
+      if (selectedWilayah !== '') setSelectedWilayah('');
+      if (selectedKebunId !== lockedKebunId) setSelectedKebunId(lockedKebunId);
+      if (lockedAfdelingId && selectedAfdelingId !== lockedAfdelingId) {
+        setSelectedAfdelingId(lockedAfdelingId);
+      }
+      const kLayers = rawLayers.filter((l) => Number(l.kebun_id) === lockedKebunId);
+      const bbox = computeUnionBbox(kLayers);
+      if (bbox && !fitBoundsTarget) {
+        setFitBoundsTarget(bbox);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [
     isMandorLocked,
     lockedKebunId,
@@ -1152,6 +1216,10 @@ export function MonitoringDashboard({
           blokOptions={blokOptions}
           selectedBlokValue={selectedBlokValue}
           onSelectBlok={handleSelectBlok}
+          filterProdStatus={filterProdStatus}
+          onSelectFilterProdStatus={setFilterProdStatus}
+          filterHealthStatus={filterHealthStatus}
+          onSelectFilterHealthStatus={setFilterHealthStatus}
           onResetFilters={handleResetFilters}
           layers={displayedLayers}
           allLayers={isMandorLocked && lockedKebunId ? displayedLayers : rawLayers}
@@ -1190,6 +1258,14 @@ export function MonitoringDashboard({
               onClearPerusahaan={() => handleSelectPerusahaan('')}
               selectedWilayah={isMandorLocked || selectedKebunId ? '' : selectedWilayah}
               selectedLayerId={selectedLayerId}
+              selectedKebunId={selectedKebunId}
+              selectedMasterBlokId={selectedMasterBlokId}
+              activeMapLayer={activeMapLayer}
+              onChangeActiveMapLayer={setActiveMapLayer}
+              selectedRiskFilter={selectedRiskFilter}
+              onChangeSelectedRiskFilter={setSelectedRiskFilter}
+              filterProdStatus={filterProdStatus}
+              filterHealthStatus={filterHealthStatus}
               statusFilter="all"
               selectedAfdelingId={selectedAfdelingId}
               afdelingList={effectiveAfdelingList}
@@ -1222,9 +1298,10 @@ export function MonitoringDashboard({
                 }
                 return (
                   <BlockDetailPopup
-                    key={activeFeat.featureId}
+                    key={`${activeFeat.featureId}-${activeMapLayer}`}
                     selectedBlokFeature={activeFeat}
                     activeDiagnosis={activeFeat.diagnosis || null}
+                    defaultTab={activeMapLayer}
                     kodeKebunMap={kodeKebunMap}
                     onClose={() => {
                       setSelectedFeatureId(null);
@@ -1236,6 +1313,7 @@ export function MonitoringDashboard({
                     }}
                     onFeatureDeleted={canDelete ? handleFeatureDeleted : undefined}
                     isAdmin={user?.peran === 'admin'}
+                    canAddDiagnosis={user?.peran === 'admin' || user?.peran === 'kepala_kebun'}
                     canEdit={canEdit}
                     canDelete={canDelete}
                   />
@@ -1254,6 +1332,9 @@ export function MonitoringDashboard({
           stats={stats}
           periodMonth={selectedMonth}
           periodYear={selectedYear}
+          monitoringMode={monitoringMode}
+          catatanList={catatanList}
+          kendalaList={kendalaList}
           activeKebunName={kebunList.find((k) => k.id === selectedKebunId)?.nama_kebun}
           activeAfdelingName={effectiveAfdelingList.find((a) => a.id === selectedAfdelingId)?.nama_afdeling}
           activeBlokName={blokOptions.find((b) => b.value === selectedBlokValue)?.label}
@@ -1279,10 +1360,25 @@ export function MonitoringDashboard({
               ? mapBlokFeatures.find((f) => f.featureId === selectedFeatureId)?.diagnosis || null
               : null
           }
+          activeMapLayer={activeMapLayer}
+          onChangeActiveMapLayer={setActiveMapLayer}
+          selectedRiskFilter={selectedRiskFilter}
+          onChangeSelectedRiskFilter={setSelectedRiskFilter}
+          mapBlokFeatures={mapBlokFeatures}
+          onSelectBlockFromSidebar={(featureId, layerId, layerType) => {
+            setActiveMapLayer(layerType);
+            setSelectedFeatureId(featureId);
+            if (layerId) setSelectedLayerId(layerId);
+            setFocusFeatureRequest({ featureId, nonce: Date.now() });
+          }}
           riskSummary={mapBlokFeatures.reduce(
             (acc, f) => {
               if (!f.isOuterBoundary && f.diagnosis) {
-                acc[f.diagnosis.tier] = (acc[f.diagnosis.tier] || 0) + 1;
+                const tierKey =
+                  activeMapLayer === 'kesehatan'
+                    ? f.diagnosis.healthDiagnosis.tier
+                    : f.diagnosis.productivityDiagnosis.tier;
+                acc[tierKey] = (acc[tierKey] || 0) + 1;
               }
               return acc;
             },

@@ -120,50 +120,63 @@ export async function POST(req: NextRequest) {
       baseAttr.nama_blok || baseAttr.Name || baseAttr.BLOK || baseAttr.KODE_BLOK || `Blok #${featureId}`
     ).trim();
 
-    await client.query(
-      `UPDATE public.fitur_peta
-       SET is_deleted = TRUE, dihapus_pada = NOW(), dihapus_oleh_user_id = $2
-       WHERE id = $1;`,
-      [featureId, auth.user.id]
+    // Blok SHP asli di `fitur_peta` TETAP UTUH (tidak dihapus/diubah).
+    // Sub-poligon hasil potong blok disimpan ke tabel TERPISAH `fitur_digitasi` dengan kategori='potong_blok'.
+    const layerInfo = await client.query<{ kebun_id: string | null; afdeling_id: string | null }>(
+      'SELECT kebun_id, afdeling_id FROM public.layer_peta WHERE id = $1;',
+      [orig.layer_id]
     );
+    const parentKebunId = layerInfo.rows[0]?.kebun_id ? Number(layerInfo.rows[0].kebun_id) : null;
+    const parentAfdelingId = layerInfo.rows[0]?.afdeling_id ? Number(layerInfo.rows[0].afdeling_id) : null;
 
     const insertedParts: { id: number; nama_blok: string; luas_ha: number }[] = [];
     for (let i = 0; i < splitRes.rows.length; i++) {
       const part = splitRes.rows[i];
       const namaBaru = partNames[i] || `${origName} - Bagian ${i + 1}`;
+      const kodeBaru = `PTG-${featureId}-${i + 1}`;
       const partAttr: Record<string, unknown> = {
         ...baseAttr,
         nama_blok: namaBaru,
         _luas_geodesik_ha: part.luas_ha,
-        _split_from_feature_id: featureId,
+        parent_fitur_id: featureId,
+        sumber: 'Potong Blok (Tabel Terpisah fitur_digitasi)',
       };
       delete partAttr.blok_id;
 
       const ins = await client.query<{ id: number }>(
-        `INSERT INTO public.fitur_peta (layer_id, geom, atribut, dibuat_oleh_user_id)
-         VALUES ($1, ST_SetSRID(ST_GeomFromText($2), 4326), $3::jsonb, $4)
+        `INSERT INTO public.fitur_digitasi (
+           kebun_id, afdeling_id, nama_digitasi, kode_digitasi,
+           kategori, status_lahan, luas_ha, keterangan,
+           geom, atribut, dibuat_oleh_user_id
+         )
+         VALUES (
+           $1, $2, $3, $4,
+           'potong_blok', 'Hasil Potong Blok', $5, $6,
+           ST_MakeValid(ST_SetSRID(ST_GeomFromText($7), 4326)),
+           $8::jsonb, $9
+         )
          RETURNING id;`,
-        [orig.layer_id, part.wkt, JSON.stringify(partAttr), auth.user.id]
+        [
+          parentKebunId,
+          parentAfdelingId,
+          namaBaru,
+          kodeBaru,
+          part.luas_ha,
+          `Sub-poligon potongan dari blok SHP "${origName}" (#${featureId})`,
+          part.wkt,
+          JSON.stringify(partAttr),
+          auth.user.id,
+        ]
       );
       insertedParts.push({ id: Number(ins.rows[0].id), nama_blok: namaBaru, luas_ha: part.luas_ha });
     }
-
-    await client.query(
-      `UPDATE public.layer_peta
-       SET jumlah_fitur = (
-         SELECT COUNT(*)::int FROM public.fitur_peta
-         WHERE layer_id = $1 AND COALESCE(is_deleted, FALSE) = FALSE
-       )
-       WHERE id = $1;`,
-      [orig.layer_id]
-    );
 
     await client.query('COMMIT');
 
     await catatAktivitas(
       auth.user.id,
       'potong_poligon',
-      `Membelah poligon "${origName}" (ID #${featureId}) menjadi ${insertedParts.length} blok: ${insertedParts
+      `Membelah poligon "${origName}" (ID #${featureId}) menjadi ${insertedParts.length} sub-poligon di fitur_digitasi (SHP asli tetap utuh): ${insertedParts
         .map((p) => p.nama_blok)
         .join(', ')}.`
     );

@@ -13,6 +13,18 @@ import {
 } from './recoveryEngine';
 
 export type RiskTier = 'normal' | 'moderate' | 'high' | 'critical';
+export type ThreeTierStatus = 'normal' | 'high' | 'critical';
+
+export interface CategoryDiagnosis {
+  tier: ThreeTierStatus;
+  tierBadge: 'Aman' | 'Rawan' | 'Kritis';
+  color: string;
+  sourceLabel: string;
+  summary: string;
+  indications: string[];
+  recommendations: string[];
+  actions: string[];
+}
 
 export interface RcaFactor {
   key: 'air' | 'hara' | 'vegetasi' | 'rotasi' | 'umur';
@@ -53,6 +65,8 @@ export interface BlockRiskDiagnosis {
   rcaFactors: RcaFactor[];
   recommendations: string[];
   recoveryProgress?: RecoveryProgressState;
+  productivityDiagnosis: CategoryDiagnosis;
+  healthDiagnosis: CategoryDiagnosis;
 }
 
 export const RISK_TIER_META: Record<
@@ -429,18 +443,187 @@ export function analyzeBlockRiskAndRca(
   }
   recommendations.push('Monitoring ulang indeks vegetasi (NDVI) dan evaluasi realisasi produksi dalam 1 bulan.');
 
-  const tierMeta = RISK_TIER_META[tier];
+  // Normalisasi ke 3 status utama sesuai arahan atasan (Aman, Rawan, Kritis - tanpa Waspada)
+  const normalizedTier: ThreeTierStatus =
+    tier === 'critical' ? 'critical' : tier === 'high' || tier === 'moderate' ? 'high' : 'normal';
+  void normalizedTier;
 
-  // Bangun status progres pemulihan bertahap untuk blok non-Aman (Kritis / Rawan / Waspada)
+  // =========================================================================
+  // DIAGNOSA TERPISAH 1: KESEHATAN TANAMAN (NDVI, Hama/Penyakit, Hara, Iklim/Air)
+  // =========================================================================
+  const healthIndications: string[] = [];
+  const healthRecommendations: string[] = [];
+  const healthRecoveryActions: string[] = [];
+
+  if (kondisiTanaman === 'hama_berat') {
+    healthIndications.push('Serangan hama/penyakit intensitas berat (Helopeltis / Cacar Daun / busuk akar).');
+    healthRecommendations.push('Lakukan pengendalian hama terpadu (PHT) & penyemprotan selektif segera.');
+    healthRecoveryActions.push('Aplikasi PHT / Penyemprotan Terarah & Isolasi Area Terinfeksi');
+  } else if (kondisiTanaman === 'hama_ringan') {
+    healthIndications.push('Indikasi awal hama ringan / pertumbuhan gulma pada piringan tanaman.');
+    healthRecommendations.push('Lakukan penyiangan gulma & pengamatan ambang kendali hama.');
+    healthRecoveryActions.push('Penyiangan Gulma & Sanitasi Piringan Blok');
+  }
+  if (ndvi < 0.6) {
+    healthIndications.push(`Indeks vegetasi (NDVI ${ndvi.toFixed(2)}) rendah, menunjukkan stres berat pada tajuk daun.`);
+    healthRecommendations.push('Inspeksi fisik daun & uji pH/hara tanah cepat bersama Asisten Kebun.');
+    healthRecoveryActions.push('Inspeksi Fisik Lapangan & Pemulihan Vigor Tajuk');
+  } else if (ndvi < 0.7) {
+    healthIndications.push(`Indeks vegetasi (NDVI ${ndvi.toFixed(2)}) mulai menurun di bawah standar sehat (≥ 0.70).`);
+    healthRecommendations.push('Pantau perkembangan vigor daun dan pastikan kecukupan air serta hara.');
+    healthRecoveryActions.push('Pemantauan Vigor Daun & Pemupukan Daun/Hara Mikro');
+  }
+  if (curahHujanMm < 100 || kondisiTanaman === 'kekeringan') {
+    healthIndications.push(`Defisit air: curah hujan ${curahHujanMm} mm & kelembapan tanah ${soilMoisture.toFixed(2)} m³/m³.`);
+    healthRecommendations.push('Aktifkan penyiraman/irigasi blok dan lakukan pemulsaan tanah.');
+    healthRecoveryActions.push('Penyiraman Darurat / Perbaikan Saluran Irigasi & Pemulsaan');
+  }
+  if (statusHara === 'kritis' || statusHara === 'rendah') {
+    healthIndications.push(`Uji hara laboratorium N-P-K berstatus ${statusHara.toUpperCase()}.`);
+    healthRecommendations.push('Berikan pemupukan korektif N-P-K sesuai dosis laboratorium.');
+    healthRecoveryActions.push('Pemupukan Korektif N-P-K Sesuai Dosis Rekomendasi Lab');
+  }
+  if (kendalaAktif) {
+    healthIndications.push(`Laporan kendala lapangan: ${kendalaAktif}.`);
+  }
+
+  let healthTier: ThreeTierStatus = 'normal';
+  if (kondisiTanaman === 'hama_berat' || ndvi < 0.58 || statusHara === 'kritis') {
+    healthTier = 'critical';
+  } else if (
+    kondisiTanaman === 'hama_ringan' ||
+    kondisiTanaman === 'kekeringan' ||
+    ndvi < 0.7 ||
+    statusHara === 'rendah' ||
+    curahHujanMm < 100 ||
+    Boolean(kendalaAktif)
+  ) {
+    healthTier = 'high';
+  }
+
+  if (healthIndications.length === 0) {
+    healthIndications.push(
+      `Vegetasi sehat (NDVI ${ndvi.toFixed(2)}), hara ${statusHara.toUpperCase()}, tidak ada laporan hama/stres air.`
+    );
+    healthRecommendations.push('Pertahankan pemeliharaan rutin, sanitasi gulma, dan pengamatan hama berkala.');
+    healthRecoveryActions.push('Pemeliharaan Preventif & Sanitasi Rutin Blok');
+  }
+
+  // =========================================================================
+  // DIAGNOSA TERPISAH 2: PRODUKTIVITAS (UTAMA - Capaian Yield, Rotasi Rawat, & Faktor Kesehatan)
+  // Prinsip: "Aman = sehat & produktivitas bagus; sehat belum tentu produktivitasnya bagus."
+  // Degradasi otomatis: Jika kebun tidak diurus (>14 hari Rawan, >30 hari Kritis).
+  // =========================================================================
+  const prodIndications: string[] = [];
+  const prodRecommendations: string[] = [];
+  const prodActions: string[] = [];
+
+  if (capaianPct < 70) {
+    prodIndications.push(
+      `Capaian produksi kritis (${capaianPct}% dari target RKAP: ${yieldTonPerHa} vs ${targetYieldTonPerHa} ton/ha).`
+    );
+    prodRecommendations.push('Audit menyeluruh kehilangan panen, populasi tegakan, dan evaluasi dosis pupuk.');
+    prodActions.push('Audit Kehilangan Panen + Pemupukan Korektif & Penambahan HK');
+  } else if (capaianPct < 85) {
+    prodIndications.push(
+      `Produktivitas di bawah target (${capaianPct}% dari target RKAP: ${yieldTonPerHa} vs ${targetYieldTonPerHa} ton/ha).`
+    );
+    prodRecommendations.push('Evaluasi pusingan petik/panen dan jadwalkan pemupukan susulan.');
+    prodActions.push('Evaluasi Pusingan Panen & Pemupukan Susulan Berimbang');
+  }
+
+  if (hariSejakRawat > 30) {
+    prodIndications.push(
+      `Degradasi otomatis: blok tidak dirawat selama ${hariSejakRawat} hari (>30 hari tanpa catatan lapangan).`
+    );
+    prodRecommendations.push('Segera turunkan tim perawatan darurat dan input laporan harian untuk pemulihan.');
+    prodActions.push('Penanganan Darurat Blok Terbengkalai & Normalisasi Rotasi');
+  } else if (hariSejakRawat > 14) {
+    prodIndications.push(
+      `Keterlambatan rotasi perawatan: sudah ${hariSejakRawat} hari sejak aktivitas terakhir (batas normal ≤14 hari).`
+    );
+    prodRecommendations.push('Tambahkan alokasi HK untuk menuntaskan rotasi rawat/petik blok.');
+    prodActions.push('Normalisasi Jadwal Perawatan & Tambahan Tenaga Kerja (HK)');
+  }
+
+  if (healthTier !== 'normal') {
+    prodIndications.push(
+      `Faktor kesehatan tanaman berstatus ${healthTier === 'critical' ? 'KRITIS' : 'RAWAN'} turut menekan potensi hasil panen.`
+    );
+    prodRecommendations.push('Selesaikan tahap pemulihan kesehatan tanaman agar tonase kembali optimal.');
+    prodActions.push('Tindak Lanjut Pemulihan Kesehatan Tanaman Terintegrasi');
+  }
+
+  let prodTier: ThreeTierStatus = 'normal';
+  if (capaianPct < 70 || hariSejakRawat > 30 || healthTier === 'critical') {
+    prodTier = 'critical';
+  } else if (capaianPct < 85 || hariSejakRawat > 14 || healthTier === 'high') {
+    prodTier = 'high';
+  }
+
+  if (prodIndications.length === 0) {
+    prodIndications.push(
+      `Produktivitas optimal (${capaianPct}% target RKAP, ${yieldTonPerHa} ton/ha) dengan tanaman sehat & rotasi terawat (H-${hariSejakRawat}).`
+    );
+    prodRecommendations.push('Pertahankan jadwal panen, dosis pemupukan standar, dan pelaporan rutin mandor.');
+    prodActions.push('Jaga Rotasi Panen & Pemeliharaan Standar RKAP');
+  }
+
+  const healthMeta = RISK_TIER_META[healthTier];
+  const prodMeta = RISK_TIER_META[prodTier];
+
+  const sourceParts: string[] = ['Kalkulasi Sistem'];
+  if (props.aktivitas_terakhir) sourceParts.push('Catatan Lapangan');
+  if (ctx.macroCurahHujanMm || ctx.macroStatusHara) sourceParts.push('Data Makro Iklim/Hara');
+  sourceParts.push('Data Spasial & NDVI');
+  const transparentSource = sourceParts.join(' + ');
+
+  const productivityDiagnosis: CategoryDiagnosis = {
+    tier: prodTier,
+    tierBadge: prodTier === 'critical' ? 'Kritis' : prodTier === 'high' ? 'Rawan' : 'Aman',
+    color: prodMeta.color,
+    sourceLabel: transparentSource,
+    summary:
+      prodTier === 'normal'
+        ? `Produktivitas Aman (${capaianPct}% target RKAP) dan kondisi vegetasi sehat.`
+        : prodTier === 'high'
+        ? healthTier === 'normal'
+          ? `Tanaman sehat, namun Produktivitas Rawan (${capaianPct}% target RKAP) perlu tindakan peningkatan hasil.`
+          : `Produktivitas Rawan (${capaianPct}% target RKAP) dipengaruhi gangguan rotasi/kesehatan.`
+        : `Produktivitas Kritis (${capaianPct}% target RKAP) membutuhkan action plan prioritas segera.`,
+    indications: prodIndications,
+    recommendations: prodRecommendations,
+    actions: prodActions,
+  };
+
+  const healthDiagnosis: CategoryDiagnosis = {
+    tier: healthTier,
+    tierBadge: healthTier === 'critical' ? 'Kritis' : healthTier === 'high' ? 'Rawan' : 'Aman',
+    color: healthMeta.color,
+    sourceLabel: transparentSource,
+    summary:
+      healthTier === 'normal'
+        ? prodTier === 'normal'
+          ? `Kesehatan tanaman Aman (NDVI ${ndvi.toFixed(2)}) dan produktivitas blok terjaga optimal.`
+          : `Kesehatan tanaman fisik Aman (NDVI ${ndvi.toFixed(2)}), namun produktivitas blok masih ${prodMeta.shortLabel}.`
+        : healthTier === 'high'
+        ? `Kesehatan tanaman Rawan (NDVI ${ndvi.toFixed(2)}), perlu pemulihan bertahap di lapangan.`
+        : `Kesehatan tanaman Kritis (NDVI ${ndvi.toFixed(2)}), wajib isolasi dan pemulihan intensif.`,
+    indications: healthIndications,
+    recommendations: healthRecommendations,
+    actions: healthRecoveryActions,
+  };
+
+  // Bangun status progres pemulihan bertahap untuk blok non-Aman (Kritis / Rawan)
   let recoveryProgress: RecoveryProgressState | undefined;
-  if (tier !== 'normal') {
+  if (normalizedTier !== 'normal') {
     const storedChecklist = Array.isArray(props.recovery_checklist)
       ? (props.recovery_checklist as RecoveryChecklistItem[])
       : [];
     const activeChecklist =
-      storedChecklist.length > 0 && hasRecoveryTier && explicitRecoveryTier === tier
+      storedChecklist.length > 0 && hasRecoveryTier && explicitRecoveryTier === normalizedTier
         ? storedChecklist
-        : buildChecklistForTier(tier, {
+        : buildChecklistForTier(normalizedTier, {
             ...props,
             curah_hujan_mm: curahHujanMm,
             soil_moisture: soilMoisture,
@@ -449,8 +632,8 @@ export function analyzeBlockRiskAndRca(
           });
     const solvedCount = activeChecklist.filter((c) => c.solved).length;
     recoveryProgress = {
-      currentTier: tier,
-      nextTier: getNextTier(tier),
+      currentTier: normalizedTier,
+      nextTier: getNextTier(normalizedTier),
       checklist: activeChecklist,
       solvedCount,
       totalRequired: activeChecklist.length,
@@ -468,10 +651,10 @@ export function analyzeBlockRiskAndRca(
     komoditas: intel.commodity.label,
     luasHa,
     umurTanamanTahun,
-    tier,
-    tierLabel: tierMeta.label,
-    tierBadge: tierMeta.badge,
-    color: tierMeta.color,
+    tier: prodTier,
+    tierLabel: prodMeta.label,
+    tierBadge: prodMeta.badge,
+    color: prodMeta.color,
     produksiAktualTon,
     targetProduksiTon,
     yieldTonPerHa,
@@ -492,5 +675,7 @@ export function analyzeBlockRiskAndRca(
     rcaFactors,
     recommendations: recommendations.slice(0, 4),
     recoveryProgress,
+    productivityDiagnosis,
+    healthDiagnosis,
   };
 }

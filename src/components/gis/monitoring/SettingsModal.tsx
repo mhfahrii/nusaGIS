@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { getTodayWib } from '@/lib/dateWib';
 import {
   IconClose,
   IconSettings,
@@ -275,7 +276,7 @@ export default function SettingsModal({
     setIsExporting(true);
     const link = document.createElement('a');
     link.href = '/api/gis/backup?download=true';
-    link.download = `nusagis-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `nusagis-backup-${getTodayWib()}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

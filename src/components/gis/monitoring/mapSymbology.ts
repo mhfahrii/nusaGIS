@@ -1,7 +1,7 @@
 import { extractFeatureIntel } from '@/lib/gis/attributeExtractor';
 import { analyzeBlockRiskAndRca, RISK_TIER_META, type RiskTier } from '@/lib/gis/rcaEngine';
 
-export type LeafletBasemapKey = 'google_sat' | 'google_hybrid' | 'satellite' | 'bmkg_weather' | 'osm';
+export type LeafletBasemapKey = 'google_sat' | 'google_hybrid' | 'satellite' | 'osm';
 
 export interface BasemapConfig {
   name: string;
@@ -39,15 +39,6 @@ export const BASEMAP_STYLES: Record<LeafletBasemapKey, BasemapConfig> = {
     description: 'Citra Esri + otomatis beralih ke HD saat zoom dekat',
     maxNativeZoom: 18,
     maxZoom: 21,
-  },
-  bmkg_weather: {
-    name: 'Peta Cuaca & Suhu BMKG',
-    url: 'https://{s}.google.com/vt/lyrs=y&hl=id&x={x}&y={y}&z={z}&scale=2',
-    attribution: 'Meteorologi BMKG / Open-Meteo &amp; RainViewer Radar · Google Hybrid HD',
-    description: 'Suhu (°C), cuaca kebun, prakiraan 3 hari & radar hujan',
-    maxNativeZoom: 20,
-    maxZoom: 21,
-    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
   },
   osm: {
     name: 'OpenStreetMap',

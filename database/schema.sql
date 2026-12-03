@@ -305,3 +305,28 @@ CREATE TABLE IF NOT EXISTS public.data_makro_kebun (
 
 CREATE INDEX IF NOT EXISTS idx_data_makro_kebun ON public.data_makro_kebun (kebun_id);
 CREATE INDEX IF NOT EXISTS idx_data_makro_blok ON public.data_makro_kebun (blok_id);
+
+-- 15. Migrasi Kolom Detail Operasional & Iklim/Tanah Terintegrasi Verifikasi Berjenjang
+ALTER TABLE public.catatan_aktivitas_blok
+    ADD COLUMN IF NOT EXISTS jenis_pupuk VARCHAR(100),
+    ADD COLUMN IF NOT EXISTS dosis_kg NUMERIC(10, 2),
+    ADD COLUMN IF NOT EXISTS target_dosis_kg NUMERIC(10, 2),
+    ADD COLUMN IF NOT EXISTS luas_dikerjakan_ha NUMERIC(10, 2),
+    ADD COLUMN IF NOT EXISTS jenis_hama_penyakit VARCHAR(120),
+    ADD COLUMN IF NOT EXISTS tingkat_serangan VARCHAR(30);
+
+ALTER TABLE public.data_makro_kebun
+    ADD COLUMN IF NOT EXISTS tipe_periode VARCHAR(20) NOT NULL DEFAULT 'bulanan',
+    ADD COLUMN IF NOT EXISTS tanggal_pengamatan DATE,
+    ADD COLUMN IF NOT EXISTS hari_hujan INTEGER,
+    ADD COLUMN IF NOT EXISTS suhu_rata_c NUMERIC(5, 2),
+    ADD COLUMN IF NOT EXISTS kelembaban_udara_pct NUMERIC(5, 2),
+    ADD COLUMN IF NOT EXISTS kecepatan_angin_kmj NUMERIC(5, 2),
+    ADD COLUMN IF NOT EXISTS kondisi_cuaca VARCHAR(50),
+    ADD COLUMN IF NOT EXISTS ph_tanah NUMERIC(4, 2),
+    ADD COLUMN IF NOT EXISTS status_verifikasi VARCHAR(40) NOT NULL DEFAULT 'disetujui_kepala_kebun',
+    ADD COLUMN IF NOT EXISTS diverifikasi_oleh BIGINT REFERENCES public.pengguna(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS disetujui_oleh BIGINT REFERENCES public.pengguna(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS catatan_verifikasi TEXT;
+
+

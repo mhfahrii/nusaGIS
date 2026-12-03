@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import type { PenggunaPublik } from '@/types/auth';
 
 interface KebunOption {
@@ -16,6 +16,7 @@ interface PortalTopBarProps {
   selectedKebunId?: number | null;
   onSelectKebun?: (id: number | null) => void;
   notificationCount?: number;
+  onNotificationClick?: () => void;
   onAvatarClick?: () => void;
   variant?: 'light' | 'map';
   onToggleMobileNav?: () => void;
@@ -46,24 +47,13 @@ export function PortalTopBar({
   title,
   subtitle,
   user,
-  kebunList = [],
-  selectedKebunId = null,
-  onSelectKebun,
   notificationCount = 0,
+  onNotificationClick,
   onAvatarClick,
-  variant = 'map',
   onToggleMobileNav,
   onOpenUpload,
   onOpenMap,
 }: PortalTopBarProps) {
-  const [periodLabel, setPeriodLabel] = useState('Bulan berjalan');
-
-  useEffect(() => {
-    setPeriodLabel(
-      new Date().toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })
-    );
-  }, []);
-
   return (
     <header
       className="shrink-0 border-b border-[#1E2942] bg-[#0A101D]/92 backdrop-blur-xl px-3.5 sm:px-5 py-1.5 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between text-slate-100 shadow-md z-30 min-h-[52px]"
@@ -118,33 +108,17 @@ export function PortalTopBar({
           </button>
         )}
 
-        <span className="hidden md:inline-flex items-center text-xs rounded-lg px-2.5 h-8 border border-[#1E2942] bg-[#12192B] text-slate-300 font-medium">
-          Periode:&nbsp;<strong className="text-white">{periodLabel}</strong>
-        </span>
-
-        {onSelectKebun && kebunList.length > 0 && (
-          <select
-            value={selectedKebunId ?? ''}
-            onChange={(e) => onSelectKebun(e.target.value ? Number(e.target.value) : null)}
-            style={{ colorScheme: 'dark' }}
-            className="hidden sm:block text-xs font-medium text-white bg-[#12192B] border border-[#1E2942] rounded-lg px-2.5 h-8 focus:outline-none focus:border-[#00D2FF] cursor-pointer"
-            aria-label="Pilih kebun"
-          >
-            <option value="">Semua Kebun</option>
-            {kebunList.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.nama_kebun}
-              </option>
-            ))}
-          </select>
-        )}
-
         <div className="relative">
           <button
             type="button"
+            onClick={onNotificationClick}
             className="w-8 h-8 rounded-lg border border-[#1E2942] bg-[#12192B] text-slate-300 hover:text-white hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer relative"
-            title="Notifikasi"
-            aria-label="Notifikasi"
+            title={
+              notificationCount > 0
+                ? `${notificationCount} permintaan izin sementara menunggu persetujuan`
+                : 'Buka menu Izin Sementara & Notifikasi'
+            }
+            aria-label="Notifikasi izin sementara"
           >
             <IconBell className="w-4 h-4" />
             {notificationCount > 0 && (

@@ -4,6 +4,10 @@ import type { HakAksesFitur, Peran } from '@/types/auth';
 export type MenuKey =
   | 'peta_monitoring'
   | 'hasil_analisa'
+  | 'monitoring_kesehatan'
+  | 'monitoring_pupuk'
+  | 'monitoring_pemeliharaan'
+  | 'monitoring_iklim'
   | 'catatan_harian'
   | 'data_makro'
   | 'data_perusahaan'
@@ -25,16 +29,32 @@ export const PORTAL_PAGE_COPY: Record<
     subtitle: 'Kode warna blok mencerminkan status lahan. Pilih blok pada peta untuk detail atribut.',
   },
   hasil_analisa: {
-    title: 'Dashboard monitoring',
-    subtitle: 'Ikhtisar kinerja, grafik tren, dan analisis per kebun.',
+    title: 'Monitoring Produksi & Root Cause Analysis',
+    subtitle: 'Grafik capaian produksi, tren siklus panen, analisis penyebab (RCA), dan rekomendasi tindakan blok.',
+  },
+  monitoring_kesehatan: {
+    title: 'Monitoring Kesehatan Tanaman',
+    subtitle: 'Sebaran status Sehat, Rawan, dan Sakit beserta pemantauan hama, penyakit, kendala, dan pemulihan blok.',
+  },
+  monitoring_pupuk: {
+    title: 'Monitoring Pemupukan',
+    subtitle: 'Evaluasi rencana vs realisasi dosis pupuk, komposisi jenis pupuk, dan cakupan aplikasi per blok.',
+  },
+  monitoring_pemeliharaan: {
+    title: 'Monitoring Pemeliharaan Kebun',
+    subtitle: 'Pantauan rotasi pangkas, penyiangan, sanitasi, drainase, serta deteksi blok yang terlambat dirawat.',
+  },
+  monitoring_iklim: {
+    title: 'Monitoring Iklim & Radar Cuaca BMKG',
+    subtitle: 'Peta cuaca interaktif, radar awan hujan & petir, suhu, angin, serta korelasi curah hujan dan kondisi tanah.',
   },
   catatan_harian: {
-    title: 'Catatan lapangan',
-    subtitle: 'Rekam aktivitas harian dan dokumentasikan kendala per blok.',
+    title: 'Catatan Lapangan',
+    subtitle: 'Input kegiatan produksi, pemupukan, pemeliharaan, kesehatan tanaman, dan kendala lapangan.',
   },
   data_makro: {
-    title: 'Cuaca dan kondisi tanah',
-    subtitle: 'Input curah hujan, pemupukan, dan indikator vegetasi per bulan.',
+    title: 'Cuaca dan Tanah',
+    subtitle: 'Input pengamatan curah hujan harian/bulanan, suhu, kelembaban, pH tanah, dan status hara.',
   },
   data_perusahaan: {
     title: 'Daftar perusahaan',
@@ -291,6 +311,53 @@ export function IconShieldKey({ className = 'w-4 h-4' }: { className?: string })
       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
       <circle cx="12" cy="11" r="2" />
       <path d="M12 13v3" />
+    </svg>
+  );
+}
+
+export function IconHeartPulse({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M19.5 12.572 12 20l-7.5-7.428A5 5 0 1 1 12 6.006a5 5 0 1 1 7.5 6.572" />
+      <path d="M8 12h2l1.5-2.5 2 5L15 12h1.5" />
+    </svg>
+  );
+}
+
+export function IconSproutFlask({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M7 20h10" />
+      <path d="M10 20c5.5-2.5.8-6.4 3-10" />
+      <path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z" />
+      <path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z" />
+    </svg>
+  );
+}
+
+export function IconMaintenanceTools({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+    </svg>
+  );
+}
+
+export function IconCloudWeather({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+      <path d="m13 13-2 3.5h3L12 20" />
+    </svg>
+  );
+}
+
+export function IconSoilThermometer({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z" />
+      <path d="M4 13h4" />
+      <path d="M16 9h4" />
     </svg>
   );
 }

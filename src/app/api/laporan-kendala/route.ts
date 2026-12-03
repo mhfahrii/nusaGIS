@@ -3,6 +3,7 @@ import { query } from '@/lib/db';
 import { catatAktivitas, requireUser, safeErrorDetail } from '@/lib/auth/guard';
 import { canApproveKepalaKebun, canVerifyAsisten } from '@/types/auth';
 import type { LaporanKendalaLapangan, StatusVerifikasiLaporan } from '@/types/perkebunan';
+import { getTodayWib } from '@/lib/dateWib';
 
 const VALID_STATUSES: StatusVerifikasiLaporan[] = [
   'menunggu_asisten',
@@ -133,7 +134,7 @@ export async function POST(req: NextRequest) {
     let kebunId = body.kebun_id ? Number(body.kebun_id) : (auth.user.kebun_id ? Number(auth.user.kebun_id) : null);
     let afdelingId = body.afdeling_id ? Number(body.afdeling_id) : (auth.user.afdeling_id ? Number(auth.user.afdeling_id) : null);
     const blokId = body.blok_id ? Number(body.blok_id) : null;
-    let fiturId = body.fitur_id ? Number(body.fitur_id) : null;
+    const fiturId = body.fitur_id ? Number(body.fitur_id) : null;
     const luasAreaHa = body.luas_area_ha ? Number(body.luas_area_ha) : null;
 
     if (blokId && (!kebunId || !afdelingId)) {
@@ -147,11 +148,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Jika dikirim dari Digitasi Kontrol Peta (memiliki coordinates array >= 3 titik & layer_id)
+    // Jika dikirim dari Digitasi Kontrol Peta (memiliki coordinates array >= 3 titik)
     let koordinatGeojson: unknown = body.koordinat_geojson || null;
     const rawCoords: [number, number][] = Array.isArray(body.coordinates) ? body.coordinates : [];
-    const targetLayerId = body.layer_id ? Number(body.layer_id) : null;
 
+    let digitasiId: number | null = null;
     if (rawCoords.length >= 3) {
       const ring = [...rawCoords];
       const first = ring[0];
@@ -165,61 +166,70 @@ export async function POST(req: NextRequest) {
       };
       koordinatGeojson = geojsonObj;
 
-      // Simpan juga ke fitur_peta jika targetLayerId tersedia agar area kendala langsung tampil sebagai poligon di peta!
-      if (targetLayerId && Number.isSafeInteger(targetLayerId) && targetLayerId > 0) {
-        try {
-          const atributKendala = {
-            Name: `[KENDALA] ${judul}`,
-            nama_blok: `[KENDALA] ${judul}`,
-            kategori_kendala: kategori,
-            tingkat_urgensi: urgensi,
-            status_lahan: `KENDALA: ${kategori.replace(/_/g, ' ').toUpperCase()}`,
-            aktivitas_terakhir: `Laporan Kendala (${urgensi.toUpperCase()}): ${judul}`,
-            tanggal_aktivitas_terakhir: new Date().toISOString().slice(0, 10),
-            status_risiko_manual: urgensi === 'darurat' ? 'kritis' : 'waspada',
-            pelapor: auth.user.nama,
-            keterangan: deskripsi || '',
-            Luas: luasAreaHa || 0,
-          };
+      // Simpan poligon kendala ke tabel TERPISAH `fitur_digitasi` (tidak memerlukan layer_id SHP dan tidak mengubah `fitur_peta`)
+      try {
+        const atributKendala = {
+          Name: `[KENDALA] ${judul}`,
+          nama_blok: `[KENDALA] ${judul}`,
+          kategori_kendala: kategori,
+          tingkat_urgensi: urgensi,
+          status_lahan: `KENDALA: ${kategori.replace(/_/g, ' ').toUpperCase()}`,
+          aktivitas_terakhir: `Laporan Kendala (${urgensi.toUpperCase()}): ${judul}`,
+          tanggal_aktivitas_terakhir: getTodayWib(),
+          status_risiko_manual: urgensi === 'darurat' ? 'kritis' : 'rawan',
+          pelapor: auth.user.nama,
+          keterangan: deskripsi || '',
+          Luas: luasAreaHa || 0,
+          status_verifikasi: 'menunggu_asisten',
+        };
 
-          const featIns = await query<{ id: number }>(
-            `INSERT INTO public.fitur_peta (layer_id, geom, atribut)
-             VALUES (
-               $1,
-               ST_Multi(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($2), 4326))),
-               $3::jsonb
-             )
-             RETURNING id;`,
-            [targetLayerId, JSON.stringify(geojsonObj), JSON.stringify(atributKendala)]
-          );
-          if (featIns.rows.length > 0) {
-            fiturId = Number(featIns.rows[0].id);
-            await query(
-              `UPDATE public.layer_peta
-               SET jumlah_fitur = (SELECT COUNT(*)::int FROM public.fitur_peta WHERE layer_id = $1 AND COALESCE(is_deleted, FALSE) = FALSE)
-               WHERE id = $1;`,
-              [targetLayerId]
-            );
-          }
-        } catch (geomErr) {
-          console.warn('Notice creating spatial feature for kendala:', geomErr);
+        const featIns = await query<{ id: number }>(
+          `INSERT INTO public.fitur_digitasi (
+             kebun_id, afdeling_id, blok_id, nama_digitasi, kode_digitasi,
+             kategori, status_lahan, luas_ha, keterangan, geom, atribut, dibuat_oleh_user_id
+           )
+           VALUES (
+             $1, $2, $3, $4, $5,
+             'kendala', $6, $7, $8,
+             ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON($9), 4326)),
+             $10::jsonb, $11
+           )
+           RETURNING id;`,
+          [
+            kebunId,
+            afdelingId,
+            blokId,
+            judul,
+            `KDL-${Date.now().toString().slice(-6)}`,
+            `KENDALA: ${kategori.replace(/_/g, ' ').toUpperCase()}`,
+            luasAreaHa || null,
+            deskripsi || null,
+            JSON.stringify(geojsonObj),
+            JSON.stringify(atributKendala),
+            auth.user.id,
+          ]
+        );
+        if (featIns.rows.length > 0) {
+          digitasiId = Number(featIns.rows[0].id);
         }
+      } catch (geomErr) {
+        console.warn('Notice creating spatial feature for kendala:', geomErr);
       }
     }
 
     const insRes = await query<LaporanKendalaLapangan>(
       `INSERT INTO public.laporan_kendala_lapangan (
-         kebun_id, afdeling_id, blok_id, fitur_id, pelapor_id,
+         kebun_id, afdeling_id, blok_id, fitur_id, digitasi_id, pelapor_id,
          judul_kendala, kategori_kendala, tingkat_urgensi, deskripsi,
          koordinat_geojson, luas_area_ha, status_verifikasi
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, 'menunggu_asisten')
+       VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, 'menunggu_asisten')
        RETURNING *;`,
       [
         kebunId,
         afdelingId,
         blokId,
-        fiturId,
+        digitasiId,
         auth.user.id,
         judul,
         kategori,
@@ -230,18 +240,22 @@ export async function POST(req: NextRequest) {
       ]
     );
 
-    // Jika laporan terkait blok tertentu, update status risiko blok menjadi waspada/kritis
+    // Jika laporan terkait blok tertentu, update atribut kendala_aktif pada blok SHP tanpa mengubah geometrinya
     if (blokId) {
-      const riskLevel = urgensi === 'darurat' ? 'kritis' : 'waspada';
-      await query(
-        `UPDATE public.fitur_peta
-         SET atribut = atribut || jsonb_build_object(
-           'status_risiko_manual', $1::text,
-           'kendala_aktif', $2::text
-         )
-         WHERE (atribut->>'blok_id')::int = $3;`,
-        [riskLevel, `${judul} (${urgensi.toUpperCase()})`, blokId]
-      );
+      const riskLevel = urgensi === 'darurat' ? 'kritis' : 'rawan';
+      try {
+        await query(
+          `UPDATE public.fitur_peta
+           SET atribut = atribut || jsonb_build_object(
+             'status_risiko_manual', $1::text,
+             'kendala_aktif', $2::text
+           )
+           WHERE atribut->>'blok_id' ~ '^[0-9]+$' AND (atribut->>'blok_id')::int = $3;`,
+          [riskLevel, `${judul} (${urgensi.toUpperCase()})`, blokId]
+        );
+      } catch (updErr) {
+        console.warn('Notice updating parent blok kendala metadata:', updErr);
+      }
     }
 
     await catatAktivitas(

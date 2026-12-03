@@ -22,6 +22,7 @@ interface ExecutiveRcaSectionProps {
   kebunList: KebunRecord[];
   selectedKebunId: number | null;
   makroList: DataMakroKebun[];
+  onFocusFeatureOnMap?: (featureId: number, layerId?: number | null) => void;
 }
 
 const SIKLUS_PANEN_OPTIONS = [
@@ -38,6 +39,7 @@ export default function ExecutiveRcaSection({
   kebunList,
   selectedKebunId,
   makroList,
+  onFocusFeatureOnMap,
 }: ExecutiveRcaSectionProps) {
   const [siklusBulan, setSiklusBulan] = useState<4 | 6 | 10 | 12>(12);
   const [selectedBlokFeatId, setSelectedBlokFeatId] = useState<number | null>(null);
@@ -132,7 +134,8 @@ export default function ExecutiveRcaSection({
       totalTarget += d.targetProduksiTon;
       totalLuas += d.luasHa;
       sumNdvi += d.ndvi;
-      tierCounts[d.tier] = (tierCounts[d.tier] || 0) + 1;
+      const mappedTier: RiskTier = d.tier === 'moderate' ? 'high' : d.tier;
+      tierCounts[mappedTier] = (tierCounts[mappedTier] || 0) + 1;
     }
 
     const count = Math.max(1, diagnoses.length);
@@ -206,18 +209,6 @@ export default function ExecutiveRcaSection({
     [trendData]
   );
 
-  // Donut Chart SVG Conic Gradient
-  const donutGradient = useMemo(() => {
-    const total = Math.max(1, kpiSummary.totalBlok);
-    const pNorm = (kpiSummary.tierCounts.normal / total) * 100;
-    const pMod = (kpiSummary.tierCounts.moderate / total) * 100;
-    const pHigh = (kpiSummary.tierCounts.high / total) * 100;
-    const c1 = pNorm;
-    const c2 = c1 + pMod;
-    const c3 = c2 + pHigh;
-    return `conic-gradient(#10B981 0% ${c1}%, #EAB308 ${c1}% ${c2}%, #F97316 ${c2}% ${c3}%, #EF4444 ${c3}% 100%)`;
-  }, [kpiSummary]);
-
   return (
     <div className="space-y-4">
       {/* =====================================================================
@@ -281,7 +272,7 @@ export default function ExecutiveRcaSection({
                   : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
               }`}
             >
-              {kpiSummary.avgNdvi >= 0.7 ? 'Sehat' : 'Waspada'}
+              {kpiSummary.avgNdvi >= 0.7 ? 'Sehat' : 'Rawan'}
             </span>
           </div>
           <div className="flex items-baseline gap-3 mt-1">
@@ -382,13 +373,13 @@ export default function ExecutiveRcaSection({
           </div>
         </div>
 
-        {/* Distribusi Risiko Blok (Donut Chart 4 Tingkat) */}
+        {/* Distribusi Status Produktivitas Blok (Donut Chart 3 Tingkat) */}
         <div className="lg:col-span-5 p-5 rounded-2xl bg-[#0D1322] border border-[#1E2942] flex flex-col justify-between shadow-sm">
           <div className="border-b border-[#1E2942] pb-3 flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-white">Distribusi Risiko Blok</h3>
+              <h3 className="text-sm font-bold text-white">Distribusi Status Produktivitas</h3>
               <p className="text-[11px] text-[#8B9BB4]">
-                Klasifikasi 4 warna risiko berdasarkan capaian, rotasi &amp; kondisi vegetasi
+                Klasifikasi 3 status (Aman, Rawan, Kritis) berdasarkan capaian &amp; rotasi blok
               </p>
             </div>
             <span className="text-xs font-mono font-bold text-[#00D2FF] bg-[#00D2FF]/10 border border-[#00D2FF]/30 px-2 py-0.5 rounded-md">
@@ -399,7 +390,7 @@ export default function ExecutiveRcaSection({
           <div className="my-auto py-3 flex flex-col sm:flex-row items-center justify-around gap-4">
             {/* Interactive ArcGIS SVG Donut Visual */}
             {(() => {
-              const tiers: RiskTier[] = ['normal', 'moderate', 'high', 'critical'];
+              const tiers: RiskTier[] = ['normal', 'high', 'critical'];
               const total = Math.max(1, kpiSummary.totalBlok);
               const r = 54;
               const circ = 2 * Math.PI * r;
@@ -451,7 +442,7 @@ export default function ExecutiveRcaSection({
 
             {/* Legend Breakdown Interaktif */}
             <div className="space-y-2 text-xs w-full max-w-60">
-              {(['normal', 'moderate', 'high', 'critical'] as RiskTier[]).map((tKey) => {
+              {(['normal', 'high', 'critical'] as RiskTier[]).map((tKey) => {
                 const meta = RISK_TIER_META[tKey];
                 const cnt = kpiSummary.tierCounts[tKey] || 0;
                 const pct = ((cnt / Math.max(1, kpiSummary.totalBlok)) * 100).toFixed(1);
@@ -518,15 +509,22 @@ export default function ExecutiveRcaSection({
               <tbody className="divide-y divide-[#1E2942]">
                 {topProblemBlocks.map((blk) => {
                   const isSelected = activeBlockDiag?.featId === blk.featId;
+                  const srcFeat = features.find((f) => f.id === blk.featId);
                   return (
                     <tr
                       key={blk.featId}
-                      onClick={() => setSelectedBlokFeatId(blk.featId)}
+                      onClick={() => {
+                        setSelectedBlokFeatId(blk.featId);
+                        if (onFocusFeatureOnMap && srcFeat) {
+                          onFocusFeatureOnMap(blk.featId, srcFeat.layer_id);
+                        }
+                      }}
                       className={`cursor-pointer transition-colors ${
                         isSelected
                           ? 'bg-emerald-500/15 border-l-2 border-emerald-400'
                           : 'hover:bg-[#131D31]/80'
                       }`}
+                      title="Klik untuk melihat RCA dan mengarahkan peta ke blok ini"
                     >
                       <td className="py-2.5 px-3 font-bold text-white whitespace-nowrap">
                         {blk.blokName}

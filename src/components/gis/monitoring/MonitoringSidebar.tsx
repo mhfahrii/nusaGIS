@@ -1,16 +1,10 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   IconFilter,
   IconRefresh,
-  IconChevronRight,
-  IconLayers,
-  IconEye,
-  IconEyeOff,
-  IconZoomTo,
-  IconPencil,
   IconTrash,
   IconClose,
 } from '../GisIcons';
@@ -20,7 +14,6 @@ import {
   matchPerusahaanFilter,
 } from '@/lib/gis/rpnEntities';
 import {
-  parseWilayahHierarchy,
   resolveLokasiLabel,
   matchWilayahFilter,
   formatKebunOptionLabel,
@@ -65,6 +58,10 @@ interface MonitoringSidebarProps {
   blokOptions?: DropdownOption<string>[];
   selectedBlokValue?: string | null;
   onSelectBlok?: (value: string | null) => void;
+  filterProdStatus?: string;
+  onSelectFilterProdStatus?: (status: string) => void;
+  filterHealthStatus?: string;
+  onSelectFilterHealthStatus?: (status: string) => void;
   onResetFilters: () => void;
   // Manajemen Layer Props (Dipindahkan ke Sidebar Kiri)
   layers?: LayerPeta[];
@@ -101,24 +98,18 @@ export function MonitoringSidebar({
   blokOptions = [],
   selectedBlokValue = null,
   onSelectBlok,
+  filterProdStatus = '',
+  onSelectFilterProdStatus,
+  filterHealthStatus = '',
+  onSelectFilterHealthStatus,
   onResetFilters,
   layers = [],
   allLayers,
-  selectedLayerId = null,
-  onSelectLayer,
-  onToggleLayerVisibility,
-  onZoomToLayer,
-  onRenameLayer,
   onDeleteLayer,
   onDeleteWilayah,
   isMandorLocked = false,
   lockedAfdelingName,
 }: MonitoringSidebarProps) {
-  // State untuk Rename Layer langsung di sidebar
-  const [renamingLayerId, setRenamingLayerId] = useState<number | null>(null);
-  const [renamingText, setRenamingText] = useState('');
-
-  // State Modal Konfirmasi Hapus Data (Wilayah atau Layer)
   const [deleteModal, setDeleteModal] = useState<{
     type: 'wilayah' | 'layer';
     id?: number;
@@ -128,38 +119,6 @@ export function MonitoringSidebar({
     totalFiles?: number;
   } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  // State collapse untuk pengelompokan wilayah di daftar layer
-  const [collapsedWilayah, setCollapsedWilayah] = useState<Record<string, boolean>>({});
-  const toggleWilayahCollapse = (wil: string) => {
-    setCollapsedWilayah((prev) => ({ ...prev, [wil]: !prev[wil] }));
-  };
-
-  // Pengelompokan Hirarkis Layer GIS: Lokasi (Kota/Kabupaten) -> Kebun -> Layers
-  const groupedLayers = useMemo(() => {
-    const result: Record<string, Record<string, LayerPeta[]>> = {};
-
-    layers.forEach((layer) => {
-      const matchKebun = kebunList.find((k) => k.id === layer.kebun_id);
-      const rawWil = layer.wilayah || matchKebun?.wilayah || '';
-      const lokasiName =
-        resolveLokasiLabel(
-          matchKebun?.kabupaten_kota || layer.kabupaten_kota,
-          rawWil,
-          layer.provinsi || matchKebun?.provinsi
-        ) || 'Lokasi Belum Ditentukan';
-
-      const parsed = parseWilayahHierarchy(rawWil);
-      const kbnBase = (layer.nama_kebun || matchKebun?.nama_kebun || 'Kebun Umum').trim();
-      const kab = (matchKebun?.kabupaten_kota || layer.kabupaten_kota || parsed.kabupatenKota || '').trim();
-      const kbnLabel = kab && kab.toLowerCase() !== lokasiName.toLowerCase() ? `${kbnBase} (${kab})` : kbnBase;
-
-      if (!result[lokasiName]) result[lokasiName] = {};
-      if (!result[lokasiName][kbnLabel]) result[lokasiName][kbnLabel] = [];
-      result[lokasiName][kbnLabel].push(layer);
-    });
-
-    return result;
-  }, [layers, kebunList]);
 
   // 1. Daftar resmi 5 Puslit PT RPN + perusahaan tambahan dari DB (tanpa duplikat)
   const rawPerusahaan = kebunList
@@ -446,6 +405,38 @@ export function MonitoringSidebar({
             disabled={!selectedKebunId || blokOptions.length === 0}
             searchable
           />
+        )}
+
+        {/* 6 & 7. Filter Independen Status Produktivitas & Status Kesehatan */}
+        {(onSelectFilterProdStatus || onSelectFilterHealthStatus) && (
+          <div className="pt-2.5 mt-2 border-t border-white/10 space-y-2.5">
+            {onSelectFilterProdStatus && (
+              <CustomFilterDropdown<string>
+                label="Status Produktivitas"
+                value={filterProdStatus || null}
+                placeholder="Semua Status Produktivitas"
+                options={[
+                  { value: 'normal', label: '🟢 Aman (Optimal)' },
+                  { value: 'high', label: '🟠 Rawan (Perlu Action)' },
+                  { value: 'critical', label: '🔴 Kritis (Prioritas)' },
+                ]}
+                onChange={(val) => onSelectFilterProdStatus(val || '')}
+              />
+            )}
+            {onSelectFilterHealthStatus && (
+              <CustomFilterDropdown<string>
+                label="Status Kesehatan"
+                value={filterHealthStatus || null}
+                placeholder="Semua Status Kesehatan"
+                options={[
+                  { value: 'normal', label: '🟢 Sehat' },
+                  { value: 'high', label: '🟠 Rawan (Perlu Pemulihan)' },
+                  { value: 'critical', label: '🔴 Sakit (Intensif)' },
+                ]}
+                onChange={(val) => onSelectFilterHealthStatus(val || '')}
+              />
+            )}
+          </div>
         )}
       </div>
 

@@ -55,22 +55,28 @@ export async function findActiveUserById(id: number): Promise<PenggunaPublik | n
 
   // Gabungkan dengan hak sementara yang sedang aktif disetujui admin (otomatis berakhir setelah 24 jam)
   try {
-    await query(
-      `UPDATE public.permintaan_hak_sementara
-       SET status = 'dicabut', diperbarui_pada = NOW()
-       WHERE pengguna_id = $1 AND status = 'disetujui'
-         AND diperbarui_pada < NOW() - INTERVAL '24 hours';`,
+    const tempRes = await query<{ id: number; jenis_hak: string; is_expired: boolean }>(
+      `SELECT id, jenis_hak, (diperbarui_pada < NOW() - INTERVAL '24 hours') AS is_expired
+       FROM public.permintaan_hak_sementara
+       WHERE pengguna_id = $1 AND status = 'disetujui';`,
       [id]
     );
-    const tempRes = await query<{ jenis_hak: string }>(
-      `SELECT jenis_hak FROM public.permintaan_hak_sementara
-       WHERE pengguna_id = $1 AND status = 'disetujui'
-         AND diperbarui_pada >= NOW() - INTERVAL '24 hours';`,
-      [id]
-    );
+    const expiredIds: number[] = [];
     for (const row of tempRes.rows) {
-      if (row.jenis_hak === 'upload_layer') baseHakAkses.upload_layer = true;
-      if (row.jenis_hak === 'edit_data') baseHakAkses.edit_data = true;
+      if (row.is_expired) {
+        expiredIds.push(Number(row.id));
+      } else {
+        if (row.jenis_hak === 'upload_layer') baseHakAkses.upload_layer = true;
+        if (row.jenis_hak === 'edit_data') baseHakAkses.edit_data = true;
+      }
+    }
+    if (expiredIds.length > 0) {
+      await query(
+        `UPDATE public.permintaan_hak_sementara
+         SET status = 'dicabut', diperbarui_pada = NOW()
+         WHERE id = ANY($1::int[]);`,
+        [expiredIds]
+      );
     }
   } catch {
     // Abaikan jika tabel belum dimigrasi

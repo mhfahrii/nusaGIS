@@ -9,7 +9,7 @@ import {
   SESSION_MAX_AGE_SECONDS,
   sessionCookieOptions,
 } from '@/lib/auth/session';
-import { catatAktivitas, KOLOM_PENGGUNA_PUBLIK } from '@/lib/auth/guard';
+import { catatAktivitas } from '@/lib/auth/guard';
 import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from '@/lib/auth/rate-limit';
 import { normalizeHakAkses, type PenggunaPublik } from '@/types/auth';
 

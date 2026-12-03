@@ -1,13 +1,18 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
-import Link from 'next/link';
+import React, { useEffect, useState, useMemo } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { IconChevronRight, IconClose } from '../GisIcons';
 import type { MonitoringStats } from '@/types/gis';
 import type { MapBlokFeature } from './MonitoringMap';
-import { extractFeatureIntel } from '@/lib/gis/attributeExtractor';
-import { formatPerusahaanForPopup } from '@/lib/gis/rpnEntities';
 import { RISK_TIER_META, type BlockRiskDiagnosis, type RiskTier } from '@/lib/gis/rcaEngine';
+import type { CatatanAktivitasBlok, LaporanKendalaLapangan } from '@/types/perkebunan';
+import {
+  MonitoringSpecializedSidebars,
+  type MonitoringContextMode,
+} from './MonitoringSpecializedSidebars';
+
+export type { MonitoringContextMode };
 
 interface MonitoringRightPanelProps {
   isOpen: boolean;
@@ -28,8 +33,21 @@ interface MonitoringRightPanelProps {
   canEdit?: boolean;
   canDelete?: boolean;
   activeDiagnosis?: BlockRiskDiagnosis | null;
+  activeMapLayer?: 'produktivitas' | 'kesehatan';
+  onChangeActiveMapLayer?: (layer: 'produktivitas' | 'kesehatan') => void;
+  selectedRiskFilter?: RiskTier | 'all';
+  onChangeSelectedRiskFilter?: (tier: RiskTier | 'all') => void;
+  mapBlokFeatures?: MapBlokFeature[];
+  onSelectBlockFromSidebar?: (
+    featureId: number,
+    layerId: number,
+    layerType: 'produktivitas' | 'kesehatan'
+  ) => void;
   riskSummary?: Record<RiskTier, number>;
   onOpenAnalisa?: () => void;
+  monitoringMode?: MonitoringContextMode;
+  catatanList?: CatatanAktivitasBlok[];
+  kendalaList?: LaporanKendalaLapangan[];
 }
 
 const fmt = (val: number | undefined | null, digits = 2) =>
@@ -37,19 +55,6 @@ const fmt = (val: number | undefined | null, digits = 2) =>
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
-
-function isValidVal(val: unknown): boolean {
-  if (val === undefined || val === null) return false;
-  const s = String(val).trim();
-  return (
-    s !== '' &&
-    s !== '-' &&
-    s !== '--' &&
-    s.toLowerCase() !== 'null' &&
-    s.toLowerCase() !== 'none' &&
-    s.toLowerCase() !== 'undefined'
-  );
-}
 
 export function MonitoringRightPanel({
   isOpen,
@@ -60,50 +65,36 @@ export function MonitoringRightPanel({
   periodMonth,
   periodYear,
   activeKebunName,
-  activeAfdelingName,
   activeBlokName,
   selectedBlokFeature = null,
-  onClearSelectedBlok,
-  onFeatureUpdated,
-  onFeatureDeleted,
-  isAdmin = false,
-  canEdit = false,
-  canDelete = false,
-  activeDiagnosis,
-  riskSummary,
-  onOpenAnalisa,
+  activeMapLayer = 'produktivitas',
+  onChangeActiveMapLayer,
+  selectedRiskFilter = 'all',
+  onChangeSelectedRiskFilter,
+  mapBlokFeatures = [],
+  onSelectBlockFromSidebar,
+  monitoringMode = 'overview',
+  catatanList = [],
+  kendalaList = [],
 }: MonitoringRightPanelProps) {
-  // Inline Edit State untuk Detail Blok di Panel Kanan
-  const [isEditing, setIsEditing] = useState(false);
-  const [savingEdit, setSavingEdit] = useState(false);
-  const [editNamaBlok, setEditNamaBlok] = useState('');
-  const [editKomoditas, setEditKomoditas] = useState('Teh');
-  const [editLuasBaku, setEditLuasBaku] = useState('');
-  const [editAfdeling, setEditAfdeling] = useState('');
-  const [editStatusLahan, setEditStatusLahan] = useState('');
-  const [editTargetTon, setEditTargetTon] = useState('');
-  const [panelFeedback, setPanelFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+  const [liveDateLabel, setLiveDateLabel] = useState('');
 
-  // Reset edit mode ketika user mengklik blok lain
   useEffect(() => {
-    setIsEditing(false);
-  }, [selectedBlokFeature?.featureId]);
-
-  if (!isOpen && !isMobileOpen) {
-    return (
-      <div className="hidden lg:flex w-11 bg-(--map-chrome) border-l border-(--map-chrome-border) flex-col items-center py-3 select-none shrink-0 z-20">
-        <button
-          type="button"
-          onClick={onToggle}
-          className="min-w-10 min-h-10 flex items-center justify-center rounded-lg bg-(--map-chrome-elevated) border border-(--map-chrome-border) text-slate-400 hover:text-emerald-400 hover:border-emerald-500/40 transition-colors cursor-pointer nusa-focus"
-          title="Buka Panel Ringkasan Kebun"
-          aria-label="Buka Panel Ringkasan Kebun"
-        >
-          <span className="text-xs font-semibold text-emerald-400">Info</span>
-        </button>
-      </div>
-    );
-  }
+    const updateDate = () => {
+      const formatted = new Date().toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+      setLiveDateLabel((prev) => (prev === formatted ? prev : formatted));
+    };
+    const initTimer = setTimeout(updateDate, 0);
+    const interval = setInterval(updateDate, 60_000);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(interval);
+    };
+  }, []);
 
   const luasUkurHa = stats?.total_luas_ha ?? 0;
   const luasBakuHa = stats?.total_luas_baku_ha;
@@ -125,6 +116,7 @@ export function MonitoringRightPanel({
     if (auditStatus === 'lebih') return '#38BDF8';
     return '#F59E0B';
   }, [auditStatus, selisihPct]);
+
   const auditLabel = useMemo(() => {
     if (selisihPct !== undefined && Math.abs(selisihPct) < 1) return 'Selisih kecil: masih dalam batas wajar';
     if (auditStatus === 'sesuai') return 'Sesuai dokumen';
@@ -132,8 +124,39 @@ export function MonitoringRightPanel({
     return 'Luas fisik lebih kecil';
   }, [auditStatus, selisihPct]);
 
+  // Simpan query beserta scope aktif agar otomatis kosong saat layer/tier berganti tanpa useEffect
+  const searchScope = `${activeMapLayer}:${selectedRiskFilter}`;
+  const [searchState, setSearchState] = useState<{ scope: string; query: string }>({
+    scope: searchScope,
+    query: '',
+  });
+  const blockSearchQuery = searchState.scope === searchScope ? searchState.query : '';
+
+  const { prodByTier, healthByTier, totalNonOuterBloks } = useMemo(() => {
+    const prod: Record<RiskTier, MapBlokFeature[]> = { normal: [], moderate: [], high: [], critical: [] };
+    const health: Record<RiskTier, MapBlokFeature[]> = { normal: [], moderate: [], high: [], critical: [] };
+    let total = 0;
+
+    for (const f of mapBlokFeatures) {
+      if (f.isOuterBoundary || !f.diagnosis) continue;
+      total += 1;
+      prod[f.diagnosis.productivityDiagnosis.tier]?.push(f);
+      health[f.diagnosis.healthDiagnosis.tier]?.push(f);
+    }
+
+    const sortByName = (a: MapBlokFeature, b: MapBlokFeature) =>
+      a.name.localeCompare(b.name, 'id', { numeric: true });
+    (['normal', 'high', 'critical'] as RiskTier[]).forEach((t) => {
+      prod[t].sort(sortByName);
+      health[t].sort(sortByName);
+    });
+
+    return { prodByTier: prod, healthByTier: health, totalNonOuterBloks: total };
+  }, [mapBlokFeatures]);
+
   const [openSections, setOpenSections] = useState({
     ringkasan: true,
+    produktivitas: true,
     kesehatan: true,
     luas: true,
     produksi: true,
@@ -142,573 +165,6 @@ export function MonitoringRightPanel({
 
   const toggleSection = (key: keyof typeof openSections) => {
     setOpenSections((s) => ({ ...s, [key]: !s[key] }));
-  };
-
-  const perluPantau =
-    (riskSummary?.moderate ?? 0) + (riskSummary?.high ?? 0) + (riskSummary?.critical ?? 0);
-
-  // Siapkan data detail blok jika ada blok yang sedang dipilih di peta (Opsi A)
-  const renderSelectedBlokDetail = () => {
-    if (!selectedBlokFeature) return null;
-    const props = (selectedBlokFeature.properties || {}) as Record<string, unknown>;
-    const layer = selectedBlokFeature.layer;
-    const featId = selectedBlokFeature.featureId;
-    const diag = selectedBlokFeature.diagnosis || activeDiagnosis;
-
-    const intel = extractFeatureIntel(props, {
-      featId,
-      layerName: layer?.nama_layer,
-      perusahaan: layer?.perusahaan,
-      namaKebun: layer?.nama_kebun,
-      wilayah: layer?.wilayah,
-      komoditas: layer?.komoditas,
-      isSingleBoundaryLayer: layer?.jumlah_fitur === 1,
-    });
-
-    // Header Kode Standar RPN di sebelah titik warna (ganti KODE_KEBUN_GAMBUNG menjadi RPN-PPTK-15-KBN48-AFD3-...)
-    const kodeRpnHeader = String(
-      props.Kode_Kebun ||
-        props.kode_kebun ||
-        props.KODE_KEBUN ||
-        props.kode_blok ||
-        props.KODE_BLOK ||
-        layer?.nama_kebun ||
-        'Blok Kebun'
-    ).trim();
-
-    const rawPerusahaan =
-      props.perusahaan || props.Perusahaan || props.PERUSAHAAN || props.holding || layer?.perusahaan || '';
-    const displayPerusahaan = formatPerusahaanForPopup(String(rawPerusahaan || ''), {
-      namaKebun: layer?.nama_kebun,
-      wilayah: layer?.wilayah,
-      layerName: layer?.nama_layer,
-      komoditas: layer?.komoditas,
-    });
-
-    // Susun baris atribut bersih: HAPUS redundansi (Kode_Kebun, Puslit, Lokasi) & kolom teknis (OID_, DBF, dll)
-    const rows: Array<{ label: string; value: string; accent?: string }> = [];
-    if (isValidVal(displayPerusahaan)) {
-      rows.push({ label: 'Perusahaan', value: displayPerusahaan });
-    }
-    rows.push({ label: 'Komoditas', value: intel.commodity.label });
-    if (isValidVal(intel.afdelingGroup)) {
-      rows.push({ label: 'Afdeling', value: String(intel.afdelingGroup) });
-    }
-    if (isValidVal(intel.statusLahan)) {
-      rows.push({ label: 'Status Lahan', value: intel.statusLahan });
-    }
-    if (isValidVal(intel.varietas)) {
-      rows.push({ label: 'Varietas', value: intel.varietas });
-    }
-    if (isValidVal(intel.mtFormatted)) {
-      rows.push({ label: 'Masa Tanam', value: intel.mtFormatted });
-    }
-    if (isValidVal(layer?.wilayah)) {
-      rows.push({ label: 'Wilayah', value: String(layer?.wilayah) });
-    }
-
-    // Kolom Aktivitas Terakhir (hasil input dari Dashboard Catatan Harian Mandor)
-    const rawAkt = String(props.aktivitas_terakhir || '').trim();
-    const rawTgl = String(props.tanggal_aktivitas_terakhir || '').trim();
-    const rawVerif = String(props.status_verifikasi_aktivitas || '').trim();
-    const rawPetugas = String(props.petugas_terakhir || '').trim();
-    const rawCatatan = String(props.catatan_terakhir || '').trim();
-    if (rawAkt) {
-      const verifText =
-        rawVerif === 'disetujui_kepala_kebun'
-          ? ' · Disetujui Kepala Kebun'
-          : rawVerif === 'diverifikasi_asisten'
-          ? ' · Terverifikasi Asisten'
-          : rawVerif === 'ditolak'
-          ? ' · Ditolak (Perlu Revisi)'
-          : rawVerif === 'menunggu_asisten'
-          ? ' · Menunggu Asisten'
-          : '';
-      rows.push({
-        label: 'Aktivitas Terakhir',
-        value: `${rawAkt}${rawTgl ? ` (${rawTgl})` : ''}${verifText}`,
-        accent: rawVerif === 'ditolak' ? '#F87171' : '#10B981',
-      });
-      rows.push({
-        label: 'Catatan Harian',
-        value: rawCatatan || '-',
-        accent: rawCatatan ? '#E2E8F0' : '#8B9BB4',
-      });
-      if (rawPetugas) {
-        rows.push({
-          label: 'Petugas Lapangan',
-          value: rawPetugas,
-        });
-      }
-    } else {
-      rows.push({
-        label: 'Aktivitas Terakhir',
-        value: 'Belum ada catatan harian',
-        accent: '#94A3B8',
-      });
-      rows.push({
-        label: 'Catatan Harian',
-        value: '-',
-        accent: '#8B9BB4',
-      });
-    }
-
-    const rawKendala = String(props.kendala_aktif || '').trim();
-    if (rawKendala) {
-      rows.push({ label: 'Kendala Lapangan', value: rawKendala, accent: '#F59E0B' });
-    }
-
-    // Pertahankan koordinat Lat & Long jika ada di data (sesuai arahan atasan)
-    if (isValidVal(props.Lat ?? props.lat)) {
-      rows.push({ label: 'Lat', value: String(props.Lat ?? props.lat) });
-    }
-    if (isValidVal(props.Long ?? props.long)) {
-      rows.push({ label: 'Long', value: String(props.Long ?? props.long) });
-    }
-
-    const startEdit = () => {
-      setEditNamaBlok(intel.blokName);
-      setEditKomoditas(intel.commodity.label);
-      setEditLuasBaku(intel.luasBakuHa !== null ? String(intel.luasBakuHa) : String(intel.luasUkurHa));
-      setEditAfdeling(intel.afdelingGroup || '');
-      setEditStatusLahan(intel.statusLahan || '');
-      setEditTargetTon(intel.estimasiPanenTon > 0 ? String(intel.estimasiPanenTon) : '');
-      setIsEditing(true);
-    };
-
-    const handleSaveInlineEdit = async (e: React.FormEvent) => {
-      e.preventDefault();
-      setSavingEdit(true);
-      setPanelFeedback(null);
-      try {
-        const res = await fetch('/api/gis/features', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id: featId,
-            nama_blok: editNamaBlok.trim(),
-            komoditas: editKomoditas,
-            luas_baku: editLuasBaku,
-            afdeling: editAfdeling.trim(),
-            status_lahan: editStatusLahan.trim(),
-            target_produksi_ton: editTargetTon,
-          }),
-        });
-        const j = await res.json().catch(() => null);
-        if (!res.ok) {
-          setPanelFeedback({ type: 'error', text: j?.message || 'Gagal menyimpan perubahan blok.' });
-          return;
-        }
-        setIsEditing(false);
-        setPanelFeedback({ type: 'success', text: 'Perubahan data blok berhasil disimpan.' });
-        onFeatureUpdated?.();
-      } catch {
-        setPanelFeedback({ type: 'error', text: 'Terjadi kesalahan koneksi saat menyimpan data.' });
-      } finally {
-        setSavingEdit(false);
-      }
-    };
-
-    const handleDeleteBlock = async () => {
-      if (!window.confirm(`Apakah Anda yakin ingin menghapus blok "${intel.blokName}"?`)) return;
-      setPanelFeedback(null);
-      try {
-        const res = await fetch(`/api/gis/features?id=${featId}`, { method: 'DELETE' });
-        if (res.ok) {
-          onFeatureDeleted?.(featId, selectedBlokFeature.layerId);
-          onClearSelectedBlok?.();
-        } else {
-          const j = await res.json().catch(() => null);
-          setPanelFeedback({ type: 'error', text: j?.message || 'Gagal menghapus blok.' });
-        }
-      } catch {
-        setPanelFeedback({ type: 'error', text: 'Terjadi kesalahan jaringan saat menghapus blok.' });
-      }
-    };
-
-    const isProblemBlock = diag && (diag.tier === 'high' || diag.tier === 'critical');
-
-    return (
-      <div className="space-y-3 animate-in fade-in duration-150">
-        {/* Header Kartu Detail Blok */}
-        <div className="p-3 bg-(--map-chrome-elevated) border border-emerald-500/30 rounded-xl space-y-2.5 shadow-md">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 mb-0.5">
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: diag?.color || '#10B981' }}
-                />
-                <span
-                  className="text-xs font-bold tracking-wide text-emerald-400 font-mono truncate"
-                  title={kodeRpnHeader}
-                >
-                  {kodeRpnHeader}
-                </span>
-              </div>
-              <h3 className="text-base font-extrabold text-slate-100 leading-snug truncate" title={intel.blokName}>
-                {intel.blokName}
-              </h3>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {diag && (
-                <span
-                  className="px-2.5 py-0.5 rounded-md text-xs font-extrabold text-white whitespace-nowrap"
-                  style={{ backgroundColor: diag.color }}
-                >
-                  {diag.tierBadge}
-                </span>
-              )}
-              {onClearSelectedBlok && (
-                <button
-                  type="button"
-                  onClick={onClearSelectedBlok}
-                  className="p-1.5 rounded-md bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white transition-colors cursor-pointer nusa-focus"
-                  title="Tutup Detail Blok & Kembali ke Ringkasan Kebun"
-                  aria-label="Tutup Detail Blok"
-                >
-                  <IconClose className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Luas & Estimasi Produksi Blok */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
-              <div className="text-xs font-bold text-slate-300 uppercase tracking-wide">Luas Ukur Peta</div>
-              <div className="text-xl font-black text-emerald-400 font-mono mt-1">
-                {intel.luasUkurHa > 0 ? `${intel.luasUkurHa.toFixed(2)} Ha` : '-'}
-              </div>
-            </div>
-            {intel.luasBakuHa !== null && intel.luasBakuHa > 0 ? (
-              <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
-                <div className="text-xs font-bold text-slate-300 uppercase tracking-wide">Luas Baku Dokumen</div>
-                <div className="text-xl font-black text-slate-100 font-mono mt-1">
-                  {intel.luasBakuHa.toFixed(2)} Ha
-                </div>
-              </div>
-            ) : (
-              <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
-                <div className="text-xs font-bold text-emerald-300 uppercase tracking-wide">Est. {intel.commodity.yieldUnit}</div>
-                <div className="text-xl font-black text-emerald-400 font-mono mt-1">
-                  {intel.estimasiPanenTon.toLocaleString('id-ID', { maximumFractionDigits: 1 })} Ton
-                </div>
-              </div>
-            )}
-          </div>
-
-          {intel.luasBakuHa !== null && intel.luasBakuHa > 0 && (
-            <div className="p-3 rounded-xl bg-white/[0.04] border border-white/10 space-y-2">
-              <div className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Perbandingan Luas</div>
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-18 text-slate-300 shrink-0">Ukur GIS</span>
-                  <div className="flex-1 h-2.5 rounded-full bg-white/10 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-emerald-400"
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          Math.round((intel.luasUkurHa / Math.max(intel.luasUkurHa, intel.luasBakuHa, 0.01)) * 100)
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                  <span className="font-mono font-bold text-slate-100 w-16 text-right shrink-0">
-                    {intel.luasUkurHa.toFixed(2)} Ha
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <span className="w-18 text-slate-300 shrink-0">Dokumen</span>
-                  <div className="flex-1 h-2.5 rounded-full bg-white/10 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-amber-400"
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          Math.round((intel.luasBakuHa / Math.max(intel.luasUkurHa, intel.luasBakuHa, 0.01)) * 100)
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                  <span className="font-mono font-bold text-slate-100 w-16 text-right shrink-0">
-                    {intel.luasBakuHa.toFixed(2)} Ha
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {intel.luasBakuHa !== null && intel.luasBakuHa > 0 && intel.estimasiPanenTon > 0 && (
-            <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 grid grid-cols-2 gap-3">
-              <div>
-                <div className="text-xs font-bold text-emerald-300 uppercase tracking-wide">
-                  Est. {intel.commodity.yieldUnit}
-                </div>
-                <div className="text-lg font-black text-emerald-400 font-mono mt-1">
-                  {intel.estimasiPanenTon.toLocaleString('id-ID', { maximumFractionDigits: 1 })} Ton
-                </div>
-              </div>
-              {intel.estimasiOlahanTon !== null && intel.commodity.processedUnit && (
-                <div>
-                  <div className="text-xs font-bold text-sky-300 uppercase tracking-wide">
-                    {intel.commodity.processedLabel || 'Hasil Olahan'}
-                  </div>
-                  <div className="text-lg font-black text-sky-300 font-mono mt-1">
-                    {intel.estimasiOlahanTon.toLocaleString('id-ID', { maximumFractionDigits: 2 })} Ton
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Diagnosis Masalah Blok (Khusus Oranye Rawan & Merah Pekat Kritis) */}
-          {isProblemBlock && diag && (
-            <div
-              className="p-3 rounded-xl space-y-2.5"
-              style={{
-                backgroundColor: diag.tier === 'critical' ? '#450a0a85' : '#43140785',
-                border: `1px solid ${diag.color}`,
-              }}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-white uppercase tracking-wide">
-                  ⚠️ Masalah Blok ({diag.tier === 'critical' ? 'Kritis' : 'Rawan'})
-                </span>
-                <span
-                  className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold text-white whitespace-nowrap shrink-0"
-                  style={{ backgroundColor: diag.color }}
-                >
-                  {diag.perubahanProduksiPct}% vs Target
-                </span>
-              </div>
-              <ul className="space-y-1.5 text-xs text-slate-100 list-disc pl-4 leading-relaxed">
-                {diag.problemBullets.slice(0, 3).map((b, i) => (
-                  <li key={i}>{b}</li>
-                ))}
-              </ul>
-              <div className="pt-2 border-t border-white/15 space-y-1.5">
-                <div className="text-xs font-bold text-emerald-300">Rekomendasi Prioritas:</div>
-                {diag.recommendations.slice(0, 2).map((rec, i) => (
-                  <div key={i} className="text-xs text-emerald-100 leading-relaxed">
-                    ✓ {rec}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Progres Pemulihan Bertahap (Kritis -> Rawan -> Waspada -> Aman) */}
-          {diag?.recoveryProgress && diag.recoveryProgress.totalRequired > 0 && (
-            <div className="p-3 rounded-xl bg-sky-950/35 border border-sky-400/35 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-sky-300 uppercase tracking-wide">
-                  Tahap Pemulihan ({diag.recoveryProgress.solvedCount}/{diag.recoveryProgress.totalRequired})
-                </span>
-                {diag.recoveryProgress.nextTier && (
-                  <span
-                    className="px-2 py-0.5 rounded-md text-[11px] font-bold text-white whitespace-nowrap shrink-0"
-                    style={{ backgroundColor: RISK_TIER_META[diag.recoveryProgress.nextTier].color }}
-                  >
-                    Target: {RISK_TIER_META[diag.recoveryProgress.nextTier].shortLabel}
-                  </span>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                {diag.recoveryProgress.checklist.map((item) => (
-                  <div
-                    key={item.key}
-                    className={`p-2.5 rounded-lg border text-xs leading-relaxed ${
-                      item.solved
-                        ? 'bg-emerald-950/45 border-emerald-500/40 text-emerald-200'
-                        : 'bg-white/[0.05] border-white/12 text-slate-100'
-                    }`}
-                  >
-                    <div className="font-bold flex items-center gap-2">
-                      <span>{item.solved ? '✓' : '○'}</span>
-                      <span className={item.solved ? 'line-through opacity-80' : ''}>{item.label}</span>
-                    </div>
-                    <div className="text-[11px] text-slate-300 pl-5 mt-1">
-                      {item.solved
-                        ? `Teratasi: ${item.solvedByActivity || 'Terverifikasi'}`
-                        : `Tindakan wajib: ${item.requiredAction}`}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {diag.recoveryProgress.lastPromotionNote && (
-                <div className="text-[11px] text-sky-100 bg-sky-500/15 border border-sky-400/30 rounded-lg px-2.5 py-1.5 leading-relaxed">
-                  {diag.recoveryProgress.lastPromotionNote}
-                </div>
-              )}
-              <div className="text-[11px] text-slate-300/90 leading-relaxed">
-                Status warna naik 1 tingkat setelah seluruh tindakan di atas dicatat &amp; diverifikasi Asisten/Kepala Kebun.
-              </div>
-            </div>
-          )}
-
-          {/* Tabel Atribut Bersih atau Mode Inline Edit */}
-          {!isEditing ? (
-            <div className="rounded-xl border border-white/12 overflow-hidden">
-              <table className="w-full text-left border-collapse text-xs">
-                <tbody className="divide-y divide-white/10">
-                  {rows.map((r, idx) => (
-                    <tr key={r.label} className={idx % 2 === 0 ? 'bg-white/[0.03]' : 'bg-white/[0.06]'}>
-                      <td className="py-2 px-3 text-slate-300 font-semibold w-[40%] align-top">
-                        {r.label}
-                      </td>
-                      <td
-                        className="py-2 px-3 font-bold align-top wrap-break-word"
-                        style={{ color: r.accent || '#F8FAFC' }}
-                      >
-                        {r.value}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <form onSubmit={handleSaveInlineEdit} className="space-y-2 p-2.5 rounded-lg bg-(--map-canvas) border border-emerald-500/40/40 text-xs">
-              <div className="flex items-center justify-between text-[10px] font-bold text-emerald-400">
-                <span>Edit Informasi Blok</span>
-                <span className="text-(--map-text-muted) font-normal">Luas Peta Terkunci</span>
-              </div>
-              <div>
-                <label className="block text-[10px] text-(--map-text-muted) mb-0.5">Nama Blok / Petak</label>
-                <input
-                  type="text"
-                  value={editNamaBlok}
-                  onChange={(e) => setEditNamaBlok(e.target.value)}
-                  className="w-full px-2 py-1 rounded bg-(--map-chrome-elevated) border border-(--map-chrome-border) text-xs text-(--map-text)"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[10px] text-(--map-text-muted) mb-0.5">Komoditas</label>
-                  <select
-                    value={editKomoditas}
-                    onChange={(e) => setEditKomoditas(e.target.value)}
-                    className="w-full px-2 py-1 rounded bg-(--map-chrome-elevated) border border-(--map-chrome-border) text-xs text-(--map-text)"
-                  >
-                    {['Teh', 'Tebu', 'Kelapa Sawit', 'Karet', 'Kina', 'Kopi', 'Kakao'].map((k) => (
-                      <option key={k} value={k}>
-                        {k}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[10px] text-(--map-text-muted) mb-0.5">Luas Baku (Ha)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={editLuasBaku}
-                    onChange={(e) => setEditLuasBaku(e.target.value)}
-                    className="w-full px-2 py-1 rounded bg-(--map-chrome-elevated) border border-(--map-chrome-border) text-xs text-(--map-text) font-mono"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[10px] text-(--map-text-muted) mb-0.5">Afdeling</label>
-                  <input
-                    type="text"
-                    value={editAfdeling}
-                    onChange={(e) => setEditAfdeling(e.target.value)}
-                    className="w-full px-2 py-1 rounded bg-(--map-chrome-elevated) border border-(--map-chrome-border) text-xs text-(--map-text)"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-(--map-text-muted) mb-0.5">Status Lahan</label>
-                  <input
-                    type="text"
-                    value={editStatusLahan}
-                    onChange={(e) => setEditStatusLahan(e.target.value)}
-                    className="w-full px-2 py-1 rounded bg-(--map-chrome-elevated) border border-(--map-chrome-border) text-xs text-(--map-text)"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-[10px] text-(--map-text-muted) mb-0.5">Target Produksi (Ton)</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={editTargetTon}
-                  onChange={(e) => setEditTargetTon(e.target.value)}
-                  className="w-full px-2 py-1 rounded bg-(--map-chrome-elevated) border border-(--map-chrome-border) text-xs text-emerald-400 font-mono font-bold"
-                />
-              </div>
-              <div className="flex items-center justify-end gap-1.5 pt-1.5">
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(false)}
-                  className="px-2.5 py-1 rounded bg-(--map-chrome-elevated) border border-(--map-chrome-border) text-[10px] text-(--map-text-muted) hover:text-(--map-text) cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingEdit}
-                  className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold cursor-pointer disabled:opacity-50"
-                >
-                  {savingEdit ? 'Menyimpan...' : 'Simpan'}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* Action Bar: Edit Info + (GeoJSON, KML & Hapus KHUSUS ADMIN) */}
-          <div className="pt-2 border-t border-(--map-chrome-border) flex flex-wrap items-center justify-between gap-1.5">
-            {canEdit && !isEditing && (
-              <button
-                type="button"
-                onClick={startEdit}
-                className="px-2.5 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-400 text-[10.5px] font-bold cursor-pointer"
-              >
-                ✎ Edit Info
-              </button>
-            )}
-
-            <div className="flex items-center gap-1.5 ml-auto">
-              {/* Tombol GeoJSON & KML khusus untuk ADMIN saja */}
-              {isAdmin && (
-                <>
-                  <a
-                    href={`/api/gis/export?feature_id=${featId}&format=geojson`}
-                    target="_blank"
-                    download={`${intel.blokName}.geojson`}
-                    className="px-2 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold transition-colors"
-                  >
-                    GeoJSON
-                  </a>
-                  <a
-                    href={`/api/gis/export?feature_id=${featId}&format=kml`}
-                    target="_blank"
-                    download={`${intel.blokName}.kml`}
-                    className="px-2 py-1 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-[10px] font-bold transition-colors"
-                  >
-                    KML
-                  </a>
-                </>
-              )}
-              {canDelete && (
-                <button
-                  type="button"
-                  onClick={handleDeleteBlock}
-                  className="px-2 py-1 rounded-md bg-rose-950 hover:bg-rose-900 border border-rose-800 text-rose-300 text-[10px] font-bold cursor-pointer"
-                >
-                  Hapus
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
   };
 
   return (
@@ -722,15 +178,15 @@ export function MonitoringRightPanel({
       )}
 
       {!isOpen && (
-        <div className="hidden lg:flex w-10 bg-(--map-chrome) border-l border-(--map-chrome-border) flex-col items-center py-3 select-none shrink-0 z-20">
+        <div className="hidden lg:flex w-11 bg-(--map-chrome) border-l border-(--map-chrome-border) flex-col items-center py-3 select-none shrink-0 z-20">
           <button
             type="button"
             onClick={onToggle}
-            className="p-2 rounded-lg bg-(--map-chrome-elevated) border border-(--map-chrome-border) hover:border-emerald-500/40 text-(--map-text-muted) hover:text-emerald-400 transition-colors shadow-md cursor-pointer"
+            className="min-w-9 min-h-9 px-1.5 flex items-center justify-center rounded-lg bg-(--map-chrome-elevated) border border-(--map-chrome-border) hover:border-emerald-500/40 text-(--map-text-muted) hover:text-emerald-400 transition-colors cursor-pointer nusa-focus"
             title="Buka Panel Ringkasan Kebun"
             aria-label="Buka Panel Ringkasan Kebun"
           >
-            <span className="text-[10px] font-bold text-emerald-400">Info</span>
+            <span className="text-[11px] font-semibold text-emerald-400">Info</span>
           </button>
         </div>
       )}
@@ -747,10 +203,26 @@ export function MonitoringRightPanel({
         <div className="min-h-11 px-3 py-2 border-b border-white/10 flex items-center justify-between shrink-0 bg-white/[0.03]">
           <div>
             <div className="text-sm font-bold text-slate-100 leading-tight">
-              {`${periodMonth} ${periodYear}`}
+              {monitoringMode === 'produksi'
+                ? 'Ringkasan Produksi'
+                : monitoringMode === 'kesehatan'
+                ? 'Ringkasan Kesehatan'
+                : monitoringMode === 'pupuk'
+                ? 'Ringkasan Pemupukan'
+                : monitoringMode === 'pemeliharaan'
+                ? 'Ringkasan Pemeliharaan'
+                : liveDateLabel || `${periodMonth} ${periodYear}`}
             </div>
             <div className="text-[11px] text-slate-400">
-              Ringkasan kebun &amp; produksi
+              {monitoringMode === 'produksi'
+                ? 'Capaian, yield & prioritas RCA'
+                : monitoringMode === 'kesehatan'
+                ? 'Status sehat/sakit, hama & pemulihan'
+                : monitoringMode === 'pupuk'
+                ? 'Status hara N-P-K & realisasi dosis'
+                : monitoringMode === 'pemeliharaan'
+                ? 'Rotasi rawat & keterlambatan blok'
+                : 'Ringkasan kebun & produksi'}
             </div>
           </div>
 
@@ -776,139 +248,300 @@ export function MonitoringRightPanel({
           )}
         </div>
 
-        {/* 2. Body Panel */}
         <div className="flex-1 overflow-y-auto p-3 space-y-3 custom-scrollbar text-sm">
-          {panelFeedback && (
-            <div
-              role="alert"
-              className={`p-2.5 rounded-lg border text-xs flex items-center justify-between gap-2 animate-in fade-in duration-150 ${
-                panelFeedback.type === 'error'
-                  ? 'bg-rose-950/80 border-rose-500/40 text-rose-100'
-                  : 'bg-emerald-950/80 border-emerald-500/40 text-emerald-100'
-              }`}
+          {monitoringMode !== 'overview' ? (
+            <MonitoringSpecializedSidebars
+              mode={monitoringMode}
+              mapBlokFeatures={mapBlokFeatures}
+              selectedBlokFeature={selectedBlokFeature}
+              selectedRiskFilter={selectedRiskFilter}
+              onChangeActiveMapLayer={onChangeActiveMapLayer}
+              onChangeSelectedRiskFilter={onChangeSelectedRiskFilter}
+              onSelectBlockFromSidebar={onSelectBlockFromSidebar}
+              catatanList={catatanList}
+              kendalaList={kendalaList}
+            />
+          ) : (
+            <>
+          <section className="rounded-xl border border-white/10 bg-white/[0.04] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => toggleSection('ringkasan')}
+              className="w-full flex items-center justify-between px-4 py-3 text-left cursor-pointer hover:bg-white/[0.06] min-h-11"
+              aria-expanded={openSections.ringkasan}
             >
-              <span>{panelFeedback.text}</span>
-              <button
-                type="button"
-                onClick={() => setPanelFeedback(null)}
-                className="text-white/70 hover:text-white cursor-pointer p-0.5"
-                aria-label="Tutup pesan"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-          {/* Ringkasan Umum Kebun (Detail Blok sekarang tampil sebagai Pop-up di area peta) */}
-          <>
-              {/* CARD A: Ringkasan Wilayah & Komoditas */}
-              <section className="rounded-xl border border-white/10 bg-white/[0.04] overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => toggleSection('ringkasan')}
-                  className="w-full flex items-center justify-between px-4 py-3 text-left cursor-pointer hover:bg-white/[0.06] min-h-11"
-                  aria-expanded={openSections.ringkasan}
-                >
-                  <span className="text-sm font-semibold text-slate-100">Ringkasan unit kebun</span>
-                  <span className="text-xs text-slate-400">{openSections.ringkasan ? '−' : '+'}</span>
-                </button>
-                {openSections.ringkasan && (
-                  <div className="px-4 pb-4 space-y-3 border-t border-white/10">
-                    <div className="grid grid-cols-2 gap-3 pt-3">
-                      <div>
-                        <p className="text-xs text-slate-400">Kebun</p>
-                        <p className="text-lg font-semibold text-slate-100 tabular-nums mt-0.5 truncate">
-                          {activeKebunName || stats?.total_kebun || '-'}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-slate-400">Total blok</p>
-                        <p className="text-lg font-semibold text-slate-100 tabular-nums mt-0.5">
-                          {totalBlok} <span className="text-xs font-normal text-slate-400">petak</span>
-                        </p>
-                      </div>
-                    </div>
-                    <div className="space-y-2 text-sm">
-                      {activeBlokName && (
-                        <p className="flex justify-between gap-2">
-                          <span className="text-slate-400">Blok aktif</span>
-                          <span className="font-medium text-emerald-400 truncate">{activeBlokName}</span>
-                        </p>
-                      )}
-                    </div>
+              <span className="text-sm font-semibold text-slate-100">Ringkasan unit kebun</span>
+              <span className="text-xs text-slate-400">{openSections.ringkasan ? '−' : '+'}</span>
+            </button>
+            {openSections.ringkasan && (
+              <div className="px-4 pb-4 space-y-3 border-t border-white/10">
+                <div className="grid grid-cols-2 gap-3 pt-3">
+                  <div>
+                    <p className="text-xs text-slate-400">Kebun</p>
+                    <p className="text-lg font-semibold text-slate-100 tabular-nums mt-0.5 truncate">
+                      {activeKebunName || stats?.total_kebun || '-'}
+                    </p>
                   </div>
+                  <div>
+                    <p className="text-xs text-slate-400">Total blok</p>
+                    <p className="text-lg font-semibold text-slate-100 tabular-nums mt-0.5">
+                      {totalBlok} <span className="text-xs font-normal text-slate-400">petak</span>
+                    </p>
+                  </div>
+                </div>
+                {activeBlokName && (
+                  <p className="flex justify-between gap-2 text-sm">
+                    <span className="text-slate-400">Blok aktif</span>
+                    <span className="font-medium text-emerald-400 truncate">{activeBlokName}</span>
+                  </p>
                 )}
-              </section>
+              </div>
+            )}
+          </section>
 
-              {/* Distribusi Risiko Blok */}
-              {riskSummary &&
-                riskSummary.normal + riskSummary.moderate + riskSummary.high + riskSummary.critical > 0 && (
-                  <section className="rounded-xl border border-white/10 bg-white/[0.04] overflow-hidden">
+          {totalNonOuterBloks > 0 &&
+            (
+              [
+                {
+                  key: 'produktivitas' as const,
+                  title: 'Status produktivitas blok',
+                  byTier: prodByTier,
+                  labels: { normal: 'Aman', high: 'Rawan', critical: 'Kritis' } as Record<RiskTier, string>,
+                },
+                {
+                  key: 'kesehatan' as const,
+                  title: 'Status kesehatan blok',
+                  byTier: healthByTier,
+                  labels: { normal: 'Sehat', high: 'Rawan', critical: 'Sakit' } as Record<RiskTier, string>,
+                },
+              ] as const
+            ).map((card) => {
+              const isActiveLayer = activeMapLayer === card.key;
+              const isSectionOpen = openSections[card.key];
+              const activeTierList =
+                isActiveLayer && selectedRiskFilter !== 'all'
+                  ? card.byTier[selectedRiskFilter] || []
+                  : [];
+              const q = blockSearchQuery.trim().toLowerCase();
+              const filteredBloks = q
+                ? activeTierList.filter(
+                    (b) =>
+                      b.name.toLowerCase().includes(q) ||
+                      (b.afdelingName || '').toLowerCase().includes(q)
+                  )
+                : activeTierList;
+
+              return (
+                <section
+                  key={card.key}
+                  className={`rounded-xl border transition-colors overflow-hidden ${
+                    isActiveLayer
+                      ? card.key === 'produktivitas'
+                        ? 'border-emerald-500/40 bg-emerald-950/15'
+                        : 'border-sky-500/40 bg-sky-950/15'
+                      : 'border-white/10 bg-white/[0.04]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between px-3.5 py-2.5 gap-2">
                     <button
                       type="button"
-                      onClick={() => toggleSection('kesehatan')}
-                      className="w-full flex items-center justify-between px-4 py-3 min-h-11 hover:bg-white/[0.06] cursor-pointer"
-                      aria-expanded={openSections.kesehatan}
+                      onClick={() => {
+                        if (!isActiveLayer) {
+                          onChangeActiveMapLayer?.(card.key);
+                          onChangeSelectedRiskFilter?.('all');
+                        }
+                        if (!isSectionOpen) toggleSection(card.key);
+                      }}
+                      className="flex-1 flex items-center justify-between gap-2 text-left cursor-pointer group min-w-0"
+                      title={`Aktifkan pewarnaan peta: ${card.title}`}
                     >
-                      <span className="text-sm font-semibold text-slate-100">Status kesehatan blok</span>
-                      <span
-                        className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
-                          riskSummary.high + riskSummary.critical > 0
-                            ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
-                            : perluPantau > 0
-                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
-                            : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
-                        }`}
-                      >
-                        {riskSummary.high + riskSummary.critical > 0
-                          ? `${riskSummary.high + riskSummary.critical} Rawan & Kritis`
-                          : perluPantau > 0
-                          ? `${perluPantau} Waspada`
-                          : 'Semua Aman'}
+                      <span className="text-[13px] font-semibold text-slate-100 group-hover:text-white truncate">
+                        {card.title}
                       </span>
+                      {isActiveLayer ? (
+                        <span
+                          className={`shrink-0 inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                            card.key === 'produktivitas'
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                              : 'bg-sky-500/15 text-sky-300 border-sky-500/35'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              card.key === 'produktivitas' ? 'bg-emerald-400' : 'bg-sky-400'
+                            }`}
+                          />
+                          Peta Aktif
+                        </span>
+                      ) : (
+                        <span className="shrink-0 text-[10px] text-slate-400 group-hover:text-slate-200 transition-colors">
+                          Pilih
+                        </span>
+                      )}
                     </button>
-                    {openSections.kesehatan && (
-                      <div className="px-4 pb-4 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
-                        {(['normal', 'moderate', 'high', 'critical'] as RiskTier[]).map((t) => {
+                    <button
+                      type="button"
+                      onClick={() => toggleSection(card.key)}
+                      className="text-xs text-slate-400 hover:text-white px-1 py-0.5 cursor-pointer"
+                      aria-expanded={isSectionOpen}
+                      aria-label={`Buka/tutup ${card.title}`}
+                    >
+                      {isSectionOpen ? '−' : '+'}
+                    </button>
+                  </div>
+
+                  {isSectionOpen && (
+                    <div className="px-3 pb-3 border-t border-white/10 pt-2.5 space-y-2.5">
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {(['normal', 'high', 'critical'] as RiskTier[]).map((t) => {
                           const m = RISK_TIER_META[t];
+                          const count = card.byTier[t]?.length || 0;
+                          const isTileSelected = isActiveLayer && selectedRiskFilter === t;
                           return (
-                            <div
+                            <button
                               key={t}
-                              className="px-3 py-2 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-between gap-2"
+                              type="button"
+                              onClick={() => {
+                                if (isTileSelected) {
+                                  onChangeSelectedRiskFilter?.('all');
+                                } else {
+                                  if (!isActiveLayer) onChangeActiveMapLayer?.(card.key);
+                                  onChangeSelectedRiskFilter?.(t);
+                                }
+                              }}
+                              className={`px-2 py-2 rounded-lg border flex flex-col items-center justify-center gap-0.5 text-center transition-all cursor-pointer ${
+                                isTileSelected
+                                  ? 'bg-white/[0.11] border-white/35'
+                                  : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.08] hover:border-white/20'
+                              }`}
+                              style={
+                                isTileSelected
+                                  ? { boxShadow: `0 0 0 1px ${m.color}80` }
+                                  : undefined
+                              }
+                              title={`Lihat ${count} blok ${card.labels[t]} & Auto-Zoom di peta`}
+                              aria-pressed={isTileSelected}
                             >
-                              <span className="flex items-center gap-2 text-xs text-slate-300">
+                              <span className="flex items-center gap-1 text-[11px] text-slate-300 font-medium">
                                 <span
-                                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                                  className="w-2 h-2 rounded-full shrink-0"
                                   style={{ backgroundColor: m.color }}
                                   aria-hidden
                                 />
-                                {m.shortLabel}
+                                {card.labels[t]}
                               </span>
-                              <span className="text-sm font-semibold tabular-nums text-slate-100">
-                                {riskSummary[t] || 0}
+                              <span className="text-[15px] font-bold tabular-nums text-slate-100 leading-tight">
+                                {count}
                               </span>
-                            </div>
+                            </button>
                           );
                         })}
                       </div>
-                    )}
-                  </section>
-                )}
 
-              {/* CARD B: Rekapitulasi Luas Lahan */}
-              <section className="rounded-xl border border-white/10 bg-white/[0.04] overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => toggleSection('luas')}
-                  className="w-full px-4 py-3 text-left min-h-11 hover:bg-white/[0.06] cursor-pointer flex justify-between items-center"
-                  aria-expanded={openSections.luas}
-                >
-                  <span className="text-sm font-semibold text-slate-100">
-                    {isSingleBoundary ? 'Luas konsesi kebun' : 'Luas wilayah kelola'}
-                  </span>
-                  <span className="text-xs text-slate-400">{openSections.luas ? '−' : '+'}</span>
-                </button>
-                {openSections.luas && (
-                <div className="px-4 pb-4 space-y-3 border-t border-white/10 pt-3">
+                      <AnimatePresence initial={false}>
+                        {isActiveLayer && selectedRiskFilter !== 'all' && (
+                          <motion.div
+                            key={`${card.key}-${selectedRiskFilter}`}
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.2, ease: 'easeOut' }}
+                            className="overflow-hidden"
+                          >
+                            <div className="rounded-lg bg-slate-950/55 border border-white/10 p-2 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2 px-1">
+                                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-200">
+                                  <span
+                                    className="w-2 h-2 rounded-full shrink-0"
+                                    style={{
+                                      backgroundColor: RISK_TIER_META[selectedRiskFilter].color,
+                                    }}
+                                  />
+                                  Blok {card.labels[selectedRiskFilter]} ({activeTierList.length})
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => onChangeSelectedRiskFilter?.('all')}
+                                  className="text-[10px] text-slate-400 hover:text-white px-1 py-0.5 rounded cursor-pointer"
+                                  title="Tutup daftar & tampilkan semua blok"
+                                >
+                                  Tutup
+                                </button>
+                              </div>
+
+                              {activeTierList.length > 6 && (
+                                <input
+                                  type="text"
+                                  value={blockSearchQuery}
+                                  onChange={(e) =>
+                                    setSearchState({ scope: searchScope, query: e.target.value })
+                                  }
+                                  placeholder="Cari nama blok..."
+                                  className="w-full px-2.5 py-1 rounded-md bg-slate-900/90 border border-white/10 text-[11px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500/50"
+                                />
+                              )}
+
+                              {filteredBloks.length === 0 ? (
+                                <p className="text-[11px] text-slate-400 text-center py-2">
+                                  {activeTierList.length === 0
+                                    ? `Tidak ada blok berstatus ${card.labels[selectedRiskFilter]}.`
+                                    : 'Blok tidak ditemukan.'}
+                                </p>
+                              ) : (
+                                <div className="max-h-40 overflow-y-auto custom-scrollbar divide-y divide-white/5">
+                                  {filteredBloks.map((blok) => {
+                                    const isCurrent =
+                                      selectedBlokFeature?.featureId === blok.featureId;
+                                    return (
+                                      <button
+                                        key={`${blok.layerId}-${blok.featureId}`}
+                                        type="button"
+                                        onClick={() =>
+                                          onSelectBlockFromSidebar?.(
+                                            blok.featureId,
+                                            blok.layerId,
+                                            card.key
+                                          )
+                                        }
+                                        className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 text-left text-[11px] rounded transition-colors cursor-pointer ${
+                                          isCurrent
+                                            ? 'bg-emerald-500/20 text-emerald-200 font-semibold'
+                                            : 'text-slate-200 hover:bg-white/[0.07]'
+                                        }`}
+                                      >
+                                        <span className="truncate">{blok.name}</span>
+                                        <span className="shrink-0 text-[10px] text-slate-400 tabular-nums">
+                                          {blok.luasHa > 0 ? `${fmt(blok.luasHa, 1)} ha` : '→'}
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+
+          <section className="rounded-xl border border-white/10 bg-white/[0.04] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => toggleSection('luas')}
+              className="w-full px-4 py-3 text-left min-h-11 hover:bg-white/[0.06] cursor-pointer flex justify-between items-center"
+              aria-expanded={openSections.luas}
+            >
+              <span className="text-sm font-semibold text-slate-100">
+                {isSingleBoundary ? 'Luas konsesi kebun' : 'Luas wilayah kelola'}
+              </span>
+              <span className="text-xs text-slate-400">{openSections.luas ? '−' : '+'}</span>
+            </button>
+            {openSections.luas && (
+              <div className="px-4 pb-4 space-y-3 border-t border-white/10 pt-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <p className="text-xs text-slate-400">Luas ukur peta</p>
@@ -960,85 +593,84 @@ export function MonitoringRightPanel({
                     </div>
                   </div>
                 )}
-                </div>
-                )}
-              </section>
+              </div>
+            )}
+          </section>
 
-              {/* CARD C: Estimasi Produksi & Panen */}
-              {estPanenTon > 0 && cp && (
-                <div className="p-3.5 bg-emerald-950/40 border border-emerald-500/35 rounded-xl space-y-2.5 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-emerald-200 flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-status-success shadow-xs shadow-emerald-400" />
-                      <span>Estimasi Produksi</span>
-                    </span>
-                    <span className="text-xs font-mono font-semibold text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded border border-emerald-500/30">
-                      {cp.yieldPerHa} Ton/Ha
-                    </span>
+          {estPanenTon > 0 && cp && (
+            <div className="p-3.5 bg-emerald-950/40 border border-emerald-500/35 rounded-xl space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold text-emerald-200 flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-status-success" />
+                  <span>Estimasi Produksi</span>
+                </span>
+                <span className="text-xs font-mono font-semibold text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded border border-emerald-500/30">
+                  {cp.yieldPerHa} Ton/Ha
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-emerald-500/20">
+                <div>
+                  <div className="text-xs text-slate-300 font-medium">Est. Hasil Panen</div>
+                  <div className="text-xl font-black text-emerald-300 font-mono tracking-tight mt-1">
+                    {fmt(estPanenTon, 1)}
                   </div>
-
-                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-emerald-500/20">
-                    <div>
-                      <div className="text-xs text-slate-300 font-medium">Est. Hasil Panen</div>
-                      <div className="text-xl font-black text-emerald-300 font-mono tracking-tight mt-1">
-                        {fmt(estPanenTon, 1)}
-                      </div>
-                      <div className="text-xs font-semibold text-emerald-400 mt-0.5">{cp.yieldUnit}</div>
+                  <div className="text-xs font-semibold text-emerald-400 mt-0.5">{cp.yieldUnit}</div>
+                </div>
+                {estOlahanTon !== null && estOlahanTon !== undefined && cp.processedUnit && (
+                  <div>
+                    <div className="text-xs text-slate-300 font-medium">
+                      {cp.processedLabel || 'Hasil Olahan'}
                     </div>
-                    {estOlahanTon !== null && estOlahanTon !== undefined && cp.processedUnit && (
-                      <div>
-                        <div className="text-xs text-slate-300 font-medium">
-                          {cp.processedLabel || 'Hasil Olahan'}
-                        </div>
-                        <div className="text-xl font-black text-sky-300 font-mono tracking-tight mt-1">
-                          {fmt(estOlahanTon, 2)}
-                        </div>
-                        <div className="text-xs font-semibold text-sky-400 mt-0.5">{cp.processedUnit}</div>
-                      </div>
-                    )}
+                    <div className="text-xl font-black text-sky-300 font-mono tracking-tight mt-1">
+                      {fmt(estOlahanTon, 2)}
+                    </div>
+                    <div className="text-xs font-semibold text-sky-400 mt-0.5">{cp.processedUnit}</div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
+            </div>
+          )}
 
-              {/* CARD D: Rekapitulasi Afdeling */}
-              {afdBreakdown.length > 0 && !isSingleBoundary && (
-                <div className="p-3.5 bg-white/[0.04] border border-white/10 rounded-xl space-y-2.5 shadow-sm">
-                  <div className="flex items-center justify-between text-sm font-bold text-slate-100">
-                    <span>Pembagian Afdeling</span>
-                    <span className="text-xs font-mono font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/30">
-                      {afdBreakdown.length} Afdeling
+          {afdBreakdown.length > 0 && !isSingleBoundary && (
+            <div className="p-3.5 bg-white/[0.04] border border-white/10 rounded-xl space-y-2.5">
+              <div className="flex items-center justify-between text-sm font-bold text-slate-100">
+                <span>Pembagian Afdeling</span>
+                <span className="text-xs font-mono font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/30">
+                  {afdBreakdown.length} Afdeling
+                </span>
+              </div>
+
+              <div className="h-2.5 w-full bg-white/10 rounded-full overflow-hidden flex border border-white/10">
+                {afdBreakdown.map((a) => (
+                  <div
+                    key={a.name}
+                    style={{
+                      width: `${luasUkurHa > 0 ? (a.luas_ukur_ha / luasUkurHa) * 100 : 0}%`,
+                      background: a.color,
+                    }}
+                  />
+                ))}
+              </div>
+
+              <div className="space-y-2 pt-1 text-xs">
+                {afdBreakdown.map((a) => (
+                  <div key={a.name} className="flex items-center justify-between gap-2 py-0.5">
+                    <span className="flex items-center gap-2 text-slate-200 min-w-0">
+                      <span className="w-2.5 h-2.5 rounded-xs shrink-0" style={{ background: a.color }} />
+                      <span className="truncate font-semibold text-xs text-slate-100">{a.name}</span>
+                      <span className="text-xs text-slate-400 shrink-0">({a.count} blok)</span>
+                    </span>
+                    <span className="font-mono font-bold text-emerald-300 text-xs tabular-nums shrink-0">
+                      {fmt(a.luas_ukur_ha)} Ha
                     </span>
                   </div>
-
-                  <div className="h-2.5 w-full bg-white/10 rounded-full overflow-hidden flex border border-white/10">
-                    {afdBreakdown.map((a) => (
-                      <div
-                        key={a.name}
-                        style={{
-                          width: `${luasUkurHa > 0 ? (a.luas_ukur_ha / luasUkurHa) * 100 : 0}%`,
-                          background: a.color,
-                        }}
-                      />
-                    ))}
-                  </div>
-
-                  <div className="space-y-2 pt-1 text-xs">
-                    {afdBreakdown.map((a) => (
-                      <div key={a.name} className="flex items-center justify-between gap-2 py-0.5">
-                        <span className="flex items-center gap-2 text-slate-200 min-w-0">
-                          <span className="w-2.5 h-2.5 rounded-xs shrink-0 shadow-xs" style={{ background: a.color }} />
-                          <span className="truncate font-semibold text-xs text-slate-100">{a.name}</span>
-                          <span className="text-xs text-slate-400 shrink-0">({a.count} blok)</span>
-                        </span>
-                        <span className="font-mono font-bold text-emerald-300 text-xs tabular-nums shrink-0">
-                          {fmt(a.luas_ukur_ha)} Ha
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                ))}
+              </div>
+            </div>
+          )}
             </>
+          )}
         </div>
       </aside>
     </>

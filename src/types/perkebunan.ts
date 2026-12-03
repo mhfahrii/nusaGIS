@@ -64,6 +64,12 @@ export interface CatatanAktivitasBlok {
   tenaga_kerja_hk: number | null;
   pusingan_petik: number | null;
   persen_peko: number | null;
+  jenis_pupuk?: string | null;
+  dosis_kg?: number | null;
+  target_dosis_kg?: number | null;
+  luas_dikerjakan_ha?: number | null;
+  jenis_hama_penyakit?: string | null;
+  tingkat_serangan?: string | null;
   kondisi_tanaman: string | null;
   status_risiko_manual: string | null;
   catatan: string | null;
@@ -121,16 +127,31 @@ export interface DataMakroKebun {
   afdeling_id: number | null;
   blok_id: number | null;
   pengguna_id: number | null;
+  tipe_periode?: 'harian' | 'bulanan';
+  tanggal_pengamatan?: string | null;
   periode_bulan: string;
   curah_hujan_mm: number;
+  hari_hujan?: number | null;
+  suhu_rata_c?: number | null;
+  kelembaban_udara_pct?: number | null;
+  kecepatan_angin_kmj?: number | null;
+  kondisi_cuaca?: string | null;
+  ph_tanah?: number | null;
   status_hara: StatusHaraTanah;
   ndvi_rata_rata: number;
   kelembaban_tanah: number;
   catatan_lab: string | null;
+  status_verifikasi?: StatusVerifikasiLaporan;
+  diverifikasi_oleh?: number | null;
+  disetujui_oleh?: number | null;
+  catatan_verifikasi?: string | null;
+  nama_verifikator?: string | null;
+  nama_approver?: string | null;
   nama_kebun?: string | null;
   nama_afdeling?: string | null;
   nama_blok?: string | null;
   nama_penginput?: string | null;
   dibuat_pada?: string | null;
 }
+
 

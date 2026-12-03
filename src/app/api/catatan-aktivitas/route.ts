@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { query } from '@/lib/db';
 import { catatAktivitas, requireUser, safeErrorDetail } from '@/lib/auth/guard';
-import { canApproveKepalaKebun, canVerifyAsisten } from '@/types/auth';
+import { canApproveKepalaKebun, canVerifyAsisten, isKepalaKebunOrAdmin } from '@/types/auth';
 import { applyVerifiedActivityToAtribut } from '@/lib/gis/recoveryEngine';
+import { getTodayWib } from '@/lib/dateWib';
 import type { CatatanAktivitasBlok, StatusVerifikasiLaporan } from '@/types/perkebunan';
 
 const VALID_VERIFICATION_STATUSES: StatusVerifikasiLaporan[] = [
@@ -114,8 +115,10 @@ export async function GET(req: NextRequest) {
     const conditions: string[] = [];
     const params: unknown[] = [];
 
-    // Jika user ditugaskan di 1 afdeling tertentu (Mandor) dan bukan Admin, batasi ke afdeling penugasannya
+    // Jika user ditugaskan di 1 afdeling/kebun tertentu dan bukan Admin, batasi ke penugasannya
     const assignedAfdId = auth.user.peran !== 'admin' && auth.user.afdeling_id ? Number(auth.user.afdeling_id) : null;
+    const assignedKebunId =
+      auth.user.peran !== 'admin' && !assignedAfdId && auth.user.kebun_id ? Number(auth.user.kebun_id) : null;
 
     if (blokId) {
       params.push(Number(blokId));
@@ -128,7 +131,10 @@ export async function GET(req: NextRequest) {
       params.push(Number(afdelingIdParam));
       conditions.push(`b.afdeling_id = $${params.length}`);
     }
-    if (kebunIdParam) {
+    if (assignedKebunId) {
+      params.push(assignedKebunId);
+      conditions.push(`b.kebun_id = $${params.length}`);
+    } else if (kebunIdParam) {
       params.push(Number(kebunIdParam));
       conditions.push(`b.kebun_id = $${params.length}`);
     }
@@ -148,6 +154,12 @@ export async function GET(req: NextRequest) {
         c.tenaga_kerja_hk,
         c.pusingan_petik,
         c.persen_peko::float AS persen_peko,
+        c.jenis_pupuk,
+        c.dosis_kg::float AS dosis_kg,
+        c.target_dosis_kg::float AS target_dosis_kg,
+        c.luas_dikerjakan_ha::float AS luas_dikerjakan_ha,
+        c.jenis_hama_penyakit,
+        c.tingkat_serangan,
         c.kondisi_tanaman,
         c.status_risiko_manual,
         c.catatan,
@@ -217,7 +229,7 @@ export async function POST(req: NextRequest) {
     const tanggal =
       typeof body.tanggal_aktivitas === 'string' && body.tanggal_aktivitas.trim()
         ? body.tanggal_aktivitas.trim()
-        : new Date().toISOString().slice(0, 10);
+        : getTodayWib();
 
     // Parsing angka yang aman (jika kosong, tidak valid, atau NaN, fallback ke 0 atau null sehingga tidak meledak di Postgres)
     const rawVol = Number(body.volume_hasil);
@@ -234,8 +246,26 @@ export async function POST(req: NextRequest) {
     const rawPeko = Number(body.persen_peko);
     const persenPeko = Number.isFinite(rawPeko) && rawPeko >= 0 ? rawPeko : null;
 
+    const jenisPupuk =
+      typeof body.jenis_pupuk === 'string' && body.jenis_pupuk.trim() ? body.jenis_pupuk.trim() : null;
+    const rawDosis = Number(body.dosis_kg);
+    const dosisKg = Number.isFinite(rawDosis) && rawDosis > 0 ? rawDosis : null;
+    const rawTargetDosis = Number(body.target_dosis_kg);
+    const targetDosisKg = Number.isFinite(rawTargetDosis) && rawTargetDosis > 0 ? rawTargetDosis : null;
+    const rawLuas = Number(body.luas_dikerjakan_ha);
+    const luasDikerjakanHa = Number.isFinite(rawLuas) && rawLuas > 0 ? rawLuas : null;
+    const jenisHamaPenyakit =
+      typeof body.jenis_hama_penyakit === 'string' && body.jenis_hama_penyakit.trim()
+        ? body.jenis_hama_penyakit.trim()
+        : null;
+    const tingkatSerangan =
+      typeof body.tingkat_serangan === 'string' && body.tingkat_serangan.trim()
+        ? body.tingkat_serangan.trim()
+        : null;
+
     const kondisiTanaman = typeof body.kondisi_tanaman === 'string' ? body.kondisi_tanaman : 'sehat';
-    const statusRisikoManual = typeof body.status_risiko_manual === 'string' ? body.status_risiko_manual : 'normal';
+    const rawRisiko = typeof body.status_risiko_manual === 'string' ? body.status_risiko_manual.toLowerCase() : 'normal';
+    const statusRisikoManual = rawRisiko === 'waspada' ? 'rawan' : rawRisiko;
     const catatan = typeof body.catatan === 'string' && body.catatan.trim() ? body.catatan.trim() : null;
 
     if (!Number.isSafeInteger(blokId) || blokId <= 0) {
@@ -276,39 +306,65 @@ export async function POST(req: NextRequest) {
     const akt = aktRes.rows[0];
     const effectiveSatuan = satuan || akt.satuan_hasil || 'Kg';
 
-    // Insert catatan harian dengan status awal 'menunggu_asisten' (atau langsung disetujui jika admin)
-    const initialVerif: StatusVerifikasiLaporan = auth.user.peran === 'admin' ? 'disetujui_kepala_kebun' : 'menunggu_asisten';
+    // Insert catatan harian sesuai level jabatan penginput
+    const initialVerif: StatusVerifikasiLaporan = isKepalaKebunOrAdmin(auth.user.peran)
+      ? 'disetujui_kepala_kebun'
+      : auth.user.peran === 'asisten'
+      ? 'diverifikasi_asisten'
+      : 'menunggu_asisten';
+
+    const effectiveVolume = volumeHasil > 0 ? volumeHasil : dosisKg ?? luasDikerjakanHa ?? 0;
 
     const insRes = await query<CatatanAktivitasBlok>(
       `INSERT INTO public.catatan_aktivitas_blok (
          blok_id, aktivitas_id, pengguna_id, tanggal_aktivitas, volume_hasil, satuan,
-         tenaga_kerja_hk, pusingan_petik, persen_peko, kondisi_tanaman, status_risiko_manual,
-         catatan, status_verifikasi
+         tenaga_kerja_hk, pusingan_petik, persen_peko,
+         jenis_pupuk, dosis_kg, target_dosis_kg, luas_dikerjakan_ha, jenis_hama_penyakit, tingkat_serangan,
+         kondisi_tanaman, status_risiko_manual, catatan, status_verifikasi,
+         diverifikasi_oleh, disetujui_oleh
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
        RETURNING *;`,
       [
         blokId,
         aktivitasId,
         auth.user.id,
         tanggal,
-        volumeHasil,
+        effectiveVolume,
         effectiveSatuan,
         tenagaKerjaHk,
         pusinganPetik,
         persenPeko,
+        jenisPupuk,
+        dosisKg,
+        targetDosisKg,
+        luasDikerjakanHa,
+        jenisHamaPenyakit,
+        tingkatSerangan,
         kondisiTanaman,
         statusRisikoManual,
         catatan,
         initialVerif,
+        initialVerif === 'diverifikasi_asisten' ? auth.user.id : null,
+        initialVerif === 'disetujui_kepala_kebun' ? auth.user.id : null,
       ]
     );
 
     const insertedNote = insRes.rows[0];
 
     // Format ringkasan aktivitas terakhir untuk tampil di Pop-up Peta GIS
-    const volText = volumeHasil > 0 ? ` (${volumeHasil} ${effectiveSatuan}${tenagaKerjaHk > 0 ? `, ${tenagaKerjaHk} HK` : ''})` : tenagaKerjaHk > 0 ? ` (${tenagaKerjaHk} HK)` : '';
-    const ringkasanAktivitas = `${akt.nama_aktivitas}${volText}`;
+    const detailLabel = jenisPupuk
+      ? ` · ${jenisPupuk}${dosisKg ? ` ${dosisKg} Kg` : ''}`
+      : jenisHamaPenyakit
+      ? ` · ${jenisHamaPenyakit}`
+      : '';
+    const volText =
+      effectiveVolume > 0
+        ? ` (${effectiveVolume} ${effectiveSatuan}${tenagaKerjaHk > 0 ? `, ${tenagaKerjaHk} HK` : ''})`
+        : tenagaKerjaHk > 0
+        ? ` (${tenagaKerjaHk} HK)`
+        : '';
+    const ringkasanAktivitas = `${akt.nama_aktivitas}${detailLabel}${volText}`;
 
     // 1. Update tabel master public.blok
     await query(
@@ -353,8 +409,24 @@ export async function POST(req: NextRequest) {
         ]
       );
 
-      // Jika input langsung disetujui (Admin), jalankan evaluasi pemulihan bertahap sekarang
-      if (initialVerif === 'disetujui_kepala_kebun') {
+      await query(
+        `UPDATE public.fitur_digitasi
+         SET atribut = atribut || jsonb_build_object(
+           'blok_id', $1::int,
+           'aktivitas_terakhir', $2::text,
+           'tanggal_aktivitas_terakhir', $3::text,
+           'status_verifikasi_aktivitas', $4::text,
+           'petugas_terakhir', $5::text
+         )
+         WHERE is_deleted = FALSE
+           AND tipe_digitasi IN ('blok_baru', 'potong_blok')
+           AND kebun_id = $6
+           AND (blok_id = $1 OR LOWER(TRIM(COALESCE(nama_fitur, ''))) = LOWER(TRIM($7)));`,
+        [blokId, ringkasanAktivitas, tanggal, initialVerif, auth.user.nama, blok.kebun_id, blok.nama_blok]
+      ).catch(() => null);
+
+      // Jika input langsung diverifikasi/disetujui (Asisten / Kepala Kebun / Admin), jalankan evaluasi pemulihan
+      if (initialVerif === 'disetujui_kepala_kebun' || initialVerif === 'diverifikasi_asisten') {
         recoverySummary = await syncVerifiedRecoveryToFeatures({
           noteId: Number(insertedNote.id),
           blokId,

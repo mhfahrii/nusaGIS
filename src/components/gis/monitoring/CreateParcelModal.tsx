@@ -35,6 +35,10 @@ interface CreateParcelModalProps {
   calculatedAreaHa: number;
   layers: LayerPeta[];
   defaultLayerId?: number | null;
+  defaultKebunId?: number | null;
+  defaultAfdelingId?: number | null;
+  defaultBlokId?: number | null;
+  defaultBlokName?: string | null;
   defaultMode?: 'parcel' | 'kendala';
   onSuccess: (newFeature: Record<string, unknown>, layerId: number) => void;
 }
@@ -57,6 +61,10 @@ export function CreateParcelModal({
   calculatedAreaHa,
   layers,
   defaultLayerId,
+  defaultKebunId = null,
+  defaultAfdelingId = null,
+  defaultBlokId = null,
+  defaultBlokName = null,
   defaultMode = 'parcel',
   onSuccess,
 }: CreateParcelModalProps) {
@@ -117,6 +125,69 @@ export function CreateParcelModal({
     }, 0);
     return () => clearTimeout(timer);
   }, [defaultLayerId, layers, calculatedAreaHa, isOpen]);
+
+  // Auto-Fill Otomatis Unit Kebun, Afdeling, & Blok dari Filter Peta atau Blok SHP yang baru saja didigitasi
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = setTimeout(() => {
+      const targetKebunId = defaultKebunId ? Number(defaultKebunId) : null;
+      if (targetKebunId && kebunList.some((k) => Number(k.id) === targetKebunId)) {
+        setSelectedKebunId(targetKebunId);
+      }
+
+      const effectiveKebunId = targetKebunId || selectedKebunId;
+      const afdForKebun = effectiveKebunId
+        ? afdelingList.filter((a) => Number(a.kebun_id) === Number(effectiveKebunId))
+        : afdelingList;
+
+      if (defaultAfdelingId && afdForKebun.some((a) => Number(a.id) === Number(defaultAfdelingId))) {
+        setSelectedAfdelingId(Number(defaultAfdelingId));
+      } else if (afdForKebun.length === 1) {
+        setSelectedAfdelingId(Number(afdForKebun[0].id));
+      } else if (targetKebunId) {
+        setSelectedAfdelingId(null);
+      }
+
+      const blokForKebun = effectiveKebunId
+        ? blokList.filter((b) => Number(b.kebun_id) === Number(effectiveKebunId))
+        : blokList;
+
+      if (defaultBlokId && blokForKebun.some((b) => Number(b.id) === Number(defaultBlokId))) {
+        const matched = blokForKebun.find((b) => Number(b.id) === Number(defaultBlokId));
+        setSelectedBlokId(Number(defaultBlokId));
+        if (matched?.afdeling_id) setSelectedAfdelingId(Number(matched.afdeling_id));
+      } else if (defaultBlokName && blokForKebun.length > 0) {
+        const norm = (s: string) => s.toLowerCase().replace(/^blok\s*/i, '').replace(/[^a-z0-9]/g, '');
+        const targetNorm = norm(defaultBlokName);
+        const matched = blokForKebun.find(
+          (b) =>
+            norm(b.nama_blok) === targetNorm ||
+            norm(b.kode_blok) === targetNorm ||
+            norm(b.nama_blok).includes(targetNorm) ||
+            targetNorm.includes(norm(b.nama_blok))
+        );
+        if (matched) {
+          setSelectedBlokId(Number(matched.id));
+          if (matched.afdeling_id) setSelectedAfdelingId(Number(matched.afdeling_id));
+        } else {
+          setSelectedBlokId(null);
+        }
+      } else if (targetKebunId) {
+        setSelectedBlokId(null);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [
+    isOpen,
+    defaultKebunId,
+    defaultAfdelingId,
+    defaultBlokId,
+    defaultBlokName,
+    selectedKebunId,
+    kebunList,
+    afdelingList,
+    blokList,
+  ]);
 
   // Load master kebun, afdeling, & blok
   useEffect(() => {
@@ -228,7 +299,8 @@ export function CreateParcelModal({
         keterangan: keterangan.trim() || undefined,
       };
 
-      const res = await fetch('/api/gis/features/create', {
+      // Simpan poligon digitasi baru ke tabel TERPISAH `fitur_digitasi` (tidak mengubah data SHP `fitur_peta`)
+      const res = await fetch('/api/gis/digitasi', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

@@ -1031,7 +1031,16 @@ function InteractiveDonutChart({
 
   const r = 52;
   const circ = 2 * Math.PI * r;
-  let offsetAcc = 0;
+  const computedSlices = slices.reduce<
+    (typeof slices[number] & { dash: number; offset: number })[]
+  >((acc, s) => {
+    const frac = total > 0 ? s.value / total : 0;
+    const dash = frac * circ;
+    const prev = acc[acc.length - 1];
+    const offset = prev ? prev.offset + prev.dash : 0;
+    acc.push({ ...s, dash, offset });
+    return acc;
+  }, []);
 
   return (
     <div className="flex flex-col gap-3">
@@ -1039,11 +1048,7 @@ function InteractiveDonutChart({
         <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
           <svg viewBox="0 0 132 132" className="w-32 h-32 -rotate-90">
             <circle cx="66" cy="66" r={r} fill="none" stroke="#1E2942" strokeWidth="18" />
-            {slices.map((s) => {
-              const frac = total > 0 ? s.value / total : 0;
-              const dash = frac * circ;
-              const currentOffset = offsetAcc;
-              offsetAcc += dash;
+            {computedSlices.map((s) => {
               const isHighlighted = !focusedKey || focusedKey === s.key;
               return (
                 <circle
@@ -1054,8 +1059,8 @@ function InteractiveDonutChart({
                   fill="none"
                   stroke={s.color}
                   strokeWidth={focusedKey === s.key ? 21 : 18}
-                  strokeDasharray={`${Math.max(dash - 1.5, 0)} ${circ}`}
-                  strokeDashoffset={-currentOffset}
+                  strokeDasharray={`${Math.max(s.dash - 1.5, 0)} ${circ}`}
+                  strokeDashoffset={-s.offset}
                   opacity={isHighlighted ? 1 : 0.35}
                   className="transition-all duration-200 cursor-pointer"
                   onMouseEnter={() => setHoverKey(s.key)}

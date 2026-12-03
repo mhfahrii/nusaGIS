@@ -15,6 +15,7 @@ import {
   IconTrash,
 } from '@/components/gis/GisIcons';
 import SettingsModal from '@/components/gis/monitoring/SettingsModal';
+import { getMonthWib } from '@/lib/dateWib';
 import { MonitoringBottomPanel } from '@/components/gis/monitoring/MonitoringBottomPanel';
 import {
   RPN_ENTITIES,
@@ -24,7 +25,6 @@ import {
 } from '@/lib/gis/rpnEntities';
 import {
   PROVINSI_INDONESIA,
-  formatKebunOptionLabel,
   matchWilayahFilter,
   resolveLokasiLabel,
 } from '@/lib/gis/wilayah';
@@ -44,11 +44,24 @@ import {
   type Peran,
 } from '@/types/auth';
 import type { LayerPeta, MonitoringStats } from '@/types/gis';
-import type { DataMakroKebun, MasterAktivitas } from '@/types/perkebunan';
+import type {
+  CatatanAktivitasBlok,
+  DataMakroKebun,
+  LaporanKendalaLapangan,
+  MasterAktivitas,
+} from '@/types/perkebunan';
 import MasterAktivitasSection from './MasterAktivitasSection';
 import CatatanHarianSection from './CatatanHarianSection';
 import DataMakroKepalaKebunSection from './DataMakroKepalaKebunSection';
 import ExecutiveRcaSection from './ExecutiveRcaSection';
+import { MonitoringGlobalFilterBar } from './MonitoringGlobalFilterBar';
+import {
+  MonitoringKesehatanSection,
+  MonitoringPemeliharaanSection,
+  MonitoringPupukSection,
+  ProduksiLapanganRecapStrip,
+} from './MonitoringSubViews';
+import MonitoringIklimSection from './MonitoringIklimSection';
 import { MonitoringDashboard, type SharedPortalFilters } from '@/components/gis/monitoring/MonitoringDashboard';
 import { PortalNav } from './PortalNav';
 import { PortalTopBar } from '@/components/portal/PortalTopBar';
@@ -74,6 +87,8 @@ import {
 function DashboardContent() {
   const { user, logout, refreshUser } = useAuth();
   const [activeMenu, setActiveMenu] = useState<MenuKey>('peta_monitoring');
+  const [monitoringNavOpen, setMonitoringNavOpen] = useState(true);
+  const [operasionalNavOpen, setOperasionalNavOpen] = useState(true);
   const [dataMenuOpen, setDataMenuOpen] = useState(false);
   const [adminNavOpen, setAdminNavOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -84,6 +99,13 @@ function DashboardContent() {
   const selfPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const createPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const editPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const subMapAnchorRef = useRef<HTMLDivElement | null>(null);
+  const subDetailsAnchorRef = useRef<HTMLDivElement | null>(null);
+  const [subMapFocusRequest, setSubMapFocusRequest] = useState<{
+    featureId: number;
+    layerId?: number | null;
+    nonce: number;
+  } | null>(null);
 
   // Master Data States
   const [karyawanList, setKaryawanList] = useState<KaryawanItem[]>([]);
@@ -106,6 +128,16 @@ function DashboardContent() {
   const [layersList, setLayersList] = useState<LayerPeta[]>([]);
   const [masterAktivitasList, setMasterAktivitasList] = useState<MasterAktivitas[]>([]);
   const [makroList, setMakroList] = useState<DataMakroKebun[]>([]);
+  const [catatanGlobalList, setCatatanGlobalList] = useState<CatatanAktivitasBlok[]>([]);
+  const [kendalaGlobalList, setKendalaGlobalList] = useState<LaporanKendalaLapangan[]>([]);
+  const [analisaPeriodeBulan, setAnalisaPeriodeBulan] = useState<string>('');
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setAnalisaPeriodeBulan((prev) => prev || getMonthWib());
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
   const [analisaFeatures, setAnalisaFeatures] = useState<
     { id: number; layer_id: number; kebun_id?: number | null; atribut: Record<string, unknown> }[]
   >([]);
@@ -121,6 +153,8 @@ function DashboardContent() {
   const [analisaAfdelingId, setAnalisaAfdelingId] = useState<number | null>(null);
   const [analisaLayerId, setAnalisaLayerId] = useState<number | null>(null);
   const [analisaFeatureId, setAnalisaFeatureId] = useState<number | null>(null);
+  const [produksiDetailTab, setProduksiDetailTab] = useState<'rca' | 'atribut'>('rca');
+  const [activeDiseaseMapLabel, setActiveDiseaseMapLabel] = useState<string | null>(null);
 
   const sharedPortalFilters = useMemo<SharedPortalFilters>(
     () => ({
@@ -142,6 +176,26 @@ function DashboardContent() {
     setAnalisaLayerId(next.layerId);
     setAnalisaFeatureId(next.featureId);
   }, []);
+
+  const handleFocusFeatureInSubMap = useCallback(
+    (featureId: number, layerId?: number | null) => {
+      if (layerId) setAnalisaLayerId(layerId);
+      setAnalisaFeatureId(featureId);
+      setSubMapFocusRequest({
+        featureId,
+        layerId: layerId ?? analisaLayerId,
+        nonce: Date.now(),
+      });
+      subMapAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    [analisaLayerId]
+  );
+
+  const isGisSubMonitoring =
+    activeMenu === 'hasil_analisa' ||
+    activeMenu === 'monitoring_kesehatan' ||
+    activeMenu === 'monitoring_pupuk' ||
+    activeMenu === 'monitoring_pemeliharaan';
 
   // State Menu Data Kebun & Afdeling
   const [expandedKebunId, setExpandedKebunId] = useState<number | null>(null);
@@ -221,13 +275,6 @@ function DashboardContent() {
   const [isGisUploadOpen, setIsGisUploadOpen] = useState<boolean>(false);
 
   const isAdminRole = user?.peran === 'admin';
-  const canSeeHasilAnalisa = useMemo(() => isAsistenOrAbove(user?.peran), [user]);
-  const canSeeDataMakro = useMemo(() => isKepalaKebunOrAdmin(user?.peran), [user]);
-  const canSeeDataKebun = useMemo(() => isKepalaKebunOrAdmin(user?.peran), [user]);
-  const canSeeDataPerusahaan = isAdminRole;
-  const canSeeMasterAktivitas = isAdminRole;
-  const canSeeHakSementara = user?.peran !== 'kepala_kebun';
-
   const canManage = useMemo(() => hasPermission(user, 'kelola_karyawan'), [user]);
   const canViewMap = useMemo(() => hasPermission(user, 'lihat_peta'), [user]);
   const canUploadLayer = useMemo(() => hasPermission(user, 'upload_layer'), [user]);
@@ -235,9 +282,27 @@ function DashboardContent() {
   const canDeleteData = useMemo(() => hasPermission(user, 'hapus_data'), [user]);
   const canAccessBackup = useMemo(() => canManage || canDeleteData, [canManage, canDeleteData]);
 
+  const canSeeHasilAnalisa = useMemo(
+    () => canViewMap || isAsistenOrAbove(user?.peran),
+    [canViewMap, user]
+  );
+  const canSeeDataMakro = Boolean(user);
+  const canSeeDataKebun = useMemo(() => isKepalaKebunOrAdmin(user?.peran), [user]);
+  const canSeeDataPerusahaan = isAdminRole;
+  const canSeeMasterAktivitas = isAdminRole;
+  const canSeeHakSementara = user?.peran !== 'kepala_kebun';
+
   useEffect(() => {
+    const monMenus: MenuKey[] = [
+      'peta_monitoring',
+      'hasil_analisa',
+      'monitoring_kesehatan',
+      'monitoring_pupuk',
+      'monitoring_pemeliharaan',
+      'monitoring_iklim',
+    ];
+    const opsMenus: MenuKey[] = ['catatan_harian', 'data_makro'];
     const dataMenus: MenuKey[] = [
-      'data_makro',
       'data_perusahaan',
       'data_kebun',
       'master_aktivitas',
@@ -250,6 +315,8 @@ function DashboardContent() {
       'backup_riwayat',
     ];
     // eslint-disable-next-line react-hooks/set-state-in-effect -- buka grup menu yang sedang aktif
+    if (monMenus.includes(activeMenu)) setMonitoringNavOpen(true);
+    if (opsMenus.includes(activeMenu)) setOperasionalNavOpen(true);
     if (dataMenus.includes(activeMenu)) setDataMenuOpen(true);
     if (adminMenus.includes(activeMenu)) setAdminNavOpen(true);
   }, [activeMenu]);
@@ -264,27 +331,38 @@ function DashboardContent() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [mobileNavOpen]);
 
-  // Pastikan user tidak pernah mendarat di menu yang tidak sesuai perannya (misal Mandor langsung ke Catatan & Kendala)
+  // Pastikan user tidak pernah mendarat di menu yang tidak sesuai perannya
   useEffect(() => {
     if (!user) return;
-    if (activeMenu === 'hasil_analisa' && !canSeeHasilAnalisa) {
-      setActiveMenu('catatan_harian');
+    let redirectMenu: MenuKey | null = null;
+    if (
+      (activeMenu === 'hasil_analisa' ||
+        activeMenu === 'monitoring_kesehatan' ||
+        activeMenu === 'monitoring_pupuk' ||
+        activeMenu === 'monitoring_pemeliharaan' ||
+        activeMenu === 'monitoring_iklim') &&
+      !canSeeHasilAnalisa
+    ) {
+      redirectMenu = 'catatan_harian';
     } else if (activeMenu === 'data_makro' && !canSeeDataMakro) {
-      setActiveMenu('catatan_harian');
+      redirectMenu = 'catatan_harian';
     } else if (activeMenu === 'data_kebun' && !canSeeDataKebun) {
-      setActiveMenu('catatan_harian');
+      redirectMenu = 'catatan_harian';
     } else if (activeMenu === 'data_perusahaan' && !canSeeDataPerusahaan) {
-      setActiveMenu('catatan_harian');
+      redirectMenu = 'catatan_harian';
     } else if (activeMenu === 'master_aktivitas' && !canSeeMasterAktivitas) {
-      setActiveMenu('catatan_harian');
+      redirectMenu = 'catatan_harian';
     } else if (activeMenu === 'hak_sementara' && !canSeeHakSementara) {
-      setActiveMenu('hasil_analisa');
+      redirectMenu = 'hasil_analisa';
     } else if (
       (activeMenu === 'manajemen_pengguna' || activeMenu === 'create_account' || activeMenu === 'log_audit') &&
       !canManage
     ) {
-      setActiveMenu('catatan_harian');
+      redirectMenu = 'catatan_harian';
     }
+    if (!redirectMenu) return;
+    const t = setTimeout(() => setActiveMenu(redirectMenu), 0);
+    return () => clearTimeout(t);
   }, [
     user,
     activeMenu,
@@ -304,18 +382,21 @@ function DashboardContent() {
   const fetchAllData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [karRes, kbnRes, afdRes, blkRes, lyrRes, hisRes, stRes, hakRes, aktRes, mkrRes] = await Promise.all([
-        fetch('/api/karyawan', { cache: 'no-store' }),
-        fetch('/api/kebun', { cache: 'no-store' }),
-        fetch('/api/afdeling', { cache: 'no-store' }),
-        fetch('/api/blok', { cache: 'no-store' }),
-        fetch('/api/gis/layers', { cache: 'no-store' }),
-        fetch('/api/gis/history', { cache: 'no-store' }),
-        fetch('/api/stats', { cache: 'no-store' }),
-        fetch('/api/hak-sementara', { cache: 'no-store' }),
-        fetch('/api/master-aktivitas?semua=true', { cache: 'no-store' }),
-        fetch('/api/data-makro', { cache: 'no-store' }),
-      ]);
+      const [karRes, kbnRes, afdRes, blkRes, lyrRes, hisRes, stRes, hakRes, aktRes, mkrRes, catRes, kenRes] =
+        await Promise.all([
+          fetch('/api/karyawan', { cache: 'no-store' }),
+          fetch('/api/kebun', { cache: 'no-store' }),
+          fetch('/api/afdeling', { cache: 'no-store' }),
+          fetch('/api/blok', { cache: 'no-store' }),
+          fetch('/api/gis/layers', { cache: 'no-store' }),
+          fetch('/api/gis/history', { cache: 'no-store' }),
+          fetch('/api/stats', { cache: 'no-store' }),
+          fetch('/api/hak-sementara', { cache: 'no-store' }),
+          fetch('/api/master-aktivitas?semua=true', { cache: 'no-store' }),
+          fetch('/api/data-makro', { cache: 'no-store' }),
+          fetch('/api/catatan-aktivitas?limit=250', { cache: 'no-store' }),
+          fetch('/api/laporan-kendala', { cache: 'no-store' }),
+        ]);
 
       if (karRes.ok) {
         const j = await karRes.json();
@@ -382,6 +463,14 @@ function DashboardContent() {
       if (mkrRes && mkrRes.ok) {
         const j = await mkrRes.json();
         setMakroList(j.data || []);
+      }
+      if (catRes && catRes.ok) {
+        const j = await catRes.json();
+        setCatatanGlobalList(j.data || []);
+      }
+      if (kenRes && kenRes.ok) {
+        const j = await kenRes.json();
+        setKendalaGlobalList(j.data || []);
       }
     } catch {
       setBanner({
@@ -1237,6 +1326,10 @@ function DashboardContent() {
               canManage={canManage}
               canAccessBackup={canAccessBackup}
               pendingHakCount={pendingHakCount}
+              monitoringNavOpen={monitoringNavOpen}
+              setMonitoringNavOpen={setMonitoringNavOpen}
+              operasionalNavOpen={operasionalNavOpen}
+              setOperasionalNavOpen={setOperasionalNavOpen}
               dataMenuOpen={dataMenuOpen}
               setDataMenuOpen={setDataMenuOpen}
               adminNavOpen={adminNavOpen}
@@ -1327,6 +1420,10 @@ function DashboardContent() {
             canManage={canManage}
             canAccessBackup={canAccessBackup}
             pendingHakCount={pendingHakCount}
+            monitoringNavOpen={monitoringNavOpen}
+            setMonitoringNavOpen={setMonitoringNavOpen}
+            operasionalNavOpen={operasionalNavOpen}
+            setOperasionalNavOpen={setOperasionalNavOpen}
             dataMenuOpen={dataMenuOpen}
             setDataMenuOpen={setDataMenuOpen}
             adminNavOpen={adminNavOpen}
@@ -1372,6 +1469,7 @@ function DashboardContent() {
           selectedKebunId={headerKebunId}
           onSelectKebun={setHeaderKebunId}
           notificationCount={pendingHakCount}
+          onNotificationClick={() => setActiveMenu('hak_sementara')}
           onAvatarClick={() => selfPhotoInputRef.current?.click()}
           variant="map"
           onToggleMobileNav={() => setMobileNavOpen((prev) => !prev)}
@@ -1391,31 +1489,122 @@ function DashboardContent() {
               onSharedFiltersChange={handleSharedFiltersChange}
             />
           </div>
+        ) : activeMenu === 'monitoring_iklim' ? (
+          <MonitoringIklimSection
+            kebunList={kebunList}
+            layersList={layersList}
+            selectedKebunId={analisaKebunId}
+            periodeBulan={analisaPeriodeBulan}
+            makroList={makroList}
+            filterBar={
+              <MonitoringGlobalFilterBar
+                perusahaan={analisaPerusahaan}
+                onChangePerusahaan={(val) => {
+                  setAnalisaPerusahaan(val);
+                  setAnalisaWilayah('');
+                  setAnalisaKebunId(null);
+                  setAnalisaAfdelingId(null);
+                  const matching = layersList.filter((l) => {
+                    const k = kebunList.find((item) => item.id === Number(l.kebun_id));
+                    return !val || matchPerusahaanFilter(l.perusahaan || k?.perusahaan, val);
+                  });
+                  setAnalisaLayerId(matching[0]?.id ?? null);
+                }}
+                wilayah={analisaWilayah}
+                onChangeWilayah={(val) => {
+                  setAnalisaWilayah(val);
+                  setAnalisaKebunId(null);
+                  setAnalisaAfdelingId(null);
+                  const matching = layersList.filter((l) => {
+                    const k = kebunList.find((item) => item.id === Number(l.kebun_id));
+                    if (
+                      analisaPerusahaan &&
+                      !matchPerusahaanFilter(l.perusahaan || k?.perusahaan, analisaPerusahaan)
+                    ) {
+                      return false;
+                    }
+                    return (
+                      !val ||
+                      matchWilayahFilter(
+                        l.wilayah || k?.wilayah,
+                        val,
+                        l.provinsi || k?.provinsi,
+                        l.kabupaten_kota || k?.kabupaten_kota
+                      )
+                    );
+                  });
+                  setAnalisaLayerId(matching[0]?.id ?? null);
+                }}
+                lokasiOptions={analisaLokasiOptions}
+                kebunId={analisaKebunId}
+                onChangeKebunId={(nextKbn) => {
+                  setAnalisaKebunId(nextKbn);
+                  setAnalisaAfdelingId(null);
+                  const matching = layersList.filter((l) =>
+                    nextKbn ? Number(l.kebun_id) === nextKbn : true
+                  );
+                  setAnalisaLayerId(matching[0]?.id ?? null);
+                }}
+                filteredKebunList={filteredAnalisaKebun}
+                afdelingId={analisaAfdelingId}
+                onChangeAfdelingId={setAnalisaAfdelingId}
+                afdelingOptions={effectiveAnalisaAfdeling}
+                layerId={analisaLayerId}
+                onChangeLayerId={(id) => {
+                  setAnalisaLayerId(id);
+                  setAnalisaFeatureId(null);
+                }}
+                filteredLayers={filteredAnalisaLayers}
+                allKebunList={kebunList}
+                periodeBulan={analisaPeriodeBulan}
+                onChangePeriodeBulan={setAnalisaPeriodeBulan}
+                onReset={() => {
+                  setAnalisaPerusahaan('');
+                  setAnalisaWilayah('');
+                  setAnalisaKebunId(null);
+                  setAnalisaAfdelingId(null);
+                  setAnalisaFeatureId(null);
+                  setAnalisaLayerId(layersList[0]?.id ?? null);
+                }}
+                onOpenMap={() => setActiveMenu('peta_monitoring')}
+                isLockedScope={Boolean(user && user.peran !== 'admin' && (user.afdeling_id || user.kebun_id))}
+              />
+            }
+          />
         ) : (
-          <>
-        <div className="px-4 sm:px-5 py-2 flex flex-wrap items-center justify-end gap-2 shrink-0">
-          {activeMenu === 'data_kebun' && canEditData && (
-            <button
-              type="button"
-              onClick={openCreateKebunModal}
-              className="min-h-11 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500/200 text-white text-sm font-medium shadow-sm cursor-pointer"
-            >
-              + Tambah kebun
-            </button>
-          )}
-          {activeMenu === 'manajemen_pengguna' && canManage && (
-            <button
-              type="button"
-              onClick={() => setActiveMenu('create_account')}
-              className="min-h-11 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500/200 text-white text-sm font-medium flex items-center gap-1.5 cursor-pointer"
-            >
-              <IconUserPlus className="w-4 h-4" />
-              Buat akun
-            </button>
-          )}
-        </div>
+          <div className="w-full">
+            {!isGisSubMonitoring && (
+              <div className="px-4 sm:px-5 py-1 flex flex-wrap items-center justify-end gap-2 shrink-0">
+                {activeMenu === 'data_kebun' && canEditData && (
+                  <button
+                    type="button"
+                    onClick={openCreateKebunModal}
+                    className="min-h-11 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500/200 text-white text-sm font-medium shadow-sm cursor-pointer"
+                  >
+                    + Tambah kebun
+                  </button>
+                )}
+                {activeMenu === 'manajemen_pengguna' && canManage && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveMenu('create_account')}
+                    className="min-h-11 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500/200 text-white text-sm font-medium flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <IconUserPlus className="w-4 h-4" />
+                    Buat akun
+                  </button>
+                )}
+              </div>
+            )}
 
-        <div className="portal-workspace p-4 sm:px-5 sm:pb-6 space-y-5 max-w-7xl w-full mx-auto">
+            <div
+              ref={subDetailsAnchorRef}
+              className={
+                isGisSubMonitoring
+                  ? 'portal-workspace px-3 sm:px-4 lg:px-5 py-3 sm:py-3.5 space-y-4 w-full'
+                  : 'portal-workspace p-3.5 sm:px-5 sm:pb-6 space-y-5 max-w-7xl w-full mx-auto'
+              }
+            >
           {banner && (
             <div
               role="alert"
@@ -1437,256 +1626,336 @@ function DashboardContent() {
             </div>
           )}
 
-          {/* VIEW 1: HASIL & ANALISA (DIAGRAM & TABEL ATRIBUT SHAPEFILE) */}
-          {activeMenu === 'hasil_analisa' && (
-            <div className="space-y-4">
-              {/* Filter Bar Hasil & Analisa (Sinkron 2 arah dengan Peta Monitoring) */}
-              <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 shadow-sm">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Perusahaan / Puslit
-                  </label>
-                  <select
-                    value={analisaPerusahaan}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setAnalisaPerusahaan(val);
-                      setAnalisaWilayah('');
-                      setAnalisaKebunId(null);
-                      setAnalisaAfdelingId(null);
-                      const matching = layersList.filter((l) => {
-                        const k = kebunList.find((item) => item.id === Number(l.kebun_id));
-                        return !val || matchPerusahaanFilter(l.perusahaan || k?.perusahaan, val);
-                      });
-                      setAnalisaLayerId(matching[0]?.id ?? null);
-                    }}
-                    className="w-full bg-[#131D31] border border-[#23334D] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-sm text-white focus:outline-none cursor-pointer transition-colors"
-                  >
-                    <option value="">Semua Perusahaan (PT RPN)</option>
-                    {RPN_ENTITY_OPTIONS.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Lokasi
-                  </label>
-                  <select
-                    value={analisaWilayah}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setAnalisaWilayah(val);
-                      setAnalisaKebunId(null);
-                      setAnalisaAfdelingId(null);
-                      const matching = layersList.filter((l) => {
-                        const k = kebunList.find((item) => item.id === Number(l.kebun_id));
-                        if (analisaPerusahaan && !matchPerusahaanFilter(l.perusahaan || k?.perusahaan, analisaPerusahaan)) {
-                          return false;
-                        }
-                        return (
-                          !val ||
-                          matchWilayahFilter(
-                            l.wilayah || k?.wilayah,
-                            val,
-                            l.provinsi || k?.provinsi,
-                            l.kabupaten_kota || k?.kabupaten_kota
-                          )
-                        );
-                      });
-                      setAnalisaLayerId(matching[0]?.id ?? null);
-                    }}
-                    className="w-full bg-[#131D31] border border-[#23334D] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-sm text-white focus:outline-none cursor-pointer transition-colors"
-                  >
-                    <option value="">Semua Lokasi</option>
-                    {analisaLokasiOptions.map((loc) => (
-                      <option key={loc} value={loc}>
-                        {loc}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Unit Kebun
-                  </label>
-                  <select
-                    value={analisaKebunId || ''}
-                    onChange={(e) => {
-                      const nextKbn = e.target.value ? Number(e.target.value) : null;
-                      setAnalisaKebunId(nextKbn);
-                      setAnalisaAfdelingId(null);
-                      const matching = layersList.filter((l) =>
-                        nextKbn ? Number(l.kebun_id) === nextKbn : true
-                      );
-                      setAnalisaLayerId(matching[0]?.id ?? null);
-                    }}
-                    className="w-full bg-[#131D31] border border-[#23334D] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-sm text-white focus:outline-none cursor-pointer transition-colors"
-                  >
-                    <option value="">Semua Kebun</option>
-                    {filteredAnalisaKebun.map((k) => (
-                      <option key={k.id} value={k.id}>
-                        {formatKebunOptionLabel(k.nama_kebun, k.kabupaten_kota, k.provinsi, k.wilayah)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Kode Kebun
-                  </label>
-                  <select
-                    value={analisaLayerId || ''}
-                    onChange={(e) => {
-                      setAnalisaLayerId(e.target.value ? Number(e.target.value) : null);
-                      setAnalisaFeatureId(null);
-                    }}
-                    className="w-full bg-[#131D31] border border-[#23334D] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-sm text-white focus:outline-none cursor-pointer transition-colors"
-                  >
-                    {filteredAnalisaLayers.length === 0 ? (
-                      <option value="">Tidak ada data kebun</option>
-                    ) : (
-                      filteredAnalisaLayers.map((l, idx) => {
-                        const k = kebunList.find((item) => item.id === Number(l.kebun_id));
-                        const sameKebunCount = filteredAnalisaLayers.filter(
-                          (x) => Number(x.kebun_id) === Number(l.kebun_id)
-                        ).length;
-                        const codeLabel = k?.kode_kebun || `KBN-${l.kebun_id || l.id}`;
-                        const suffix = sameKebunCount > 1 ? ` #${idx + 1}` : '';
-                        return (
-                          <option key={l.id} value={l.id}>
-                            {codeLabel}{suffix} ({l.jumlah_fitur} blok)
-                          </option>
-                        );
-                      })
+          {/* 4 SUB-MENU MONITORING GIS: BARIS ATAS (PETA 8 KOL + FILTER & KPI 4 KOL), BARIS BAWAH FULL-WIDTH 2 TAB */}
+          {isGisSubMonitoring &&
+            (() => {
+              const subMapNode = canViewMap ? (
+                <div ref={subMapAnchorRef} className="w-full min-w-0 2xl:col-span-8">
+                  <div className="relative w-full h-[300px] sm:h-[360px] lg:h-[420px] 2xl:h-[520px] rounded-2xl border border-[#1E2942] bg-[#060D14] nusa-map-dark-glass flex flex-col overflow-hidden shadow-lg">
+                    <MonitoringDashboard
+                      key={`sub-mon-${activeMenu}`}
+                      embedded
+                      isUploadModalOpen={isGisUploadOpen}
+                      onUploadModalOpenChange={setIsGisUploadOpen}
+                      onOpenAnalisa={() => subDetailsAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                      onOpenHakAkses={() => setActiveMenu(canManage ? 'manajemen_pengguna' : 'hak_sementara')}
+                      sharedFilters={sharedPortalFilters}
+                      onSharedFiltersChange={handleSharedFiltersChange}
+                      initialMapLayer={activeMenu === 'monitoring_kesehatan' ? 'kesehatan' : 'produktivitas'}
+                      externalFocusRequest={subMapFocusRequest}
+                      monitoringMode={
+                        activeMenu === 'monitoring_kesehatan'
+                          ? 'kesehatan'
+                          : activeMenu === 'monitoring_pupuk'
+                          ? 'pupuk'
+                          : activeMenu === 'monitoring_pemeliharaan'
+                          ? 'pemeliharaan'
+                          : 'produksi'
+                      }
+                      catatanList={catatanGlobalList}
+                      kendalaList={kendalaGlobalList}
+                    />
+                    {activeMenu === 'monitoring_kesehatan' && activeDiseaseMapLabel && (
+                      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[995] px-3.5 py-1.5 rounded-full bg-[#140E24]/92 border border-rose-400/55 text-[11px] font-bold text-rose-200 shadow-xl backdrop-blur-md flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-rose-400" />
+                        <span>Sebaran Penyakit: {activeDiseaseMapLabel}</span>
+                      </div>
                     )}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Filter Klaster Afdeling
-                  </label>
-                  <select
-                    value={analisaAfdelingId || ''}
-                    onChange={(e) =>
-                      setAnalisaAfdelingId(e.target.value ? Number(e.target.value) : null)
-                    }
-                    className="w-full bg-[#131D31] border border-[#23334D] focus:border-[#00D2FF] rounded-xl px-3 py-2 text-sm text-white focus:outline-none cursor-pointer transition-colors"
-                  >
-                    <option value="">Semua Afdeling</option>
-                    {effectiveAnalisaAfdeling.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.nama_afdeling} ({a.kode_afdeling})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Ringkasan KPI Spasial & Produksi */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs hover:border-[#00D2FF]/40 transition-all">
-                  <div className="text-[11px] text-[#8B9BB4] font-semibold">Luas Ukur GIS (PostGIS)</div>
-                  <div className="text-xl sm:text-2xl font-black text-[#00D2FF] mt-1 font-mono">
-                    {(stats?.total_luas_ha || 0).toLocaleString('id-ID', {
-                      maximumFractionDigits: 2,
-                    })}{' '}
-                    Ha
-                  </div>
-                  <div className="text-[10px] text-[#8B9BB4] mt-1 font-mono">
-                    {stats?.total_fitur || 0} Poligon Blok Aktif
                   </div>
                 </div>
+              ) : null;
 
-                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs hover:border-[#00D2FF]/40 transition-all">
-                  <div className="text-[11px] text-[#8B9BB4] font-semibold">Luas Baku Dokumen</div>
-                  <div className="text-xl sm:text-2xl font-black text-white mt-1 font-mono">
-                    {(stats?.total_luas_baku_ha || stats?.total_luas_ha || 0).toLocaleString(
-                      'id-ID',
-                      { maximumFractionDigits: 2 }
-                    )}{' '}
-                    Ha
-                  </div>
-                  <div className="text-[10px] text-[#8B9BB4] mt-1">
-                    Komoditas: <span className="text-emerald-400 font-semibold">{stats?.komoditas || 'Perkebunan'}</span>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs hover:border-[#00D2FF]/40 transition-all">
-                  <div className="text-[11px] text-[#8B9BB4] font-semibold">
-                    Estimasi Hasil Panen ({stats?.commodity_profile?.yieldUnit || 'Ton'})
-                  </div>
-                  <div className="text-xl sm:text-2xl font-black text-emerald-400 mt-1 font-mono">
-                    {(stats?.estimasi_panen_ton || 0).toLocaleString('id-ID', {
-                      maximumFractionDigits: 1,
-                    })}{' '}
-                    Ton
-                  </div>
-                  <div className="text-[10px] text-[#8B9BB4] mt-1">
-                    Standar Produktivitas {stats?.commodity_profile?.yieldPerHa || '-'} Ton/Ha
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs hover:border-[#00D2FF]/40 transition-all">
-                  <div className="text-[11px] text-[#8B9BB4] font-semibold">
-                    {stats?.commodity_profile?.processedLabel || 'Proyeksi Hasil Olahan'}
-                  </div>
-                  <div className="text-xl sm:text-2xl font-black text-amber-400 mt-1 font-mono">
-                    {(stats?.estimasi_olahan_ton || 0).toLocaleString('id-ID', {
-                      maximumFractionDigits: 2,
-                    })}{' '}
-                    Ton
-                  </div>
-                  <div className="text-[10px] text-[#8B9BB4] mt-1">
-                    Total {stats?.total_kebun || kebunList.length} Kebun · {stats?.total_layer || layersList.length} Layer
-                  </div>
-                </div>
-              </div>
-
-              {/* Dashboard Analisis Eksekutif: 6 Kartu KPI, Tren Siklus Panen (4/6/10/12 Bln), Distribusi Risiko, Top Blok, RCA 5 Faktor & Rekomendasi */}
-              <ExecutiveRcaSection
-                features={analisaFeatures}
-                kebunList={kebunList}
-                selectedKebunId={analisaKebunId}
-                makroList={makroList}
-              />
-
-              {/* Panel Diagram Visualisasi & Tabel Atribut */}
-              {!canViewMap ? (
-                <div className="p-8 rounded-2xl bg-[#0D1322] border border-[#1E2942] text-center space-y-3">
-                  <div className="text-sm font-bold text-white">
-                    Akses Lihat Peta &amp; Statistik Spasial Belum Diaktifkan
-                  </div>
-                  <p className="text-xs text-[#8B9BB4] max-w-md mx-auto leading-relaxed">
-                    Akun Anda belum memiliki izin <strong className="text-emerald-400">Lihat Peta &amp; Statistik Spasial</strong>. Hubungi Administrator untuk mengaktifkan hak akses ini.
-                  </p>
-                </div>
-              ) : (
-                <MonitoringBottomPanel
-                  embedded={true}
-                  isOpen={true}
-                  layers={filteredAnalisaLayers}
-                  selectedLayerId={analisaLayerId}
-                  onSelectLayer={(id) => setAnalisaLayerId(id)}
-                  selectedFeatureId={analisaFeatureId}
-                  onSelectFeature={(id) => setAnalisaFeatureId(id)}
-                  selectedKebunId={analisaKebunId}
-                  selectedAfdelingId={analisaAfdelingId}
-                  kebunList={kebunList}
-                  afdelingList={effectiveAnalisaAfdeling}
-                  stats={stats}
-                  onFeatureDeleted={canDeleteData ? () => fetchAllData() : undefined}
-                  onOpenMonitoring={() => setActiveMenu('peta_monitoring')}
+              const subFilterNode = (
+                <MonitoringGlobalFilterBar
+                  perusahaan={analisaPerusahaan}
+                  onChangePerusahaan={(val) => {
+                    setAnalisaPerusahaan(val);
+                    setAnalisaWilayah('');
+                    setAnalisaKebunId(null);
+                    setAnalisaAfdelingId(null);
+                    const matching = layersList.filter((l) => {
+                      const k = kebunList.find((item) => item.id === Number(l.kebun_id));
+                      return !val || matchPerusahaanFilter(l.perusahaan || k?.perusahaan, val);
+                    });
+                    setAnalisaLayerId(matching[0]?.id ?? null);
+                  }}
+                  wilayah={analisaWilayah}
+                  onChangeWilayah={(val) => {
+                    setAnalisaWilayah(val);
+                    setAnalisaKebunId(null);
+                    setAnalisaAfdelingId(null);
+                    const matching = layersList.filter((l) => {
+                      const k = kebunList.find((item) => item.id === Number(l.kebun_id));
+                      if (
+                        analisaPerusahaan &&
+                        !matchPerusahaanFilter(l.perusahaan || k?.perusahaan, analisaPerusahaan)
+                      ) {
+                        return false;
+                      }
+                      return (
+                        !val ||
+                        matchWilayahFilter(
+                          l.wilayah || k?.wilayah,
+                          val,
+                          l.provinsi || k?.provinsi,
+                          l.kabupaten_kota || k?.kabupaten_kota
+                        )
+                      );
+                    });
+                    setAnalisaLayerId(matching[0]?.id ?? null);
+                  }}
+                  lokasiOptions={analisaLokasiOptions}
+                  kebunId={analisaKebunId}
+                  onChangeKebunId={(nextKbn) => {
+                    setAnalisaKebunId(nextKbn);
+                    setAnalisaAfdelingId(null);
+                    const matching = layersList.filter((l) =>
+                      nextKbn ? Number(l.kebun_id) === nextKbn : true
+                    );
+                    setAnalisaLayerId(matching[0]?.id ?? null);
+                  }}
+                  filteredKebunList={filteredAnalisaKebun}
+                  afdelingId={analisaAfdelingId}
+                  onChangeAfdelingId={setAnalisaAfdelingId}
+                  afdelingOptions={effectiveAnalisaAfdeling}
+                  layerId={analisaLayerId}
+                  onChangeLayerId={(id) => {
+                    setAnalisaLayerId(id);
+                    setAnalisaFeatureId(null);
+                  }}
+                  filteredLayers={filteredAnalisaLayers}
+                  allKebunList={kebunList}
+                  periodeBulan={analisaPeriodeBulan}
+                  onChangePeriodeBulan={setAnalisaPeriodeBulan}
+                  onReset={() => {
+                    setAnalisaPerusahaan('');
+                    setAnalisaWilayah('');
+                    setAnalisaKebunId(null);
+                    setAnalisaAfdelingId(null);
+                    setAnalisaFeatureId(null);
+                    setAnalisaLayerId(layersList[0]?.id ?? null);
+                  }}
+                  onOpenMap={() =>
+                    subMapAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }
+                  isLockedScope={Boolean(user && user.peran !== 'admin' && (user.afdeling_id || user.kebun_id))}
+                  compactRightColumn
                 />
-              )}
-            </div>
-          )}
+              );
+
+              if (activeMenu === 'hasil_analisa') {
+                return (
+                  <div className="space-y-4 w-full">
+                    {/* BARIS ATAS PRODUKSI: PETA (8 KOL) SEJAJAR FILTER + 4 KPI + REALISASI PANEN (4 KOL) */}
+                    <div className={subMapNode ? 'grid grid-cols-1 2xl:grid-cols-12 gap-3.5 sm:gap-4 items-start' : 'space-y-3.5'}>
+                      {subMapNode}
+                      <div className={subMapNode ? '2xl:col-span-4 min-w-0 space-y-3.5' : 'space-y-3.5'}>
+                        {subFilterNode}
+                        <div className="grid grid-cols-2 lg:grid-cols-4 2xl:grid-cols-2 gap-3">
+                          <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs hover:border-[#00D2FF]/40 transition-all">
+                            <div className="text-[11px] text-[#8B9BB4] font-semibold">Luas Ukur GIS (PostGIS)</div>
+                            <div className="text-xl sm:text-2xl font-black text-[#00D2FF] mt-1 font-mono">
+                              {(stats?.total_luas_ha || 0).toLocaleString('id-ID', {
+                                maximumFractionDigits: 2,
+                              })}{' '}
+                              Ha
+                            </div>
+                            <div className="text-[10px] text-[#8B9BB4] mt-1 font-mono">
+                              {stats?.total_fitur || 0} Poligon Blok Aktif
+                            </div>
+                          </div>
+
+                          <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs hover:border-[#00D2FF]/40 transition-all">
+                            <div className="text-[11px] text-[#8B9BB4] font-semibold">Luas Baku Dokumen</div>
+                            <div className="text-xl sm:text-2xl font-black text-white mt-1 font-mono">
+                              {(stats?.total_luas_baku_ha || stats?.total_luas_ha || 0).toLocaleString(
+                                'id-ID',
+                                { maximumFractionDigits: 2 }
+                              )}{' '}
+                              Ha
+                            </div>
+                            <div className="text-[10px] text-[#8B9BB4] mt-1">
+                              Komoditas: <span className="text-emerald-400 font-semibold">{stats?.komoditas || 'Perkebunan'}</span>
+                            </div>
+                          </div>
+
+                          <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs hover:border-[#00D2FF]/40 transition-all">
+                            <div className="text-[11px] text-[#8B9BB4] font-semibold">
+                              Estimasi Hasil Panen ({stats?.commodity_profile?.yieldUnit || 'Ton'})
+                            </div>
+                            <div className="text-xl sm:text-2xl font-black text-emerald-400 mt-1 font-mono">
+                              {(stats?.estimasi_panen_ton || 0).toLocaleString('id-ID', {
+                                maximumFractionDigits: 1,
+                              })}{' '}
+                              Ton
+                            </div>
+                            <div className="text-[10px] text-[#8B9BB4] mt-1">
+                              Standar Produktivitas {stats?.commodity_profile?.yieldPerHa || '-'} Ton/Ha
+                            </div>
+                          </div>
+
+                          <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E2942] shadow-xs hover:border-[#00D2FF]/40 transition-all">
+                            <div className="text-[11px] text-[#8B9BB4] font-semibold">
+                              {stats?.commodity_profile?.processedLabel || 'Proyeksi Hasil Olahan'}
+                            </div>
+                            <div className="text-xl sm:text-2xl font-black text-amber-400 mt-1 font-mono">
+                              {(stats?.estimasi_olahan_ton || 0).toLocaleString('id-ID', {
+                                maximumFractionDigits: 2,
+                              })}{' '}
+                              Ton
+                            </div>
+                            <div className="text-[10px] text-[#8B9BB4] mt-1">
+                              Total {stats?.total_kebun || kebunList.length} Kebun · {stats?.total_layer || layersList.length} Layer
+                            </div>
+                          </div>
+                        </div>
+
+                        <ProduksiLapanganRecapStrip
+                          catatanList={catatanGlobalList}
+                          selectedKebunId={analisaKebunId}
+                          selectedAfdelingId={analisaAfdelingId}
+                          periodeBulan={analisaPeriodeBulan}
+                        />
+                      </div>
+                    </div>
+
+                    {/* BARIS BAWAH FULL-WIDTH: 2 TAB ANALISIS RCA vs DIAGRAM & TABEL ATRIBUT */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="inline-flex rounded-xl bg-[#0D1322] p-1 border border-[#1E2942] text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setProduksiDetailTab('rca')}
+                          className={`px-3.5 py-1.5 rounded-lg font-bold transition cursor-pointer ${
+                            produksiDetailTab === 'rca'
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                              : 'text-slate-400 hover:text-white border border-transparent'
+                          }`}
+                        >
+                          Analisis RCA &amp; Prioritas Blok
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setProduksiDetailTab('atribut')}
+                          className={`px-3.5 py-1.5 rounded-lg font-bold transition cursor-pointer ${
+                            produksiDetailTab === 'atribut'
+                              ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                              : 'text-slate-400 hover:text-white border border-transparent'
+                          }`}
+                        >
+                          Diagram Visualisasi &amp; Tabel Atribut
+                        </button>
+                      </div>
+                      <span className="text-[11px] text-[#8B9BB4]">
+                        Klik baris blok di bawah untuk langsung mengarahkan peta di atas
+                      </span>
+                    </div>
+
+                    {produksiDetailTab === 'rca' ? (
+                      <ExecutiveRcaSection
+                        features={analisaFeatures}
+                        kebunList={kebunList}
+                        selectedKebunId={analisaKebunId}
+                        makroList={makroList}
+                        onFocusFeatureOnMap={handleFocusFeatureInSubMap}
+                      />
+                    ) : !canViewMap ? (
+                      <div className="p-8 rounded-2xl bg-[#0D1322] border border-[#1E2942] text-center space-y-3">
+                        <div className="text-sm font-bold text-white">
+                          Akses Lihat Peta &amp; Statistik Spasial Belum Diaktifkan
+                        </div>
+                        <p className="text-xs text-[#8B9BB4] max-w-md mx-auto leading-relaxed">
+                          Akun Anda belum memiliki izin <strong className="text-emerald-400">Lihat Peta &amp; Statistik Spasial</strong>. Hubungi Administrator untuk mengaktifkan hak akses ini.
+                        </p>
+                      </div>
+                    ) : (
+                      <MonitoringBottomPanel
+                        embedded={true}
+                        isOpen={true}
+                        layers={filteredAnalisaLayers}
+                        selectedLayerId={analisaLayerId}
+                        onSelectLayer={(id) => setAnalisaLayerId(id)}
+                        selectedFeatureId={analisaFeatureId}
+                        onSelectFeature={(id) => {
+                          if (id) handleFocusFeatureInSubMap(id, analisaLayerId);
+                          else setAnalisaFeatureId(null);
+                        }}
+                        selectedKebunId={analisaKebunId}
+                        selectedAfdelingId={analisaAfdelingId}
+                        kebunList={kebunList}
+                        afdelingList={effectiveAnalisaAfdeling}
+                        stats={stats}
+                        onFeatureDeleted={canDeleteData ? () => fetchAllData() : undefined}
+                        onOpenMonitoring={() =>
+                          subMapAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                        }
+                      />
+                    )}
+                  </div>
+                );
+              }
+
+              if (activeMenu === 'monitoring_kesehatan') {
+                return (
+                  <MonitoringKesehatanSection
+                    features={analisaFeatures}
+                    kebunList={kebunList}
+                    afdelingList={effectiveAnalisaAfdeling}
+                    selectedKebunId={analisaKebunId}
+                    selectedAfdelingId={analisaAfdelingId}
+                    periodeBulan={analisaPeriodeBulan}
+                    catatanList={catatanGlobalList}
+                    kendalaList={kendalaGlobalList}
+                    makroList={makroList}
+                    onFocusFeatureOnMap={handleFocusFeatureInSubMap}
+                    onHighlightDiseaseBlocks={(_ids, label) => setActiveDiseaseMapLabel(label)}
+                    topLeftMap={subMapNode}
+                    filterBar={subFilterNode}
+                  />
+                );
+              }
+
+              if (activeMenu === 'monitoring_pupuk') {
+                return (
+                  <MonitoringPupukSection
+                    features={analisaFeatures}
+                    kebunList={kebunList}
+                    afdelingList={effectiveAnalisaAfdeling}
+                    selectedKebunId={analisaKebunId}
+                    selectedAfdelingId={analisaAfdelingId}
+                    periodeBulan={analisaPeriodeBulan}
+                    catatanList={catatanGlobalList}
+                    kendalaList={kendalaGlobalList}
+                    makroList={makroList}
+                    onFocusFeatureOnMap={handleFocusFeatureInSubMap}
+                    onHighlightDiseaseBlocks={(_ids, label) => setActiveDiseaseMapLabel(label)}
+                    topLeftMap={subMapNode}
+                    filterBar={subFilterNode}
+                  />
+                );
+              }
+
+              if (activeMenu === 'monitoring_pemeliharaan') {
+                return (
+                  <MonitoringPemeliharaanSection
+                    features={analisaFeatures}
+                    kebunList={kebunList}
+                    afdelingList={effectiveAnalisaAfdeling}
+                    selectedKebunId={analisaKebunId}
+                    selectedAfdelingId={analisaAfdelingId}
+                    periodeBulan={analisaPeriodeBulan}
+                    catatanList={catatanGlobalList}
+                    kendalaList={kendalaGlobalList}
+                    makroList={makroList}
+                    onFocusFeatureOnMap={handleFocusFeatureInSubMap}
+                    onHighlightDiseaseBlocks={(_ids, label) => setActiveDiseaseMapLabel(label)}
+                    topLeftMap={subMapNode}
+                    filterBar={subFilterNode}
+                  />
+                );
+              }
+
+              return null;
+            })()}
 
           {/* VIEW 2: DATA PERUSAHAAN (TERPISAH DARI DATA KEBUN) */}
           {activeMenu === 'data_perusahaan' && (
@@ -2256,9 +2525,10 @@ function DashboardContent() {
             />
           )}
 
-          {/* VIEW: INPUT DATA MAKRO & IKLIM (KEPALA KEBUN - FASE 5) */}
+          {/* VIEW: INPUT CUACA & TANAH (OPERASIONAL SEMUA PERAN) */}
           {activeMenu === 'data_makro' && (
             <DataMakroKepalaKebunSection
+              user={user}
               kebunList={kebunList}
               afdelingList={afdelingList}
               blokList={blokList}
@@ -3215,7 +3485,7 @@ function DashboardContent() {
             />
           )}
         </div>
-          </>
+          </div>
         )}
       </main>
 

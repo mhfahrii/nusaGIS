@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import type {
@@ -10,6 +10,14 @@ import type {
 import { canApproveKepalaKebun, canVerifyAsisten, type PenggunaPublik } from '@/types/auth';
 import type { AfdelingRecord, KebunRecord } from './dashboardHelpers';
 import { KATEGORI_KENDALA_OPTIONS } from '@/components/gis/monitoring/CreateParcelModal';
+import { HistoryFilterBar, HistoryPagination, useHistoryFilter } from './historyFilter';
+import { exportRowsToCsv } from '@/lib/exportCsv';
+import { getTodayWib } from '@/lib/dateWib';
+import {
+  COMMODITY_DISEASE_GROUPS,
+  PLANT_DISEASE_CATALOG,
+  resolveCommodityKeysFromHint,
+} from '@/lib/gis/diseaseCatalog';
 
 interface BlokSimple {
   id: number;
@@ -43,17 +51,17 @@ export default function CatatanHarianSection({
 }: CatatanHarianSectionProps) {
   const [subTab, setSubTab] = useState<'catatan_harian' | 'laporan_kendala'>('catatan_harian');
 
-  // Apakah akun mandor dikunci ke 1 afdeling tertentu
   const isAdmin = user?.peran === 'admin';
   const userCanVerifyAsisten = canVerifyAsisten(user?.peran);
   const userCanApproveKepala = canApproveKepalaKebun(user?.peran);
-  const isMandorLocked = Boolean(user && user.peran !== 'admin' && user.afdeling_id);
-  const lockedAfdelingId = isMandorLocked && user?.afdeling_id ? Number(user.afdeling_id) : null;
+  const isAfdelingLocked = Boolean(user && user.peran !== 'admin' && user.afdeling_id);
+  const lockedAfdelingId = isAfdelingLocked && user?.afdeling_id ? Number(user.afdeling_id) : null;
   const lockedKebunId = useMemo(() => {
-    if (!lockedAfdelingId) return user?.kebun_id ? Number(user.kebun_id) : null;
+    if (!lockedAfdelingId) return user && user.peran !== 'admin' && user.kebun_id ? Number(user.kebun_id) : null;
     const afd = afdelingList.find((a) => Number(a.id) === lockedAfdelingId);
     return afd ? Number(afd.kebun_id) : user?.kebun_id ? Number(user.kebun_id) : null;
   }, [lockedAfdelingId, afdelingList, user]);
+  const isMandorLocked = Boolean(lockedKebunId || lockedAfdelingId);
 
   // Data States
   const [catatanList, setCatatanList] = useState<CatatanAktivitasBlok[]>([]);
@@ -61,18 +69,30 @@ export default function CatatanHarianSection({
   const [loadingLogs, setLoadingLogs] = useState<boolean>(true);
 
   // Form State: Catatan Harian Blok
-  const [selectedKebunId, setSelectedKebunId] = useState<number | null>(lockedKebunId);
-  const [selectedAfdelingId, setSelectedAfdelingId] = useState<number | null>(lockedAfdelingId);
+  const [selectedKebunId, setSelectedKebunId] = useState<number | null>(null);
+  const [selectedAfdelingId, setSelectedAfdelingId] = useState<number | null>(null);
   const [selectedBlokId, setSelectedBlokId] = useState<number | null>(null);
   const [blokSearch, setBlokSearch] = useState<string>('');
+  const [kategoriFilter, setKategoriFilter] = useState<'all' | 'panen' | 'pemupukan' | 'pemeliharaan' | 'hama_penyakit'>('all');
   const [selectedAktivitasId, setSelectedAktivitasId] = useState<number | null>(null);
-  const [tanggalAktivitas, setTanggalAktivitas] = useState<string>(
-    new Date().toISOString().slice(0, 10)
-  );
+  const [tanggalAktivitas, setTanggalAktivitas] = useState<string>('');
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setTanggalAktivitas((prev) => prev || getTodayWib());
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
   const [volumeHasil, setVolumeHasil] = useState<string>('');
   const [tenagaKerjaHk, setTenagaKerjaHk] = useState<string>('');
   const [pusinganPetik, setPusinganPetik] = useState<string>('');
   const [persenPeko, setPersenPeko] = useState<string>('');
+  const [jenisPupuk, setJenisPupuk] = useState<string>('NPK 15-15-15');
+  const [dosisKg, setDosisKg] = useState<string>('');
+  const [targetDosisKg, setTargetDosisKg] = useState<string>('');
+  const [luasDikerjakanHa, setLuasDikerjakanHa] = useState<string>('');
+  const [jenisHamaPenyakit, setJenisHamaPenyakit] = useState<string>('Helopeltis');
+  const [tingkatSerangan, setTingkatSerangan] = useState<string>('ringan');
   const [kondisiTanaman, setKondisiTanaman] = useState<string>('sehat');
   const [statusRisikoManual, setStatusRisikoManual] = useState<string>('normal');
   const [catatanText, setCatatanText] = useState<string>('');
@@ -104,21 +124,22 @@ export default function CatatanHarianSection({
   } | null>(null);
   const [reviseText, setReviseText] = useState<string>('');
 
-  // Sinkronisasi default kebun & afdeling saat daftar selesai dimuat
-  useEffect(() => {
-    if (lockedKebunId) {
-      setSelectedKebunId(lockedKebunId);
-    } else if (!selectedKebunId && kebunList.length > 0) {
-      const gbg =
+  const effectiveKebunId = useMemo(() => {
+    if (lockedKebunId) return lockedKebunId;
+    if (selectedKebunId && kebunList.some((k) => Number(k.id) === Number(selectedKebunId))) {
+      return selectedKebunId;
+    }
+    if (kebunList.length > 0) {
+      const def =
         kebunList.find((k) => k.nama_kebun.toLowerCase().includes('gamboeng')) ||
         kebunList.find((k) => k.nama_kebun.toLowerCase().includes('bakalan')) ||
         kebunList[0];
-      setSelectedKebunId(Number(gbg.id));
+      return Number(def.id);
     }
-    if (lockedAfdelingId) {
-      setSelectedAfdelingId(lockedAfdelingId);
-    }
-  }, [lockedKebunId, lockedAfdelingId, kebunList, selectedKebunId]);
+    return null;
+  }, [lockedKebunId, selectedKebunId, kebunList]);
+
+  const effectiveAfdelingId = lockedAfdelingId ?? selectedAfdelingId;
 
   const fetchLogs = useCallback(async () => {
     setLoadingLogs(true);
@@ -143,7 +164,10 @@ export default function CatatanHarianSection({
   }, []);
 
   useEffect(() => {
-    fetchLogs();
+    const t = setTimeout(() => {
+      void fetchLogs();
+    }, 0);
+    return () => clearTimeout(t);
   }, [fetchLogs]);
 
   // Filter Afdeling berdasarkan Kebun
@@ -151,17 +175,17 @@ export default function CatatanHarianSection({
     if (lockedAfdelingId) {
       return afdelingList.filter((a) => Number(a.id) === lockedAfdelingId);
     }
-    if (!selectedKebunId) return afdelingList;
-    return afdelingList.filter((a) => Number(a.kebun_id) === Number(selectedKebunId));
-  }, [afdelingList, selectedKebunId, lockedAfdelingId]);
+    if (!effectiveKebunId) return afdelingList;
+    return afdelingList.filter((a) => Number(a.kebun_id) === Number(effectiveKebunId));
+  }, [afdelingList, effectiveKebunId, lockedAfdelingId]);
 
   // Filter Blok berdasarkan Kebun, Afdeling, dan Pencarian Teks
   const availableBloks = useMemo(() => {
     return blokList
       .filter((b) => {
         if (lockedAfdelingId && Number(b.afdeling_id) !== lockedAfdelingId) return false;
-        if (selectedKebunId && Number(b.kebun_id) !== Number(selectedKebunId)) return false;
-        if (selectedAfdelingId && Number(b.afdeling_id) !== Number(selectedAfdelingId)) return false;
+        if (effectiveKebunId && Number(b.kebun_id) !== Number(effectiveKebunId)) return false;
+        if (effectiveAfdelingId && Number(b.afdeling_id) !== Number(effectiveAfdelingId)) return false;
         if (blokSearch.trim()) {
           const q = blokSearch.trim().toLowerCase();
           return (
@@ -172,60 +196,69 @@ export default function CatatanHarianSection({
         return true;
       })
       .sort((a, b) => a.nama_blok.localeCompare(b.nama_blok, 'id', { numeric: true }));
-  }, [blokList, lockedAfdelingId, selectedKebunId, selectedAfdelingId, blokSearch]);
+  }, [blokList, lockedAfdelingId, effectiveKebunId, effectiveAfdelingId, blokSearch]);
 
-  // Auto-select blok pertama jika belum ada yang dipilih
-  useEffect(() => {
-    if (
-      availableBloks.length > 0 &&
-      (!selectedBlokId || !availableBloks.some((b) => Number(b.id) === Number(selectedBlokId)))
-    ) {
-      setSelectedBlokId(Number(availableBloks[0].id));
-    } else if (availableBloks.length === 0) {
-      setSelectedBlokId(null);
+  const effectiveBlokId = useMemo(() => {
+    if (selectedBlokId && availableBloks.some((b) => Number(b.id) === Number(selectedBlokId))) {
+      return selectedBlokId;
     }
+    return availableBloks.length > 0 ? Number(availableBloks[0].id) : null;
   }, [availableBloks, selectedBlokId]);
 
   // Deteksi Komoditas Aktif dari Kebun/Blok terpilih untuk menyaring Master Aktivitas
   const activeKomoditas = useMemo(() => {
-    const blk = blokList.find((b) => Number(b.id) === Number(selectedBlokId));
+    const blk = blokList.find((b) => Number(b.id) === Number(effectiveBlokId));
     if (blk?.komoditas) return blk.komoditas;
-    const kbn = kebunList.find((k) => Number(k.id) === Number(selectedKebunId));
+    const kbn = kebunList.find((k) => Number(k.id) === Number(effectiveKebunId));
     return kbn?.komoditas || 'Teh';
-  }, [blokList, selectedBlokId, kebunList, selectedKebunId]);
+  }, [blokList, effectiveBlokId, kebunList, effectiveKebunId]);
 
   const availableAktivitas = useMemo(() => {
     const activeOnly = masterAktivitasList.filter((a) => a.is_aktif);
-    const matching = activeOnly.filter(
+    const byKomoditas = activeOnly.filter(
       (a) =>
         a.komoditas.toLowerCase() === activeKomoditas.toLowerCase() ||
         a.komoditas.toLowerCase() === 'umum'
     );
-    return matching.length > 0 ? matching : activeOnly;
-  }, [masterAktivitasList, activeKomoditas]);
+    const pool = byKomoditas.length > 0 ? byKomoditas : activeOnly;
+    if (kategoriFilter === 'all') return pool;
+    const byKat = pool.filter((a) => {
+      if (kategoriFilter === 'pemeliharaan') {
+        return ['pemeliharaan', 'pangkas', 'penyiraman', 'pengolahan_tanah'].includes(a.kategori);
+      }
+      return a.kategori === kategoriFilter;
+    });
+    return byKat.length > 0 ? byKat : pool;
+  }, [masterAktivitasList, activeKomoditas, kategoriFilter]);
 
-  useEffect(() => {
-    if (
-      availableAktivitas.length > 0 &&
-      (!selectedAktivitasId || !availableAktivitas.some((a) => Number(a.id) === Number(selectedAktivitasId)))
-    ) {
-      setSelectedAktivitasId(Number(availableAktivitas[0].id));
+  const effectiveAktivitasId = useMemo(() => {
+    if (selectedAktivitasId && availableAktivitas.some((a) => Number(a.id) === Number(selectedAktivitasId))) {
+      return selectedAktivitasId;
     }
+    return availableAktivitas.length > 0 ? Number(availableAktivitas[0].id) : null;
   }, [availableAktivitas, selectedAktivitasId]);
 
   const currentAktivitasObj = useMemo(
-    () => masterAktivitasList.find((a) => Number(a.id) === Number(selectedAktivitasId)),
-    [masterAktivitasList, selectedAktivitasId]
+    () => masterAktivitasList.find((a) => Number(a.id) === Number(effectiveAktivitasId)),
+    [masterAktivitasList, effectiveAktivitasId]
   );
+
+  const activeKategoriGroup = useMemo<'panen' | 'pemupukan' | 'hama_penyakit' | 'pemeliharaan'>(() => {
+    const kat = (currentAktivitasObj?.kategori || '').toLowerCase();
+    if (kat === 'panen') return 'panen';
+    if (kat === 'pemupukan') return 'pemupukan';
+    if (kat === 'hama_penyakit') return 'hama_penyakit';
+    return 'pemeliharaan';
+  }, [currentAktivitasObj]);
 
   // Submit Catatan Harian Blok
   const handleSubmitCatatan = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedBlokId) {
+    if (!effectiveBlokId) {
       setBanner({ type: 'error', text: 'Pilih Blok / Petak terlebih dahulu.' });
       return;
     }
-    if (!selectedAktivitasId) {
+    if (!effectiveAktivitasId) {
       setBanner({ type: 'error', text: 'Pilih Jenis Aktivitas dari Master Data.' });
       return;
     }
@@ -236,14 +269,33 @@ export default function CatatanHarianSection({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          blok_id: selectedBlokId,
-          aktivitas_id: selectedAktivitasId,
+          blok_id: effectiveBlokId,
+          aktivitas_id: effectiveAktivitasId,
           tanggal_aktivitas: tanggalAktivitas,
           volume_hasil: volumeHasil && !isNaN(Number(volumeHasil)) ? Number(volumeHasil) : 0,
           satuan: currentAktivitasObj?.satuan_hasil || 'Kg',
           tenaga_kerja_hk: tenagaKerjaHk && !isNaN(parseInt(tenagaKerjaHk, 10)) ? parseInt(tenagaKerjaHk, 10) : 0,
-          pusingan_petik: pusinganPetik && !isNaN(parseInt(pusinganPetik, 10)) ? parseInt(pusinganPetik, 10) : null,
-          persen_peko: persenPeko && !isNaN(Number(persenPeko)) ? Number(persenPeko) : null,
+          pusingan_petik:
+            activeKategoriGroup === 'panen' && pusinganPetik && !isNaN(parseInt(pusinganPetik, 10))
+              ? parseInt(pusinganPetik, 10)
+              : null,
+          persen_peko:
+            activeKategoriGroup === 'panen' && persenPeko && !isNaN(Number(persenPeko))
+              ? Number(persenPeko)
+              : null,
+          jenis_pupuk: activeKategoriGroup === 'pemupukan' ? jenisPupuk : null,
+          dosis_kg:
+            activeKategoriGroup === 'pemupukan' && dosisKg && !isNaN(Number(dosisKg))
+              ? Number(dosisKg)
+              : null,
+          target_dosis_kg:
+            activeKategoriGroup === 'pemupukan' && targetDosisKg && !isNaN(Number(targetDosisKg))
+              ? Number(targetDosisKg)
+              : null,
+          luas_dikerjakan_ha:
+            luasDikerjakanHa && !isNaN(Number(luasDikerjakanHa)) ? Number(luasDikerjakanHa) : null,
+          jenis_hama_penyakit: activeKategoriGroup === 'hama_penyakit' ? jenisHamaPenyakit : null,
+          tingkat_serangan: activeKategoriGroup === 'hama_penyakit' ? tingkatSerangan : null,
           kondisi_tanaman: kondisiTanaman,
           status_risiko_manual: statusRisikoManual,
           catatan: catatanText.trim() || null,
@@ -256,12 +308,15 @@ export default function CatatanHarianSection({
 
       setBanner({
         type: 'success',
-        text: json.message || 'Catatan harian berhasil disimpan dan tampil di Pop-up Peta GIS.',
+        text: json.message || 'Catatan lapangan berhasil disimpan.',
       });
       setVolumeHasil('');
       setTenagaKerjaHk('');
       setPusinganPetik('');
       setPersenPeko('');
+      setDosisKg('');
+      setTargetDosisKg('');
+      setLuasDikerjakanHa('');
       setCatatanText('');
       await Promise.all([fetchLogs(), onRefreshMaster()]);
     } catch (err: unknown) {
@@ -288,9 +343,9 @@ export default function CatatanHarianSection({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          kebun_id: selectedKebunId,
-          afdeling_id: selectedAfdelingId,
-          blok_id: selectedBlokId,
+          kebun_id: effectiveKebunId,
+          afdeling_id: effectiveAfdelingId,
+          blok_id: effectiveBlokId,
           judul_kendala: judulKendala.trim(),
           kategori_kendala: kategoriKendala,
           tingkat_urgensi: tingkatUrgensi,
@@ -461,6 +516,12 @@ export default function CatatanHarianSection({
     return kendalaList.filter((k) => k.status_verifikasi === filterStatusVerif);
   }, [kendalaList, filterStatusVerif]);
 
+  const getCatatanDate = useCallback((c: CatatanAktivitasBlok) => c.tanggal_aktivitas || c.dibuat_pada, []);
+  const getKendalaDate = useCallback((k: LaporanKendalaLapangan) => k.dibuat_pada, []);
+
+  const catatanHistory = useHistoryFilter(filteredCatatanList, getCatatanDate, 10);
+  const kendalaHistory = useHistoryFilter(filteredKendalaList, getKendalaDate, 10);
+
   return (
     <div className="space-y-5">
       {/* Banner Penugasan Afdeling Mandor (Jika Akun Terkunci Afdeling) */}
@@ -562,8 +623,8 @@ export default function CatatanHarianSection({
                     Unit Kebun
                   </label>
                   <select
-                    disabled={isMandorLocked}
-                    value={selectedKebunId || ''}
+                    disabled={Boolean(lockedKebunId)}
+                    value={effectiveKebunId || ''}
                     onChange={(e) => {
                       setSelectedKebunId(Number(e.target.value) || null);
                       setSelectedAfdelingId(null);
@@ -584,15 +645,15 @@ export default function CatatanHarianSection({
                     Afdeling
                   </label>
                   <select
-                    disabled={isMandorLocked}
-                    value={selectedAfdelingId || ''}
+                    disabled={Boolean(lockedAfdelingId)}
+                    value={effectiveAfdelingId || ''}
                     onChange={(e) => {
                       setSelectedAfdelingId(Number(e.target.value) || null);
                       setSelectedBlokId(null);
                     }}
                     className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white disabled:opacity-60"
                   >
-                    {!isMandorLocked && <option value="">Semua Afdeling</option>}
+                    {!lockedAfdelingId && <option value="">Semua Afdeling</option>}
                     {availableAfdelings.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.nama_afdeling}
@@ -621,7 +682,7 @@ export default function CatatanHarianSection({
                 />
                 <select
                   required
-                  value={selectedBlokId || ''}
+                  value={effectiveBlokId || ''}
                   onChange={(e) => setSelectedBlokId(Number(e.target.value) || null)}
                   className="w-full px-3 py-2 rounded-lg bg-[#131D31] border border-[#00D2FF]/50 text-xs text-white font-semibold focus:outline-none"
                 >
@@ -630,11 +691,43 @@ export default function CatatanHarianSection({
                   ) : (
                     availableBloks.map((b) => (
                       <option key={b.id} value={b.id}>
-                        {b.nama_blok} — ({b.kode_blok})
+                        {b.nama_blok} ({b.kode_blok})
                       </option>
                     ))
                   )}
                 </select>
+              </div>
+
+              {/* Filter Cepat Kategori Pekerjaan */}
+              <div>
+                <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1.5">
+                  Kategori Kegiatan (Menyesuaikan Form &amp; Monitoring)
+                </label>
+                <div className="grid grid-cols-5 gap-1 bg-[#0D1322] p-1 rounded-xl border border-[#1E2942] text-[10.5px]">
+                  {[
+                    { id: 'all', label: 'Semua' },
+                    { id: 'panen', label: 'Produksi' },
+                    { id: 'pemupukan', label: 'Pupuk' },
+                    { id: 'pemeliharaan', label: 'Rawat' },
+                    { id: 'hama_penyakit', label: 'Kesehatan' },
+                  ].map((kat) => (
+                    <button
+                      key={kat.id}
+                      type="button"
+                      onClick={() => {
+                        setKategoriFilter(kat.id as typeof kategoriFilter);
+                        setSelectedAktivitasId(null);
+                      }}
+                      className={`py-1.5 px-1 rounded-lg font-semibold transition cursor-pointer truncate ${
+                        kategoriFilter === kat.id
+                          ? 'bg-emerald-500 text-slate-950'
+                          : 'text-[#8B9BB4] hover:text-white'
+                      }`}
+                    >
+                      {kat.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Tanggal & Jenis Aktivitas dari Master Data */}
@@ -658,7 +751,7 @@ export default function CatatanHarianSection({
                   </label>
                   <select
                     required
-                    value={selectedAktivitasId || ''}
+                    value={effectiveAktivitasId || ''}
                     onChange={(e) => setSelectedAktivitasId(Number(e.target.value) || null)}
                     className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-semibold"
                   >
@@ -671,104 +764,322 @@ export default function CatatanHarianSection({
                 </div>
               </div>
 
-              {/* Volume Hasil & Tenaga Kerja (HK) */}
+              {/* KOLOM DINAMIS BERDASARKAN KATEGORI AKTIVITAS */}
+              {activeKategoriGroup === 'panen' && (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                        Volume Panen ({currentAktivitasObj?.satuan_hasil || 'Kg'})
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={volumeHasil}
+                        onChange={(e) => setVolumeHasil(e.target.value)}
+                        placeholder={`Contoh: 450 (${currentAktivitasObj?.satuan_hasil || 'Kg'})`}
+                        className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-emerald-400 font-bold font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                        Tenaga Kerja (HK / Pemetik)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={tenagaKerjaHk}
+                        onChange={(e) => setTenagaKerjaHk(e.target.value)}
+                        placeholder="Contoh: 18 HK"
+                        className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                        Pusingan Petik (Hari ke-)
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="60"
+                        value={pusinganPetik}
+                        onChange={(e) => setPusinganPetik(e.target.value)}
+                        placeholder="Contoh: 8"
+                        className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                        Mutu Pucuk / % Peko (%)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="100"
+                        value={persenPeko}
+                        onChange={(e) => setPersenPeko(e.target.value)}
+                        placeholder="Contoh: 65.5"
+                        className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {activeKategoriGroup === 'pemupukan' && (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                        Jenis Pupuk
+                      </label>
+                      <select
+                        value={jenisPupuk}
+                        onChange={(e) => setJenisPupuk(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-semibold"
+                      >
+                        <option value="NPK 15-15-15">NPK 15-15-15</option>
+                        <option value="Urea">Urea (N)</option>
+                        <option value="ZA">ZA (Amonium Sulfat)</option>
+                        <option value="KCl / MOP">KCl / MOP (Kalium)</option>
+                        <option value="TSP / SP-36">TSP / SP-36 (Fosfat)</option>
+                        <option value="Dolomit">Dolomit / Kapur Pertanian</option>
+                        <option value="Pupuk Organik">Pupuk Organik / Kompos</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                        Luas Dipupuk (Ha)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={luasDikerjakanHa}
+                        onChange={(e) => setLuasDikerjakanHa(e.target.value)}
+                        placeholder="Contoh: 4.5 Ha"
+                        className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                        Realisasi (Kg)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        value={dosisKg}
+                        onChange={(e) => setDosisKg(e.target.value)}
+                        placeholder="350 Kg"
+                        className="w-full px-2.5 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-emerald-400 font-bold font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                        Rencana (Kg)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        value={targetDosisKg}
+                        onChange={(e) => setTargetDosisKg(e.target.value)}
+                        placeholder="400 Kg"
+                        className="w-full px-2.5 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-sky-300 font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                        Tenaga (HK)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={tenagaKerjaHk}
+                        onChange={(e) => setTenagaKerjaHk(e.target.value)}
+                        placeholder="8 HK"
+                        className="w-full px-2.5 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {activeKategoriGroup === 'pemeliharaan' && (
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                      Luas Dikerjakan (Ha)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={luasDikerjakanHa}
+                      onChange={(e) => setLuasDikerjakanHa(e.target.value)}
+                      placeholder="3.2 Ha"
+                      className="w-full px-2.5 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-emerald-400 font-bold font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                      Volume ({currentAktivitasObj?.satuan_hasil || 'Unit'})
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={volumeHasil}
+                      onChange={(e) => setVolumeHasil(e.target.value)}
+                      placeholder="Opsional"
+                      className="w-full px-2.5 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                      Tenaga Kerja (HK)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={tenagaKerjaHk}
+                      onChange={(e) => setTenagaKerjaHk(e.target.value)}
+                      placeholder="12 HK"
+                      className="w-full px-2.5 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {activeKategoriGroup === 'hama_penyakit' && (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                        Jenis Hama / Penyakit
+                      </label>
+                      <select
+                        value={jenisHamaPenyakit}
+                        onChange={(e) => setJenisHamaPenyakit(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-semibold"
+                      >
+                        {(() => {
+                          const activeKbn = kebunList.find((k) => Number(k.id) === Number(selectedKebunId));
+                          const preferred = resolveCommodityKeysFromHint(
+                            activeKbn?.komoditas,
+                            activeKbn?.perusahaan,
+                            activeKbn?.nama_kebun
+                          );
+                          const orderedGroups = [...COMMODITY_DISEASE_GROUPS].sort((a, b) => {
+                            const ia = preferred.indexOf(a.key);
+                            const ib = preferred.indexOf(b.key);
+                            return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+                          });
+                          return orderedGroups.map((grp) => (
+                            <optgroup key={grp.key} label={`Penyakit ${grp.groupLabel}`}>
+                              {PLANT_DISEASE_CATALOG.filter((d) => d.komoditas === grp.key).map((d) => (
+                                <option key={d.id} value={d.nama}>
+                                  {d.nama} ({d.patogen})
+                                </option>
+                              ))}
+                            </optgroup>
+                          ));
+                        })()}
+                        <optgroup label="Hama & Gangguan Umum">
+                          <option value="Helopeltis">Helopeltis spp.</option>
+                          <option value="Ulat Jengkal / Penggulung">Ulat Jengkal / Penggulung</option>
+                          <option value="Penggerek Batang">Penggerek Batang</option>
+                          <option value="Gulma Invasif">Gulma Invasif</option>
+                        </optgroup>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                        Tingkat Serangan
+                      </label>
+                      <select
+                        value={tingkatSerangan}
+                        onChange={(e) => setTingkatSerangan(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-semibold"
+                      >
+                        <option value="ringan">Ringan (&lt; 15% Populasi)</option>
+                        <option value="sedang">Sedang / Rawan (15% - 35%)</option>
+                        <option value="berat">Berat / Sakit (&gt; 35%)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                        Luas Ditangani (Ha)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={luasDikerjakanHa}
+                        onChange={(e) => setLuasDikerjakanHa(e.target.value)}
+                        placeholder="Contoh: 1.8 Ha"
+                        className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-amber-300 font-bold font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
+                        Tenaga Kerja (HK)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={tenagaKerjaHk}
+                        onChange={(e) => setTenagaKerjaHk(e.target.value)}
+                        placeholder="6 HK"
+                        className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Kondisi Kesehatan & Status Produktivitas Blok (Murni 3 Tingkat) */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
-                    Volume / Hasil ({currentAktivitasObj?.satuan_hasil || 'Kg'})
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={volumeHasil}
-                    onChange={(e) => setVolumeHasil(e.target.value)}
-                    placeholder={`Contoh: 450 (${currentAktivitasObj?.satuan_hasil || 'Kg'})`}
-                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-emerald-400 font-bold font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
-                    Tenaga Kerja (HK / Pemetik)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={tenagaKerjaHk}
-                    onChange={(e) => setTenagaKerjaHk(e.target.value)}
-                    placeholder="Contoh: 18 HK"
-                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
-                  />
-                </div>
-              </div>
-
-              {/* Indikator Khusus Operasional (Pusingan Petik & % Peko) */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
-                    Pusingan Petik (Hari ke-)
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="60"
-                    value={pusinganPetik}
-                    onChange={(e) => setPusinganPetik(e.target.value)}
-                    placeholder="Contoh: 8 (Hari ke-8)"
-                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
-                    Mutu Pucuk / % Peko (%)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    max="100"
-                    value={persenPeko}
-                    onChange={(e) => setPersenPeko(e.target.value)}
-                    placeholder="Contoh: 65.5%"
-                    className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-mono"
-                  />
-                </div>
-              </div>
-
-              {/* Kondisi Tanaman & Status Risiko Blok */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
-                    Kondisi Vegetasi / Tanaman
+                    Kondisi Kesehatan Blok
                   </label>
                   <select
                     value={kondisiTanaman}
                     onChange={(e) => setKondisiTanaman(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white"
                   >
-                    <option value="sehat">Sehat / Vigor Optimal</option>
-                    <option value="hama_ringan">Serangan Hama Ringan</option>
-                    <option value="hama_berat">Serangan Hama Parah (Helopeltis/Cacar)</option>
-                    <option value="kekeringan">Stres Air / Kekeringan</option>
-                    <option value="tergenang">Genangan Air / Drainase Buruk</option>
+                    <option value="sehat">Sehat (Vigor Optimal)</option>
+                    <option value="hama_ringan">Rawan (Gejala Hama Ringan)</option>
+                    <option value="kekeringan">Rawan (Stres Air / Kekeringan)</option>
+                    <option value="tergenang">Rawan (Genangan / Drainase)</option>
+                    <option value="hama_berat">Sakit (Serangan Hama / Penyakit Berat)</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
-                    Penanda Status Risiko Blok
+                    Status Produktivitas Blok
                   </label>
                   <select
                     value={statusRisikoManual}
                     onChange={(e) => setStatusRisikoManual(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white font-semibold"
                   >
-                    <option value="normal">🟢 Hijau (Aman / Optimal)</option>
-                    <option value="waspada">🟡 Kuning (Waspada / Perlu Perhatian)</option>
-                    <option value="rawan">🟠 Oranye (Rawan / Perlu Inspeksi)</option>
-                    <option value="kritis">🔴 Merah (Kritis / Tindakan Cepat)</option>
+                    <option value="normal">Aman (Optimal)</option>
+                    <option value="rawan">Rawan (Perlu Perhatian)</option>
+                    <option value="kritis">Kritis (Tindakan Cepat)</option>
                   </select>
                 </div>
               </div>
@@ -776,13 +1087,13 @@ export default function CatatanHarianSection({
               {/* Catatan Lapangan */}
               <div>
                 <label className="block text-[11px] font-semibold text-[#8B9BB4] mb-1">
-                  Catatan Harian Mandor
+                  Catatan Lapangan
                 </label>
                 <textarea
                   rows={2}
                   value={catatanText}
                   onChange={(e) => setCatatanText(e.target.value)}
-                  placeholder="Catatan kondisi cuaca, kendala pemetikan, atau dosis pupuk..."
+                  placeholder="Catatan tambahan pelaksanaan di blok..."
                   className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white resize-none"
                 />
               </div>
@@ -790,9 +1101,9 @@ export default function CatatanHarianSection({
               <button
                 type="submit"
                 disabled={submittingCatatan}
-                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#00D2FF] to-[#0099FF] text-[#0A0E1A] font-bold text-xs shadow-md shadow-[#00D2FF]/20 hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50"
               >
-                {submittingCatatan ? 'Menyimpan & Menyinkronkan ke Peta...' : 'Simpan Catatan Harian Blok'}
+                {submittingCatatan ? 'Menyimpan & Menyinkronkan ke Peta...' : 'Simpan Catatan Lapangan'}
               </button>
             </form>
           </div>
@@ -808,14 +1119,64 @@ export default function CatatanHarianSection({
                   Alur Opsi C: Langsung terbit di Pop-up Peta GIS · Diverifikasi Asisten Kebun → Disetujui Kepala Kebun
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={fetchLogs}
-                className="px-3 py-1.5 rounded-lg bg-[#131D31] hover:bg-[#1E2942] text-xs text-[#00D2FF] font-semibold cursor-pointer"
-              >
-                Segarkan
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={catatanHistory.filtered.length === 0}
+                  onClick={() =>
+                    exportRowsToCsv(
+                      'operasional-catatan-lapangan',
+                      [
+                        { key: 'tanggal', label: 'Tanggal' },
+                        { key: 'kebun', label: 'Kebun' },
+                        { key: 'afdeling', label: 'Afdeling' },
+                        { key: 'blok', label: 'Blok' },
+                        { key: 'kategori', label: 'Kategori' },
+                        { key: 'aktivitas', label: 'Aktivitas' },
+                        { key: 'volume', label: 'Volume Hasil' },
+                        { key: 'satuan', label: 'Satuan' },
+                        { key: 'hk', label: 'Tenaga Kerja (HK)' },
+                        { key: 'luas_ha', label: 'Luas (Ha)' },
+                        { key: 'kondisi', label: 'Kondisi Tanaman' },
+                        { key: 'pupuk', label: 'Jenis & Dosis Pupuk' },
+                        { key: 'petugas', label: 'Petugas' },
+                        { key: 'status', label: 'Status Verifikasi' },
+                        { key: 'catatan', label: 'Catatan' },
+                      ],
+                      catatanHistory.filtered.map((item) => ({
+                        tanggal: item.tanggal_aktivitas,
+                        kebun: item.nama_kebun || '-',
+                        afdeling: item.nama_afdeling || '-',
+                        blok: item.nama_blok,
+                        kategori: item.kategori_aktivitas || '-',
+                        aktivitas: item.nama_aktivitas,
+                        volume: item.volume_hasil ?? '',
+                        satuan: item.satuan || '',
+                        hk: item.tenaga_kerja_hk ?? '',
+                        luas_ha: item.luas_dikerjakan_ha ?? '',
+                        kondisi: (item.kondisi_tanaman || 'sehat').replace(/_/g, ' '),
+                        pupuk: item.jenis_pupuk ? `${item.jenis_pupuk} (${item.dosis_kg || 0} Kg)` : '',
+                        petugas: item.nama_petugas || 'Mandor',
+                        status: (item.status_verifikasi || 'menunggu_asisten').replace(/_/g, ' '),
+                        catatan: item.catatan || '',
+                      }))
+                    )
+                  }
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs text-emerald-300 font-bold cursor-pointer disabled:opacity-40"
+                >
+                  Export CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={fetchLogs}
+                  className="px-3 py-1.5 rounded-lg bg-[#131D31] hover:bg-[#1E2942] text-xs text-[#00D2FF] font-semibold cursor-pointer"
+                >
+                  Segarkan
+                </button>
+              </div>
             </div>
+
+            <HistoryFilterBar ctrl={catatanHistory} />
 
             <div className="overflow-x-auto flex-1">
               <table className="w-full text-left border-collapse text-xs">
@@ -835,14 +1196,16 @@ export default function CatatanHarianSection({
                         Memuat riwayat catatan aktivitas harian...
                       </td>
                     </tr>
-                  ) : filteredCatatanList.length === 0 ? (
+                  ) : catatanHistory.paged.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-12 text-center text-[#8B9BB4]">
-                        Belum ada catatan aktivitas harian. Silakan isi form di samping kiri.
+                        {catatanHistory.isFiltering
+                          ? 'Tidak ada catatan pada filter tanggal/hari/bulan/tahun tersebut.'
+                          : 'Belum ada catatan aktivitas harian. Silakan isi form di samping kiri.'}
                       </td>
                     </tr>
                   ) : (
-                    filteredCatatanList.map((item) => {
+                    catatanHistory.paged.map((item) => {
                       const numId = Number(item.id);
                       const st = item.status_verifikasi || 'menunggu_asisten';
                       const isOwnRecord = Boolean(
@@ -890,6 +1253,22 @@ export default function CatatanHarianSection({
                             <div className="text-[10.5px] text-[#E2E8F0] capitalize">
                               Kondisi: <strong className="text-white">{(item.kondisi_tanaman || 'sehat').replace('_', ' ')}</strong>
                             </div>
+                            {item.jenis_pupuk && (
+                              <div className="text-[10px] font-mono text-purple-300">
+                                {item.jenis_pupuk}: {item.dosis_kg || 0} Kg
+                                {item.target_dosis_kg ? ` / Rencana ${item.target_dosis_kg} Kg` : ''}
+                              </div>
+                            )}
+                            {item.jenis_hama_penyakit && (
+                              <div className="text-[10px] font-mono text-rose-300">
+                                {item.jenis_hama_penyakit} ({item.tingkat_serangan || 'ringan'})
+                              </div>
+                            )}
+                            {Boolean(item.luas_dikerjakan_ha) && (
+                              <div className="text-[10px] font-mono text-sky-300">
+                                Luas: {item.luas_dikerjakan_ha} Ha
+                              </div>
+                            )}
                             {Boolean(item.pusingan_petik || item.persen_peko) && (
                               <div className="text-[10px] font-mono text-[#8B9BB4]">
                                 {item.pusingan_petik ? `Pusingan H-${item.pusingan_petik}` : ''}
@@ -987,6 +1366,7 @@ export default function CatatanHarianSection({
                 </tbody>
               </table>
             </div>
+            <HistoryPagination ctrl={catatanHistory} />
           </div>
         </div>
       )}
@@ -1063,8 +1443,8 @@ export default function CatatanHarianSection({
                     Unit Kebun
                   </label>
                   <select
-                    disabled={isMandorLocked}
-                    value={selectedKebunId || ''}
+                    disabled={Boolean(lockedKebunId)}
+                    value={effectiveKebunId || ''}
                     onChange={(e) => setSelectedKebunId(Number(e.target.value) || null)}
                     className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white disabled:opacity-60"
                   >
@@ -1081,7 +1461,7 @@ export default function CatatanHarianSection({
                     Blok Terkait
                   </label>
                   <select
-                    value={selectedBlokId || ''}
+                    value={effectiveBlokId || ''}
                     onChange={(e) => setSelectedBlokId(Number(e.target.value) || null)}
                     className="w-full px-3 py-2 rounded-xl bg-[#131D31] border border-[#1E2942] text-xs text-white"
                   >
@@ -1129,14 +1509,56 @@ export default function CatatanHarianSection({
                   Hierarki Persetujuan: Laporan Mandor → Konfirmasi Asisten Kebun → Approve Kepala Kebun
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={fetchLogs}
-                className="px-3 py-1.5 rounded-lg bg-[#131D31] hover:bg-[#1E2942] text-xs text-[#00D2FF] font-semibold cursor-pointer"
-              >
-                Segarkan
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={kendalaHistory.filtered.length === 0}
+                  onClick={() =>
+                    exportRowsToCsv(
+                      'operasional-laporan-kendala',
+                      [
+                        { key: 'tanggal', label: 'Tanggal Lapor' },
+                        { key: 'judul', label: 'Judul Kendala' },
+                        { key: 'kategori', label: 'Kategori' },
+                        { key: 'kebun', label: 'Kebun' },
+                        { key: 'afdeling', label: 'Afdeling' },
+                        { key: 'blok', label: 'Blok' },
+                        { key: 'urgensi', label: 'Urgensi' },
+                        { key: 'luas_ha', label: 'Luas Area (Ha)' },
+                        { key: 'pelapor', label: 'Pelapor' },
+                        { key: 'status', label: 'Status Verifikasi' },
+                        { key: 'deskripsi', label: 'Deskripsi' },
+                      ],
+                      kendalaHistory.filtered.map((item) => ({
+                        tanggal: (item.dibuat_pada || '').slice(0, 10),
+                        judul: item.judul_kendala,
+                        kategori: item.kategori_kendala,
+                        kebun: item.nama_kebun || '-',
+                        afdeling: item.nama_afdeling || '-',
+                        blok: item.nama_blok || '-',
+                        urgensi: item.tingkat_urgensi,
+                        luas_ha: item.luas_area_ha ?? '',
+                        pelapor: item.nama_pelapor || 'Mandor',
+                        status: (item.status_verifikasi || '').replace(/_/g, ' '),
+                        deskripsi: item.deskripsi || '',
+                      }))
+                    )
+                  }
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs text-emerald-300 font-bold cursor-pointer disabled:opacity-40"
+                >
+                  Export CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={fetchLogs}
+                  className="px-3 py-1.5 rounded-lg bg-[#131D31] hover:bg-[#1E2942] text-xs text-[#00D2FF] font-semibold cursor-pointer"
+                >
+                  Segarkan
+                </button>
+              </div>
             </div>
+
+            <HistoryFilterBar ctrl={kendalaHistory} />
 
             <div className="overflow-x-auto flex-1">
               <table className="w-full text-left border-collapse text-xs">
@@ -1156,14 +1578,16 @@ export default function CatatanHarianSection({
                         Memuat daftar laporan kendala lapangan...
                       </td>
                     </tr>
-                  ) : filteredKendalaList.length === 0 ? (
+                  ) : kendalaHistory.paged.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-12 text-center text-[#8B9BB4]">
-                        Belum ada laporan kendala lapangan.
+                        {kendalaHistory.isFiltering
+                          ? 'Tidak ada laporan kendala pada filter tanggal/hari/bulan/tahun tersebut.'
+                          : 'Belum ada laporan kendala lapangan.'}
                       </td>
                     </tr>
                   ) : (
-                    filteredKendalaList.map((item) => {
+                    kendalaHistory.paged.map((item) => {
                       const numId = Number(item.id);
                       const st = item.status_verifikasi;
                       const isOwnRecord = Boolean(
@@ -1329,6 +1753,7 @@ export default function CatatanHarianSection({
                 </tbody>
               </table>
             </div>
+            <HistoryPagination ctrl={kendalaHistory} />
           </div>
         </div>
       )}

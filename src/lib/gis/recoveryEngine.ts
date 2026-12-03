@@ -386,7 +386,7 @@ export function applyVerifiedActivityToAtribut(
     activity.catatan
   );
 
-  let newlySolvedLabels: string[] = [];
+  const newlySolvedLabels: string[] = [];
   for (const item of checklist) {
     if (!item.solved) {
       // Pada tahap high/moderate, item 'perawatan' bisa diselesaikan oleh tindakan agronomi apa saja yang terverifikasi

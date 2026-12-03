@@ -3,16 +3,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type * as LType from 'leaflet';
-import { BmkgWeatherPopup, type ActiveBmkgWeatherCard } from './BmkgWeatherPopup';
 import {
   IconFullExtent,
   IconBasemap,
   IconFullscreen,
-  IconLayers,
   IconClose,
   IconPencil,
   IconCheck,
-  IconDownload,
   IconSearch,
 } from '../GisIcons';
 import { CreateParcelModal } from './CreateParcelModal';
@@ -25,12 +22,6 @@ import {
   type RiskTier,
 } from '@/lib/gis/rcaEngine';
 import { findRpnEntity, formatPerusahaanForPopup } from '@/lib/gis/rpnEntities';
-import {
-  fetchBmkgAgroWeather,
-  fetchLatestRainRadarTileUrl,
-  formatCompassDirection,
-  type LocationWeatherReport,
-} from '@/lib/gis/bmkgWeather';
 import {
   searchLocalData,
   searchPlaces,
@@ -63,7 +54,15 @@ interface MonitoringMapProps {
   onSelectCompanyLocation?: (kebunId: number) => void;
   onClearPerusahaan?: () => void;
   selectedWilayah?: string;
+  selectedKebunId?: number | null;
+  selectedMasterBlokId?: number | null;
   selectedLayerId?: number | null;
+  activeMapLayer?: 'produktivitas' | 'kesehatan';
+  onChangeActiveMapLayer?: (layer: 'produktivitas' | 'kesehatan') => void;
+  selectedRiskFilter?: RiskTier | 'all';
+  onChangeSelectedRiskFilter?: (tier: RiskTier | 'all') => void;
+  filterProdStatus?: string;
+  filterHealthStatus?: string;
   onSelectFeature?: (featureId: number | null, layerId?: number) => void;
   selectedFeatureId?: number | null;
   fitBoundsTarget?: [number, number, number, number] | null;
@@ -158,12 +157,19 @@ export function MonitoringMap({
   onSelectCompanyLocation,
   onClearPerusahaan,
   selectedWilayah = '',
+  selectedKebunId = null,
+  selectedMasterBlokId = null,
+  selectedLayerId = null,
+  activeMapLayer = 'produktivitas',
+  selectedRiskFilter: controlledRiskFilter,
+  onChangeSelectedRiskFilter,
+  filterProdStatus = '',
+  filterHealthStatus = '',
   onSelectFeature,
   selectedFeatureId,
   fitBoundsTarget,
   onToggleLayerVisibility,
   onToggleRasterVisibility,
-  onChangeRasterOpacity,
   onFeatureCreated,
   onFeatureDeleted,
   canEdit = true,
@@ -189,21 +195,12 @@ export function MonitoringMap({
   const geoJsonGroupRef = useRef<LType.LayerGroup | null>(null);
   const rasterGroupRef = useRef<LType.LayerGroup | null>(null);
   const drawGroupRef = useRef<LType.LayerGroup | null>(null);
+  const digitasiGroupRef = useRef<LType.LayerGroup | null>(null);
   const searchGroupRef = useRef<LType.LayerGroup | null>(null);
   const wilayahGroupRef = useRef<LType.LayerGroup | null>(null);
   const companyPinsGroupRef = useRef<LType.LayerGroup | null>(null);
-  const weatherPinsGroupRef = useRef<LType.LayerGroup | null>(null);
-  const weatherRadarTileRef = useRef<LType.TileLayer | null>(null);
   const wilayahAbortRef = useRef<AbortController | null>(null);
   const [isCompanyCardCollapsed, setIsCompanyCardCollapsed] = useState(false);
-  const [isWeatherRadarOn, setIsWeatherRadarOn] = useState(true);
-  const [isRadarPanelOpen, setIsRadarPanelOpen] = useState(true);
-  const [radarOpacity, setRadarOpacity] = useState(0.58);
-  const [activeWeatherCard, setActiveWeatherCard] = useState<ActiveBmkgWeatherCard | null>(null);
-  const [radarFrameTime, setRadarFrameTime] = useState<string | null>(null);
-  const [loadingWeather, setLoadingWeather] = useState(false);
-  const [inspectingWeatherPoint, setInspectingWeatherPoint] = useState(false);
-  const [kebunWeatherCount, setKebunWeatherCount] = useState(0);
   const geojsonCacheRef = useRef<Map<number, GeoJSON.FeatureCollection>>(new Map());
   const initialAutoFitDoneRef = useRef<boolean>(false);
   const layersRef = useRef<LayerPeta[]>(layers);
@@ -222,25 +219,57 @@ export function MonitoringMap({
 
   // UI states — Default ke Citra Satelit HD (Google 2x Retina) agar tidak pecah saat zoom dekat
   const [currentBasemap, setCurrentBasemap] = useState<LeafletBasemapKey>('google_sat');
-  const currentBasemapRef = useRef<LeafletBasemapKey>('google_sat');
-  useEffect(() => {
-    currentBasemapRef.current = currentBasemap;
-  }, [currentBasemap]);
   const [isBasemapMenuOpen, setIsBasemapMenuOpen] = useState(false);
   // Default Labels OFF agar peta bersih dan tidak penuh sesak bagi pemula
   const [showLabels, setShowLabels] = useState(true);
   const [isOutlineOnly, setIsOutlineOnly] = useState(false);
-  // ArcGIS Thematic Symbology: Mode Pewarnaan Layer ('default' vs 'rkap') - Default 'rkap' agar tematik status langsung aktif
-  const [symbologyMode, setSymbologyMode] = useState<'default' | 'rkap'>('rkap');
-  // Legenda Risiko Produksi 4 Warna (Bisa Dibuka-Tutup & Diklik untuk Filter Warna Risiko)
+  const symbologyMode: 'default' | 'rkap' = 'rkap';
+  // Legenda Status Blok 3 Warna (Tersinkronisasi dengan Sidebar Kanan & Auto-Zoom)
   const [isLegendCollapsed, setIsLegendCollapsed] = useState<boolean>(false);
-  const [selectedRiskFilter, setSelectedRiskFilter] = useState<RiskTier | 'all'>('all');
+  const [internalRiskFilter, setInternalRiskFilter] = useState<RiskTier | 'all'>('all');
+  const selectedRiskFilter = controlledRiskFilter !== undefined ? controlledRiskFilter : internalRiskFilter;
+  const setSelectedRiskFilter = useCallback(
+    (next: RiskTier | 'all' | ((prev: RiskTier | 'all') => RiskTier | 'all')) => {
+      const resolved = typeof next === 'function' ? next(selectedRiskFilter) : next;
+      setInternalRiskFilter(resolved);
+      onChangeSelectedRiskFilter?.(resolved);
+    },
+    [selectedRiskFilter, onChangeSelectedRiskFilter]
+  );
+  const prevRiskFilterRef = useRef<RiskTier | 'all'>('all');
+  const prevMapLayerRef = useRef<'produktivitas' | 'kesehatan'>(activeMapLayer);
   const [mapReady, setMapReady] = useState(false);
   const [loadingLayers, setLoadingLayers] = useState(false);
   const [inspectingPixel, setInspectingPixel] = useState(false);
 
   // Digitizing / Drawing Tool States
   const [isDrawingMode, setIsDrawingMode] = useState(false);
+  const isDrawingModeRef = useRef(false);
+  useEffect(() => {
+    isDrawingModeRef.current = isDrawingMode;
+  }, [isDrawingMode]);
+
+  const [digitasiRevision, setDigitasiRevision] = useState(0);
+  const [drawnContext, setDrawnContext] = useState<{
+    kebunId: number | null;
+    afdelingId: number | null;
+    blokId: number | null;
+    blokName: string | null;
+  } | null>(null);
+  const [selectedDigitasi, setSelectedDigitasi] = useState<{
+    id: number;
+    nama: string;
+    kode: string;
+    kategori: string;
+    luasHa: number;
+    kebun: string;
+    afdeling: string;
+    statusLahan: string;
+    keterangan: string;
+    dibuatOleh: string;
+    statusVerifikasi: string;
+  } | null>(null);
+  const [deletingDigitasi, setDeletingDigitasi] = useState(false);
   const [drawingPoints, setDrawingPoints] = useState<[number, number][]>([]); // [lat, lng]
   const [mouseLatLng, setMouseLatLng] = useState<[number, number] | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -256,6 +285,7 @@ export function MonitoringMap({
   const [splitLoading, setSplitLoading] = useState(false);
   const [splitError, setSplitError] = useState<string | null>(null);
   const renderedBlokMetaRef = useRef<Map<number, { name: string; layerId: number }>>(new Map());
+  const tierBoundsRef = useRef<Record<string, LType.LatLngBounds>>({});
   const isSplitModeRef = useRef(isSplitMode);
   const splitTargetFeatureIdRef = useRef(splitTargetFeatureId);
   useEffect(() => {
@@ -1037,114 +1067,6 @@ export function MonitoringMap({
     []
   );
 
-  // Helper: Membangun kartu popup Cuaca & Suhu Agro-Meteorologi BMKG
-  const buildWeatherPopupElement = useCallback(
-    (
-      titleName: string,
-      subtitleWilayah: string,
-      report: LocationWeatherReport
-    ): HTMLElement => {
-      const wrapper = document.createElement('div');
-      wrapper.style.cssText =
-        'font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 11px; color: #f0f6fc; background: #0d1322; border: 1px solid #1e2942; border-radius: 10px; overflow: hidden; width: min(340px, calc(100vw - 36px)); max-width: calc(100vw - 36px); display: flex; flex-direction: column; box-shadow: 0 20px 45px -4px rgba(0, 0, 0, 0.85);';
-
-      const safeTitle = titleName.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const safeSub = subtitleWilayah.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const compass = formatCompassDirection(report.windDirectionDeg);
-
-      const forecastRowsHtml = report.dailyForecast
-        .map(
-          (day) => `
-          <div style="background: #12192b; border: 1px solid #1e2942; border-radius: 7px; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between; gap: 3px;">
-            <div style="display: flex; align-items: center; justify-content: space-between;">
-              <span style="font-size: 9.5px; font-weight: 800; color: #f0f6fc;">${day.dayName}</span>
-              <span style="font-size: 9px; font-weight: 700; color: ${report.accentColor};">${day.conditionLabel}</span>
-            </div>
-            <div style="font-size: 9px; color: #8b9bb4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Kode cuaca ${day.weatherCode}</div>
-            <div style="display: flex; align-items: baseline; justify-content: space-between; margin-top: 2px;">
-              <span style="font-size: 11px; font-weight: 900; color: #00d2ff; font-family: ui-monospace, monospace;">${day.tempMaxC}°</span>
-              <span style="font-size: 9.5px; color: #8b9bb4; font-family: ui-monospace, monospace;">${day.tempMinC}°C</span>
-            </div>
-            <div style="font-size: 8.5px; color: #38bdf8; font-family: ui-monospace, monospace;">
-              Hujan ${day.precipitationProbPct}% · ${day.precipitationMm} mm
-            </div>
-          </div>`
-        )
-        .join('');
-
-      wrapper.innerHTML = `
-        <div style="background: linear-gradient(180deg, #12192b 0%, #0d1322 100%); padding: 10px 12px; border-bottom: 1px solid #1e2942; border-top: 2.5px solid ${report.accentColor};">
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-            <div style="min-width: 0; flex: 1;">
-              <div style="display: flex; align-items: center; gap: 5px; margin-bottom: 2px;">
-                <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: ${report.accentColor};"></span>
-                <span style="font-size: 9px; font-weight: 700; color: #00d2ff;">Monitoring cuaca BMKG</span>
-              </div>
-              <h4 style="margin: 0; font-size: 13px; font-weight: 800; color: #ffffff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${safeTitle}</h4>
-              <div style="font-size: 10px; color: #8b9bb4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${safeSub}</div>
-            </div>
-            <span style="background: ${report.accentColor}20; border: 1px solid ${report.accentColor}60; color: ${report.accentColor}; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 800; white-space: nowrap;">
-              ${report.conditionLabel}
-            </span>
-          </div>
-        </div>
-
-        <div style="padding: 10px 12px; background: #0a0e1a; border-bottom: 1px solid #1e2942;">
-          <div style="display: flex; align-items: center; justify-content: space-between; background: #0d1322; border: 1px solid #1e2942; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px;">
-            <div>
-              <div style="font-size: 9px; font-weight: 700; color: #8b9bb4; text-transform: uppercase;">Suhu Udara Aktual</div>
-              <div style="font-size: 22px; font-weight: 900; color: #ffffff; font-family: ui-monospace, monospace; line-height: 1.15; margin-top: 2px;">
-                ${report.temperatureC}°C
-              </div>
-              <div style="font-size: 9.5px; color: #8b9bb4; margin-top: 1px;">Terasa seperti ${report.apparentTempC}°C</div>
-            </div>
-            <div style="text-align: right;">
-              <div style="width: 12px; height: 12px; border-radius: 50%; background: ${report.accentColor}; margin-left: auto;"></div>
-              <div style="font-size: 9px; color: #566680; font-family: ui-monospace, monospace; margin-top: 6px;">
-                ${report.lat.toFixed(4)}, ${report.lng.toFixed(4)}
-              </div>
-            </div>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
-            <div style="background: #0d1322; border: 1px solid #1e2942; border-radius: 6px; padding: 6px 8px;">
-              <div style="font-size: 8.5px; font-weight: 700; color: #8b9bb4; text-transform: uppercase;">Kelembapan</div>
-              <div style="font-size: 13px; font-weight: 900; color: #00d2ff; font-family: ui-monospace, monospace; margin-top: 2px;">${report.humidityPct}%</div>
-              <div style="font-size: 8px; color: #566680;">RH Udara</div>
-            </div>
-            <div style="background: #0d1322; border: 1px solid #1e2942; border-radius: 6px; padding: 6px 8px;">
-              <div style="font-size: 8.5px; font-weight: 700; color: #8b9bb4; text-transform: uppercase;">Curah Hujan</div>
-              <div style="font-size: 13px; font-weight: 900; color: #38bdf8; font-family: ui-monospace, monospace; margin-top: 2px;">${report.precipitationMm} mm</div>
-              <div style="font-size: 8px; color: #566680;">Presipitasi</div>
-            </div>
-            <div style="background: #0d1322; border: 1px solid #1e2942; border-radius: 6px; padding: 6px 8px;">
-              <div style="font-size: 8.5px; font-weight: 700; color: #8b9bb4; text-transform: uppercase;">Angin</div>
-              <div style="font-size: 12.5px; font-weight: 900; color: #10b981; font-family: ui-monospace, monospace; margin-top: 2px;">${report.windSpeedKmh} km/j</div>
-              <div style="font-size: 8px; color: #566680;">Arah ${compass}</div>
-            </div>
-          </div>
-
-          <div style="margin-top: 8px; padding: 6px 8px; background: #0f241f; border: 1px solid #10b98140; border-radius: 6px; font-size: 10px; color: #a7f3d0; line-height: 1.35;">
-            <strong style="color: #10b981;">Rekomendasi Kebun:</strong> ${report.agroAdvisory}
-          </div>
-        </div>
-
-        <div style="padding: 9px 12px; background: #0d1322;">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-            <span style="font-size: 9.5px; font-weight: 800; color: #8b9bb4; text-transform: uppercase; letter-spacing: 0.04em;">Prakiraan Cuaca 3 Hari</span>
-            <span style="font-size: 9px; color: #566680; font-family: ui-monospace, monospace;">Update ${report.updatedAt} WIB</span>
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
-            ${forecastRowsHtml}
-          </div>
-        </div>
-      `;
-
-      return wrapper;
-    },
-    []
-  );
-
   // Helper: Membangun kartu popup inspeksi piksel RASTER
   const buildRasterPopupElement = useCallback(
     (
@@ -1316,6 +1238,10 @@ export function MonitoringMap({
       const drawGrp = L.layerGroup().addTo(map);
       drawGroupRef.current = drawGrp;
 
+      // Group khusus poligon Digitasi Baru dari tabel terpisah `fitur_digitasi` (tidak tercampur SHP `fitur_peta`)
+      const digitasiGrp = L.layerGroup().addTo(map);
+      digitasiGroupRef.current = digitasiGrp;
+
       // Group untuk pin marker hasil pencarian lokasi
       const searchGrp = L.layerGroup().addTo(map);
       searchGroupRef.current = searchGrp;
@@ -1323,10 +1249,6 @@ export function MonitoringMap({
       // Group untuk pin lokasi kebun milik Perusahaan / Puslit terpilih
       const companyPinsGrp = L.layerGroup().addTo(map);
       companyPinsGroupRef.current = companyPinsGrp;
-
-      // Group untuk pin cuaca & suhu BMKG di setiap unit kebun
-      const weatherPinsGrp = L.layerGroup().addTo(map);
-      weatherPinsGroupRef.current = weatherPinsGrp;
 
       mapRef.current = map;
       setMapReady(true);
@@ -1393,22 +1315,6 @@ export function MonitoringMap({
       });
 
       if (!clickedRaster) {
-        if (currentBasemapRef.current === 'bmkg_weather') {
-          try {
-            setInspectingWeatherPoint(true);
-            const report = await fetchBmkgAgroWeather(e.latlng.lat, e.latlng.lng);
-            setActiveWeatherCard({
-              id: `pt-${e.latlng.lat.toFixed(4)}-${e.latlng.lng.toFixed(4)}-${Date.now()}`,
-              title: 'Inspeksi Cuaca Titik Koordinat',
-              subtitle: `Lat ${e.latlng.lat.toFixed(4)}, Lng ${e.latlng.lng.toFixed(4)}`,
-              report,
-            });
-          } catch (wErr) {
-            console.warn('Weather point inspection error:', wErr);
-          } finally {
-            setInspectingWeatherPoint(false);
-          }
-        }
         return;
       }
 
@@ -1493,7 +1399,6 @@ export function MonitoringMap({
     rasterLayers,
     mapReady,
     buildRasterPopupElement,
-    buildWeatherPopupElement,
   ]);
 
   // 3. Render Visualisasi Interaktif Mode Gambar (Pencil Digitize Preview) & Garis Potong Poligon
@@ -1648,199 +1553,97 @@ export function MonitoringMap({
     });
   }, [selectedPerusahaan, companyLocations, mapReady, zoomToBounds]);
 
-  // 4C. Render Overlay Radar Awan Hujan & Pin Badge Suhu (°C) + Cuaca saat mode "Peta Cuaca & Suhu BMKG" dipilih
+  // 4D. Render Layer Digitasi Baru / Kendala / Potong Blok dari tabel TERPISAH `fitur_digitasi`
   useEffect(() => {
-    const mapInstance = mapRef.current;
-    const LInstance = leafletRef.current;
-    if (!mapInstance || !LInstance || !mapReady) return;
+    const L = leafletRef.current;
+    const grp = digitasiGroupRef.current;
+    if (!L || !grp || !mapReady) return;
+
+    grp.clearLayers();
 
     let cancelled = false;
-    const controller = new AbortController();
-
-    async function syncRadarOverlay(map: LType.Map, L: typeof LType) {
-      if (weatherRadarTileRef.current) {
-        map.removeLayer(weatherRadarTileRef.current);
-        weatherRadarTileRef.current = null;
-      }
-
-      if (currentBasemap !== 'bmkg_weather' || !isWeatherRadarOn) {
-        return;
-      }
-
-      const { tileUrl, frameTime } = await fetchLatestRainRadarTileUrl(controller.signal);
-      if (cancelled || !tileUrl || !mapRef.current) return;
-
-      setRadarFrameTime(frameTime);
-      const radarTile = L.tileLayer(tileUrl, {
-        opacity: radarOpacity,
-        maxNativeZoom: 7,
-        maxZoom: 21,
-        zIndex: 250,
-        attribution: 'Radar Curah Hujan &copy; RainViewer',
-      }).addTo(map);
-      weatherRadarTileRef.current = radarTile;
-    }
-
-    syncRadarOverlay(mapInstance, LInstance);
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-      if (weatherRadarTileRef.current && mapRef.current) {
-        mapRef.current.removeLayer(weatherRadarTileRef.current);
-        weatherRadarTileRef.current = null;
-      }
-    };
-  }, [currentBasemap, isWeatherRadarOn, mapReady]);
-
-  // Sinkronkan slider opasitas radar awan hujan secara instan tanpa reload tile
-  useEffect(() => {
-    if (weatherRadarTileRef.current) {
-      weatherRadarTileRef.current.setOpacity(radarOpacity);
-    }
-  }, [radarOpacity]);
-
-  // Tutup kartu cuaca mengambang saat keluar dari mode BMKG
-  useEffect(() => {
-    if (currentBasemap !== 'bmkg_weather') {
-      setActiveWeatherCard(null);
-    }
-  }, [currentBasemap]);
-
-  useEffect(() => {
-    const mapInstance = mapRef.current;
-    const LInstance = leafletRef.current;
-    const groupInstance = weatherPinsGroupRef.current;
-    if (!mapInstance || !LInstance || !groupInstance || !mapReady) return;
-
-    groupInstance.clearLayers();
-    if (currentBasemap !== 'bmkg_weather') {
-      return;
-    }
-
-    let cancelled = false;
-    const controller = new AbortController();
-
-    const kebunMap = new Map<
-      string,
-      {
-        key: string;
-        kebunId: number | null;
-        namaKebun: string;
-        wilayah: string;
-        minX: number;
-        minY: number;
-        maxX: number;
-        maxY: number;
-      }
-    >();
-
-    for (const l of layers) {
-      if (!l.bbox || l.bbox.length !== 4) continue;
-      const [w, s, e, n] = l.bbox;
-      if (
-        !Number.isFinite(w) ||
-        !Number.isFinite(s) ||
-        !Number.isFinite(e) ||
-        !Number.isFinite(n) ||
-        Math.abs(w) > 180 ||
-        Math.abs(e) > 180 ||
-        Math.abs(s) > 90 ||
-        Math.abs(n) > 90
-      ) {
-        continue;
-      }
-      const kKey = l.kebun_id ? `kebun_${l.kebun_id}` : `layer_${l.id}`;
-      const existing = kebunMap.get(kKey);
-      if (existing) {
-        existing.minX = Math.min(existing.minX, w);
-        existing.minY = Math.min(existing.minY, s);
-        existing.maxX = Math.max(existing.maxX, e);
-        existing.maxY = Math.max(existing.maxY, n);
-      } else {
-        kebunMap.set(kKey, {
-          key: kKey,
-          kebunId: l.kebun_id ? Number(l.kebun_id) : null,
-          namaKebun: l.nama_kebun || l.nama_layer,
-          wilayah: l.wilayah || l.provinsi || 'Wilayah Perkebunan',
-          minX: w,
-          minY: s,
-          maxX: e,
-          maxY: n,
-        });
-      }
-    }
-
-    const targets = Array.from(kebunMap.values());
-    if (targets.length === 0) return;
-
-    async function loadKebunWeatherPins(
-      map: LType.Map,
-      L: typeof LType,
-      group: LType.LayerGroup
-    ) {
-      setKebunWeatherCount(targets.length);
-      setLoadingWeather(true);
+    async function loadDigitasi() {
       try {
-        await Promise.all(
-          targets.map(async (target) => {
-            const centerLat = (target.minY + target.maxY) / 2;
-            const centerLng = (target.minX + target.maxX) / 2;
-            try {
-              const report = await fetchBmkgAgroWeather(centerLat, centerLng, controller.signal);
-              if (cancelled || !weatherPinsGroupRef.current) return;
+        const res = await fetch('/api/gis/digitasi', { cache: 'no-store' });
+        if (!res.ok || cancelled) return;
+        const json = await res.json();
+        const fc = json?.data;
+        if (!fc || !Array.isArray(fc.features) || cancelled) return;
 
-              const safeKebun = target.namaKebun.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-              const safeCond = report.conditionLabel.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-              const icon = L.divIcon({
-                className: 'bmkg-weather-pin',
-                html: `<div style="display:inline-flex;align-items:center;gap:7px;background:rgba(13,19,34,0.95);border:1.5px solid ${report.accentColor};border-radius:9999px;padding:4px 11px 4px 7px;box-shadow:0 8px 22px rgba(0,0,0,0.75);white-space:nowrap;cursor:pointer;transform:translate(-50%,-115%);">
-                  <span style="width:8px;height:8px;border-radius:50%;background:${report.accentColor};flex-shrink:0;"></span>
-                  <span style="display:flex;flex-direction:column;line-height:1.15;">
-                    <span style="display:flex;align-items:center;gap:5px;">
-                      <span style="color:#ffffff;font-weight:900;font-size:12px;font-family:ui-monospace,monospace;">${report.temperatureC}°C</span>
-                      <span style="color:#00d2ff;font-weight:800;font-size:10.5px;">${safeKebun}</span>
-                    </span>
-                    <span style="color:#94a3b8;font-size:9px;font-weight:600;">${safeCond} · RH ${report.humidityPct}% · Hujan ${report.precipitationMm} mm</span>
-                  </span>
-                </div>`,
-                iconSize: [0, 0],
-                iconAnchor: [0, 0],
-              });
-
-              const marker = L.marker([centerLat, centerLng], { icon, zIndexOffset: 750 });
-              marker.on('click', (ev: LType.LeafletMouseEvent) => {
-                L.DomEvent.stopPropagation(ev);
-                setActiveWeatherCard({
-                  id: `${target.key}-${report.updatedAt}`,
-                  title: target.namaKebun,
-                  subtitle: target.wilayah,
-                  report,
-                });
-              });
-
-              marker.addTo(group);
-            } catch {
-              // Abaikan kegagalan 1 titik kebun agar titik lain tetap tampil
+        grp!.clearLayers();
+        L!.geoJSON(fc, {
+          style: (feat) => {
+            const kat = String(feat?.properties?.kategori || 'blok_baru');
+            if (kat === 'kendala') {
+              return {
+                color: '#A855F7',
+                weight: 3,
+                dashArray: '6 4',
+                fillColor: '#C084FC',
+                fillOpacity: 0.28,
+              };
             }
-          })
-        );
-      } finally {
-        if (!cancelled) {
-          setLoadingWeather(false);
-        }
+            if (kat === 'potong_blok') {
+              return {
+                color: '#38BDF8',
+                weight: 2.5,
+                dashArray: '5 4',
+                fillColor: '#0EA5E9',
+                fillOpacity: 0.22,
+              };
+            }
+            return {
+              color: '#C084FC',
+              weight: 2.5,
+              dashArray: '6 4',
+              fillColor: '#A855F7',
+              fillOpacity: 0.25,
+            };
+          },
+          onEachFeature: (feat, lyr) => {
+            const p = (feat.properties || {}) as Record<string, unknown>;
+            const kat = String(p.kategori || 'blok_baru');
+            const title = String(p.nama_digitasi || p.kode_digitasi || 'Digitasi Manual');
+            const luas = Number(p.luas_ha || 0).toFixed(2);
+            const katLabel =
+              kat === 'kendala' ? 'Kendala' : kat === 'potong_blok' ? 'Potong Blok' : 'Digitasi Baru';
+            const badgeColor =
+              kat === 'kendala' ? '#c084fc' : kat === 'potong_blok' ? '#38bdf8' : '#c084fc';
+            lyr.bindTooltip(
+              `<div style="font-size:11px;font-weight:700;color:#f8fafc;">${title} · ${luas} Ha <span style="color:${badgeColor};">(${katLabel})</span></div>`,
+              { sticky: true, direction: 'top', className: 'leaflet-gis-hover-tip' }
+            );
+            lyr.on('click', (ev: LType.LeafletMouseEvent) => {
+              L!.DomEvent.stopPropagation(ev);
+              if (isDrawingModeRef.current) {
+                setDrawingPoints((prev) => [...prev, [ev.latlng.lat, ev.latlng.lng]]);
+                return;
+              }
+              setSelectedDigitasi({
+                id: Number(p.id || feat.id || 0),
+                nama: title,
+                kode: String(p.kode_digitasi || '-'),
+                kategori: kat,
+                luasHa: Number(p.luas_ha || 0),
+                kebun: String(p.nama_kebun || '-'),
+                afdeling: String(p.nama_afdeling || '-'),
+                statusLahan: String(p.status_lahan || katLabel),
+                keterangan: String(p.keterangan || '-'),
+                dibuatOleh: String(p.dibuat_oleh || '-'),
+                statusVerifikasi: String(p.status_verifikasi || 'Tercatat'),
+              });
+            });
+          },
+        }).addTo(grp!);
+      } catch {
+        // Abaikan kegagalan sementara
       }
     }
-
-    loadKebunWeatherPins(mapInstance, LInstance, groupInstance);
-
+    loadDigitasi();
     return () => {
       cancelled = true;
-      controller.abort();
-      setLoadingWeather(false);
     };
-  }, [currentBasemap, layers, mapReady, buildWeatherPopupElement, zoomToBounds]);
+  }, [mapReady, dataRevision, digitasiRevision]);
 
   // 4. Render layer RASTER (GeoTIFF Overlay)
   useEffect(() => {
@@ -1890,6 +1693,12 @@ export function MonitoringMap({
       group.clearLayers();
       featureFocusersRef.current.clear();
       renderedBlokMetaRef.current.clear();
+      tierBoundsRef.current = {
+        normal: L.latLngBounds([]),
+        high: L.latLngBounds([]),
+        critical: L.latLngBounds([]),
+        all: L.latLngBounds([]),
+      };
       const blokFeatures: MapBlokFeature[] = [];
 
       // Urutkan layer agar batas luar (1 poligon perimeter) dirender di BAWAH petak blok, sehingga outline & klik selalu rapi
@@ -1957,9 +1766,6 @@ export function MonitoringMap({
             }
             const featId = Number(feature?.id || feature?.properties?._feature_id || 0);
             const rkap = getFeatureRkapClassification(featId, (feature?.properties || {}) as Record<string, unknown>);
-            if (selectedRiskFilter !== 'all' && !isOuterBoundaryLayer && rkap.riskTier !== selectedRiskFilter) {
-              return false;
-            }
             if (!statusFilter || statusFilter === 'all') return true;
             if (statusFilter === 'ktg') return rkap.category === 'optimal';
             if (statusFilter === 'ks_gpa') return rkap.category === 'warning' || rkap.category === 'critical';
@@ -1970,6 +1776,33 @@ export function MonitoringMap({
             const isSelected = selectedFeatureId !== null && featId === selectedFeatureId;
             const geomType = feature?.geometry?.type || layer.tipe_geometri;
             const isLine = geomType === 'LineString' || geomType === 'MultiLineString';
+
+            const fProps = (feature?.properties || {}) as Record<string, unknown>;
+            const diag = !isOuterBoundaryLayer
+              ? analyzeBlockRiskAndRca(featId, fProps, {
+                  namaKebun: layer.nama_kebun,
+                  perusahaan: layer.perusahaan,
+                  wilayah: layer.wilayah,
+                  komoditas: layer.komoditas,
+                })
+              : null;
+
+            const prodTier = diag?.productivityDiagnosis.tier || 'normal';
+            const healthTier = diag?.healthDiagnosis.tier || 'normal';
+            const activeTier = activeMapLayer === 'kesehatan' ? healthTier : prodTier;
+            const activeColor =
+              diag && activeMapLayer === 'kesehatan'
+                ? diag.healthDiagnosis.color
+                : diag?.productivityDiagnosis.color || strokeColor;
+
+            // Cek apakah blok ini harus diredupkan (dimmed) oleh klik Legenda atau Filter Status Produktivitas/Kesehatan
+            const isDimmedByLegend =
+              !isOuterBoundaryLayer && selectedRiskFilter !== 'all' && activeTier !== selectedRiskFilter;
+            const isDimmedByProd =
+              !isOuterBoundaryLayer && Boolean(filterProdStatus) && prodTier !== filterProdStatus;
+            const isDimmedByHealth =
+              !isOuterBoundaryLayer && Boolean(filterHealthStatus) && healthTier !== filterHealthStatus;
+            const isDimmed = isDimmedByLegend || isDimmedByProd || isDimmedByHealth;
 
             if (isSelected) {
               return {
@@ -2009,28 +1842,27 @@ export function MonitoringMap({
               };
             }
 
-            // Mode Simbologi Tematik RKAP / Klaster Afdeling ala ArcGIS Pro (garis tajam, fill jernih)
+            // Mode Simbologi Tematik (Layer Produktivitas vs Layer Kesehatan) + Dimming saat filter aktif
             if (symbologyMode === 'rkap') {
-              const rkap = getFeatureRkapClassification(featId, (feature?.properties || {}) as Record<string, unknown>);
               return {
-                color: rkap.color,
-                weight: isOutlineOnly ? 2.8 : selectedAfdelingId ? 3 : 2.4,
-                opacity: 0.98,
+                color: activeColor,
+                weight: isDimmed ? 1.2 : isOutlineOnly ? 2.8 : selectedAfdelingId ? 3 : 2.4,
+                opacity: isDimmed ? 0.2 : 0.98,
                 lineJoin: 'round',
                 lineCap: 'round',
-                fillColor: rkap.color,
-                fillOpacity: isOutlineOnly ? 0 : 0.42,
+                fillColor: activeColor,
+                fillOpacity: isOutlineOnly ? 0 : isDimmed ? 0.06 : 0.42,
               };
             }
 
             return {
               color: strokeColor,
-              weight: strokeWidth,
-              opacity: 0.98,
+              weight: isDimmed ? 1.2 : strokeWidth,
+              opacity: isDimmed ? 0.2 : 0.98,
               lineJoin: 'round',
               lineCap: 'round',
               fillColor: defaultFillColor,
-              fillOpacity: isOutlineOnly ? 0 : 0.38,
+              fillOpacity: isOutlineOnly ? 0 : isDimmed ? 0.05 : 0.38,
             };
           },
           pointToLayer: (feature, latlng) => {
@@ -2094,8 +1926,8 @@ export function MonitoringMap({
               }
             });
 
-            // Label permanen (Nama Blok + Luas Ha) jika toggle Labels aktif dan bukan sedang di mode Cuaca BMKG (agar tidak bertumpuk dengan badge cuaca kebun)
-            if (showLabels && currentBasemap !== 'bmkg_weather') {
+            // Label permanen (Nama Blok + Luas Ha) jika toggle Labels aktif
+            if (showLabels) {
               const labelIntel = extractFeatureIntel(props, {
                 featId,
                 layerName: layer.nama_layer,
@@ -2164,6 +1996,20 @@ export function MonitoringMap({
                 layer,
               });
               renderedBlokMetaRef.current.set(featId, { name: blokIntel.blokName, layerId: layer.id });
+
+              // Akumulasi bounding box per status (Aman / Rawan / Kritis) sesuai layer aktif untuk Auto-Zoom Legenda
+              if (!isOuterBoundaryLayer) {
+                const featBoundsForTier = getFeatureBounds();
+                if (featBoundsForTier && featBoundsForTier.isValid()) {
+                  const activeTierForBounds: RiskTier =
+                    activeMapLayer === 'kesehatan'
+                      ? blokDiagnosis.healthDiagnosis.tier
+                      : blokDiagnosis.productivityDiagnosis.tier;
+                  tierBoundsRef.current[activeTierForBounds]?.extend(featBoundsForTier);
+                  tierBoundsRef.current.all?.extend(featBoundsForTier);
+                }
+              }
+
               featureFocusersRef.current.set(featId, () => {
                 const featBounds = getFeatureBounds();
                 if (!featBounds || !featBounds.isValid()) return;
@@ -2175,6 +2021,19 @@ export function MonitoringMap({
 
             featureLayer.on('click', (e: LType.LeafletMouseEvent) => {
               L.DomEvent.stopPropagation(e);
+
+              // Saat Mode Digitasi aktif, klik di atas poligon SHP langsung menempatkan titik gambar + otomatis mendeteksi kebun/blok induk!
+              if (isDrawingModeRef.current) {
+                setDrawingPoints((prev) => [...prev, [e.latlng.lat, e.latlng.lng]]);
+                const rawBlokId = props.blok_id ? Number(props.blok_id) : null;
+                setDrawnContext({
+                  kebunId: layer.kebun_id ? Number(layer.kebun_id) : null,
+                  afdelingId: layer.afdeling_id ? Number(layer.afdeling_id) : null,
+                  blokId: rawBlokId && Number.isFinite(rawBlokId) ? rawBlokId : null,
+                  blokName: (featId ? renderedBlokMetaRef.current.get(featId)?.name : null) || String(props.nama_blok || props.Name || '') || null,
+                });
+                return;
+              }
 
               if (isSplitModeRef.current) {
                 if (!splitTargetFeatureIdRef.current) {
@@ -2216,6 +2075,23 @@ export function MonitoringMap({
       if (ignore) return;
 
       onBlokFeaturesChangeRef.current?.(blokFeatures);
+
+      // Auto-Zoom saat pengguna memilih status dari Legenda atau Sidebar Kanan (Produktivitas / Kesehatan)
+      const riskChanged = selectedRiskFilter !== prevRiskFilterRef.current;
+      const layerChangedWithRisk = selectedRiskFilter !== 'all' && activeMapLayer !== prevMapLayerRef.current;
+      prevRiskFilterRef.current = selectedRiskFilter;
+      prevMapLayerRef.current = activeMapLayer;
+      if (riskChanged || layerChangedWithRisk) {
+        const targetBounds = tierBoundsRef.current[selectedRiskFilter];
+        if (targetBounds && targetBounds.isValid()) {
+          map.stop();
+          map.fitBounds(targetBounds, {
+            padding: [70, 70],
+            maxZoom: selectedRiskFilter === 'all' ? 16 : 17,
+            animate: true,
+          });
+        }
+      }
 
       // Arahkan peta 1 kali ke gabungan seluruh poligon Afdeling terpilih (zoom-out proporsional agar tidak terlalu dekat)
       if (!selectedAfdelingId) lastFittedAfdelingRef.current = null;
@@ -2315,6 +2191,9 @@ export function MonitoringMap({
     currentBasemap,
     isOutlineOnly,
     symbologyMode,
+    activeMapLayer,
+    filterProdStatus,
+    filterHealthStatus,
     statusFilter,
     selectedRiskFilter,
     selectedAfdelingId,
@@ -3133,25 +3012,6 @@ export function MonitoringMap({
             </button>
           )}
 
-          {/* ArcGIS Thematic Symbology Switch: Warna Layer Normal vs Kelas Status & Luas Shapefile */}
-          <button
-            type="button"
-            onClick={() => setSymbologyMode((prev) => (prev === 'default' ? 'rkap' : 'default'))}
-            className={`px-2 py-1 rounded-md text-[10px] font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
-              symbologyMode === 'rkap'
-                ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-400 shadow-md shadow-emerald-900/25'
-                : 'bg-(--map-chrome-elevated) border-(--map-chrome-border) text-(--map-text-muted) hover:text-(--map-text)'
-            }`}
-            title="Alihkan mode pewarnaan: Warna Asli Layer vs Simbologi Tematik Status Lahan & Luas Blok (ArcGIS Standard)"
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                symbologyMode === 'rkap' ? 'bg-status-success' : 'bg-text-secondary'
-              }`}
-            />
-            <span>Tema</span>
-          </button>
-
           {/* Outline Mode Toggle: Fill+Outline vs Outline Saja */}
           <button
             type="button"
@@ -3369,7 +3229,7 @@ export function MonitoringMap({
       )}
 
       {/* Legenda status blok horizontal ringkas (Dark Glassmorphism); klik item untuk filter warna */}
-      {!isDrawingMode && !isSplitMode && currentBasemap !== 'bmkg_weather' && (
+      {!isDrawingMode && !isSplitMode && (
         <div
           className="absolute bottom-9 left-3 z-994 max-w-[calc(100%-5.5rem)] nusa-glass-control rounded-xl border border-slate-400/25 px-2 py-1.5 text-xs flex flex-wrap items-center gap-1"
           role="region"
@@ -3384,7 +3244,7 @@ export function MonitoringMap({
             >
               <span className="font-semibold text-[11px]">Legenda</span>
               <span className="flex items-center gap-1" aria-hidden>
-                {(['normal', 'moderate', 'high', 'critical'] as RiskTier[]).map((tierKey) => (
+                {(['normal', 'high', 'critical'] as RiskTier[]).map((tierKey) => (
                   <span
                     key={tierKey}
                     className="w-2.5 h-2.5 rounded-xs"
@@ -3395,22 +3255,31 @@ export function MonitoringMap({
             </button>
           ) : (
             <>
-              {(['normal', 'moderate', 'high', 'critical'] as RiskTier[]).map((tierKey) => {
+              {(['normal', 'high', 'critical'] as RiskTier[]).map((tierKey) => {
                 const meta = RISK_TIER_META[tierKey];
+                const tierLabel =
+                  activeMapLayer === 'kesehatan'
+                    ? tierKey === 'normal'
+                      ? 'Sehat'
+                      : tierKey === 'high'
+                      ? 'Rawan'
+                      : 'Sakit'
+                    : meta.shortLabel;
                 const isSelected = selectedRiskFilter === tierKey;
                 return (
                   <button
                     key={tierKey}
                     type="button"
-                    onClick={() =>
-                      setSelectedRiskFilter((prev) => (prev === tierKey ? 'all' : tierKey))
-                    }
+                    onClick={() => {
+                      const nextFilter: RiskTier | 'all' = selectedRiskFilter === tierKey ? 'all' : tierKey;
+                      setSelectedRiskFilter(nextFilter);
+                    }}
                     className={`flex items-center gap-1.5 px-2 py-1 rounded-lg cursor-pointer transition-all text-[11px] ${
                       isSelected
                         ? 'bg-emerald-500/25 ring-1 ring-emerald-400/60 text-white font-bold'
                         : 'hover:bg-white/10 text-slate-200 font-medium'
                     }`}
-                    title={`Saring blok: ${meta.rangeText}`}
+                    title={`Saring & Auto-Zoom ke blok ${tierLabel}`}
                     aria-pressed={isSelected}
                   >
                     <span
@@ -3418,7 +3287,7 @@ export function MonitoringMap({
                       style={{ backgroundColor: meta.color }}
                       aria-hidden
                     />
-                    <span>{meta.shortLabel}</span>
+                    <span>{tierLabel}</span>
                   </button>
                 );
               })}
@@ -3445,160 +3314,109 @@ export function MonitoringMap({
         </div>
       )}
 
-      {/* Pop-up Cuaca BMKG Mengambang di Sisi Kanan Peta (Motion Spring, Tidak Terpotong & Tidak Bergetar) */}
+      {/* Pop-up Info Ringkas Poligon Digitasi Manual (Kendala / Blok Baru / Potong Blok - Terpisah dari SHP) */}
       <AnimatePresence mode="wait">
-        {currentBasemap === 'bmkg_weather' && activeWeatherCard && (
-          <BmkgWeatherPopup
-            key={activeWeatherCard.id}
-            data={activeWeatherCard}
-            onClose={() => setActiveWeatherCard(null)}
-          />
+        {selectedDigitasi && (
+          <motion.div
+            key={`dig-${selectedDigitasi.id}`}
+            role="dialog"
+            aria-label={`Detail Digitasi ${selectedDigitasi.nama}`}
+            initial={{ opacity: 0, y: 16, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.95 }}
+            transition={{ type: 'spring', visualDuration: 0.35, bounce: 0.14 }}
+            className="absolute bottom-14 left-3 z-[970] w-[330px] max-w-[calc(100%-1.5rem)] rounded-2xl bg-[#0A1120]/95 backdrop-blur-xl border border-purple-400/45 shadow-2xl overflow-hidden text-slate-100 pointer-events-auto"
+          >
+            <div className="px-3.5 py-2.5 bg-[#121D33] border-b border-[#223454] flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 mb-0.5">
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white ${
+                      selectedDigitasi.kategori === 'kendala'
+                        ? 'bg-purple-600'
+                        : selectedDigitasi.kategori === 'potong_blok'
+                        ? 'bg-sky-600'
+                        : 'bg-purple-600'
+                    }`}
+                  >
+                    {selectedDigitasi.kategori === 'kendala'
+                      ? 'Kendala Lapangan'
+                      : selectedDigitasi.kategori === 'potong_blok'
+                      ? 'Hasil Potong Blok'
+                      : 'Digitasi Blok Baru'}
+                  </span>
+                  <span className="text-[10.5px] font-bold text-slate-400">{selectedDigitasi.kode}</span>
+                </div>
+                <h4 className="text-sm font-extrabold text-white leading-snug break-words">
+                  {selectedDigitasi.nama}
+                </h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDigitasi(null)}
+                className="p-1 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white cursor-pointer shrink-0"
+                aria-label="Tutup detail digitasi"
+              >
+                <IconClose className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 space-y-2 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                <div className="p-2 rounded-lg bg-[#111C31] border border-[#223454]">
+                  <div className="text-[10px] text-slate-400 font-semibold">Luas Area</div>
+                  <div className="text-sm font-black text-emerald-400 tabular-nums">
+                    {selectedDigitasi.luasHa.toFixed(2)} Ha
+                  </div>
+                </div>
+                <div className="p-2 rounded-lg bg-[#111C31] border border-[#223454]">
+                  <div className="text-[10px] text-slate-400 font-semibold">Status</div>
+                  <div className="text-xs font-bold text-sky-300 truncate mt-0.5">
+                    {selectedDigitasi.statusVerifikasi}
+                  </div>
+                </div>
+              </div>
+              <div className="space-y-1 text-slate-300">
+                <div><strong className="text-slate-200">Kebun:</strong> {selectedDigitasi.kebun}</div>
+                <div><strong className="text-slate-200">Afdeling:</strong> {selectedDigitasi.afdeling}</div>
+                <div><strong className="text-slate-200">Keterangan:</strong> {selectedDigitasi.keterangan}</div>
+                <div><strong className="text-slate-200">Petugas:</strong> {selectedDigitasi.dibuatOleh}</div>
+              </div>
+              <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                <span className="text-[10px] text-purple-300">Tabel terpisah: fitur_digitasi</span>
+                {canEdit && selectedDigitasi.id > 0 && (
+                  <button
+                    type="button"
+                    disabled={deletingDigitasi}
+                    onClick={async () => {
+                      if (!window.confirm(`Hapus poligon digitasi "${selectedDigitasi.nama}"? (SHP asli tidak terpengaruh)`)) return;
+                      setDeletingDigitasi(true);
+                      try {
+                        const r = await fetch(`/api/gis/digitasi?id=${selectedDigitasi.id}`, { method: 'DELETE' });
+                        if (r.ok) {
+                          setSelectedDigitasi(null);
+                          setDigitasiRevision((prev) => prev + 1);
+                        }
+                      } finally {
+                        setDeletingDigitasi(false);
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {deletingDigitasi ? 'Menghapus...' : 'Hapus'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
-
-      {/* Panel Kontrol & Switch Radar Hujan saat Mode "Peta Cuaca & Suhu BMKG" Aktif (Bisa Tutup / Buka + Slider Opasitas) */}
-      {currentBasemap === 'bmkg_weather' && !isDrawingMode && (
-        <div className="absolute bottom-9 right-14 sm:bottom-10 sm:right-14 z-995 pointer-events-auto">
-          <AnimatePresence mode="wait">
-            {!isRadarPanelOpen ? (
-              <motion.button
-                key="radar-collapsed"
-                type="button"
-                onClick={() => setIsRadarPanelOpen(true)}
-                initial={{ opacity: 0, scale: 0.9, y: 8 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.9, y: 8 }}
-                transition={{ type: 'spring', visualDuration: 0.3, bounce: 0.14 }}
-                className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#0A1120]/94 backdrop-blur-xl border border-emerald-500/50 text-xs font-bold text-white shadow-xl hover:border-emerald-400 cursor-pointer"
-                title="Buka panel kontrol Radar Awan Hujan BMKG"
-              >
-                <span>⛅</span>
-                <span>Radar BMKG</span>
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    isWeatherRadarOn ? 'bg-emerald-400' : 'bg-slate-500'
-                  }`}
-                />
-              </motion.button>
-            ) : (
-              <motion.div
-                key="radar-expanded"
-                initial={{ opacity: 0, scale: 0.94, y: 12 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.94, y: 10 }}
-                transition={{ type: 'spring', visualDuration: 0.35, bounce: 0.12 }}
-                className="w-[290px] sm:w-[310px] max-w-[calc(100vw-5.5rem)] bg-[#0A1120]/95 backdrop-blur-xl border border-emerald-500/45 rounded-2xl shadow-2xl overflow-hidden text-xs"
-              >
-                <div className="px-3 py-2 bg-[#111C31] border-b border-[#1E2E4A] flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-sm">⛅</span>
-                    <div className="min-w-0">
-                      <div className="font-extrabold text-white text-xs truncate">
-                        Peta Cuaca &amp; Suhu BMKG
-                      </div>
-                      <div className="text-[10px] text-emerald-400 truncate">
-                        {kebunWeatherCount} Unit Kebun · Klik Peta Cek Cuaca
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleSelectBasemap('google_sat')}
-                      className="px-2 py-1 rounded-lg bg-[#0A1120] hover:bg-white/10 border border-[#233554] text-[10.5px] font-semibold text-slate-300 hover:text-white cursor-pointer nusa-focus"
-                      title="Kembali ke Citra Satelit HD"
-                    >
-                      Satelit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsRadarPanelOpen(false)}
-                      className="px-2 py-1 rounded-lg bg-[#0A1120] hover:bg-white/10 border border-[#233554] text-[10.5px] font-semibold text-slate-300 hover:text-white cursor-pointer nusa-focus"
-                      title="Lipat panel Radar BMKG agar peta lebih lega"
-                      aria-label="Tutup panel Radar BMKG"
-                    >
-                      Tutup
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-3 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 bg-[#111C31] border border-[#223454] rounded-xl px-2.5 py-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-white">
-                        Overlay Radar Awan Hujan
-                      </div>
-                      <div className="text-[10.5px] text-slate-400">
-                        {isWeatherRadarOn
-                          ? `Aktif${radarFrameTime ? ` · Update ${radarFrameTime}` : ''}`
-                          : 'Nonaktif (Poligon Jernih)'}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={isWeatherRadarOn}
-                      onClick={() => setIsWeatherRadarOn((prev) => !prev)}
-                      className={`w-10 h-5 rounded-full p-0.5 transition-colors shrink-0 flex items-center cursor-pointer ${
-                        isWeatherRadarOn
-                          ? 'bg-emerald-500 justify-end'
-                          : 'bg-[#0A1120] border border-[#233554] justify-start'
-                      }`}
-                      title="Tampilkan atau sembunyikan lapisan warna radar hujan di atas peta"
-                    >
-                      <span className="w-4 h-4 rounded-full bg-white shadow-sm" />
-                    </button>
-                  </div>
-
-                  {/* Slider Transparansi Radar Awan (20% - 100%) */}
-                  {isWeatherRadarOn && (
-                    <div className="bg-[#111C31] border border-[#223454] rounded-xl px-2.5 py-2 space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-semibold text-slate-300">Transparansi Radar Awan</span>
-                        <span className="font-bold text-sky-300 tabular-nums">
-                          {Math.round(radarOpacity * 100)}%
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={20}
-                        max={100}
-                        step={5}
-                        value={Math.round(radarOpacity * 100)}
-                        onChange={(e) => setRadarOpacity(Number(e.target.value) / 100)}
-                        className="w-full h-1.5 accent-emerald-400 cursor-pointer"
-                        aria-label="Atur transparansi radar awan hujan"
-                      />
-                    </div>
-                  )}
-
-                  <div className="text-[11px] text-slate-400 leading-snug px-0.5">
-                    Klik <strong className="text-emerald-400">badge suhu (°C)</strong> kebun atau{' '}
-                    <strong className="text-slate-200">titik mana saja</strong> di peta untuk detail cuaca &amp; status layak kerja.
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      )}
 
       {/* Indikator Inspeksi / Sinkronisasi */}
       {loadingLayers && (
         <div className="absolute top-3 left-3 z-1000 bg-slate-900/90 border border-slate-800 text-emerald-300 px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-2 shadow-lg">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
           <span>Memuat peta blok kebun...</span>
-        </div>
-      )}
-
-      {(loadingWeather || inspectingWeatherPoint) && (
-        <div className="absolute top-12 left-3 z-1000 bg-(--map-chrome)/95 border border-emerald-500/50 text-emerald-400 px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-2 shadow-lg">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-          <span>
-            {inspectingWeatherPoint
-              ? 'Memuat data cuaca & suhu titik koordinat...'
-              : 'Memuat data cuaca & suhu BMKG unit kebun...'}
-          </span>
         </div>
       )}
 
@@ -3609,7 +3427,7 @@ export function MonitoringMap({
         </div>
       )}
 
-      {/* Modal Pengisian Informasi Lahan Baru */}
+      {/* Modal Pengisian Informasi Lahan Baru / Lapor Kendala Lapangan (Auto-Fill dari Filter Peta & Blok SHP) */}
       <CreateParcelModal
         isOpen={isCreateModalOpen}
         onClose={() => {
@@ -3617,14 +3435,25 @@ export function MonitoringMap({
           setIsDrawingMode(false);
           setDrawingPoints([]);
           setMouseLatLng(null);
+          setDrawnContext(null);
         }}
         coordinates={completedGeoJsonCoords}
         calculatedAreaHa={calculatedAreaHa}
         layers={layers}
-        defaultLayerId={layers.find((l) => l.terlihat)?.id || layers[0]?.id}
+        defaultLayerId={selectedLayerId || layers.find((l) => l.terlihat)?.id || layers[0]?.id}
+        defaultKebunId={
+          drawnContext?.kebunId ||
+          selectedKebunId ||
+          (layers.find((l) => l.terlihat)?.kebun_id ? Number(layers.find((l) => l.terlihat)?.kebun_id) : null)
+        }
+        defaultAfdelingId={drawnContext?.afdelingId || selectedAfdelingId || null}
+        defaultBlokId={drawnContext?.blokId || selectedMasterBlokId || null}
+        defaultBlokName={drawnContext?.blokName || null}
         onSuccess={(newFeature, layerId) => {
-          // Bersihkan cache layer dan refresh data
-          geojsonCacheRef.current.delete(layerId);
+          // Segarkan overlay poligon ungu dari tabel terpisah fitur_digitasi seketika
+          setDigitasiRevision((prev) => prev + 1);
+          setDrawnContext(null);
+          if (layerId) geojsonCacheRef.current.delete(layerId);
           setIsDrawingMode(false);
           setDrawingPoints([]);
           setMouseLatLng(null);
